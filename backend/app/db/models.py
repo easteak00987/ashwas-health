@@ -73,6 +73,9 @@ class Case(Base):
     verdict: Mapped[str | None] = mapped_column(String(8), nullable=True)
     raw_text: Mapped[str] = mapped_column(Text, default="")
     clarify_rounds: Mapped[int] = mapped_column(Integer, default=0)
+    pending_field: Mapped[str | None] = mapped_column(String(16), nullable=True)  # the question we asked
+    answers: Mapped[list] = mapped_column(JSON, default=list)  # labelled answers to clarifying questions
+    family_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)  # number found in the message
     extraction: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     plan: Mapped[list | None] = mapped_column(JSON, nullable=True)  # allowed plan items
     notes: Mapped[list | None] = mapped_column(JSON, nullable=True)

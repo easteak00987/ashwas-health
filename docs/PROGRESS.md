@@ -7,8 +7,10 @@
 
 - M3 AI layer: provider-agnostic LLM client (`backend/app/ai/llm.py`), extraction with Pydantic validation and one retry, rule-based fallback extractor (Banglish + Bangla script), reply writer guarded by the output checker, doctor summary, check-in interpreter, weekly family summary, versioned prompts in `backend/app/ai/prompts/`. 70 tests, all in fallback mode.
 
+- M4 Applink mock and Ashwas Check: `ApplinkClient` with mock (outbox) and live skeleton (`TODO(applink-docs)` markers), webhooks `/applink/sms/receive` and `/applink/notify`, SMS router (REG, case messages), clarifying questions (max 2 rounds, never before a RED), verdict routing (GREEN reply, AMBER queue + "doctor reviewing", RED referral with nearest facility, family and dashboard alerts), doctor approve / edit / escalate API with ৳10 mock CaaS charge, referral lookup `/r/<code>`, audit log. Scenarios 1-4 pass end to end (`backend/tests/test_flow.py`).
+
 ## Next
-- M4 Applink mock and the Ashwas Check SMS flow.
+- M5 Phone simulator `/phone` with the scenario player.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -27,6 +29,11 @@
 - RED replies always use the fixed template (fastest, no LLM wording risk).
 - Replies never name a drug the rules removed, even to say "don't give it", because the output checker blocks any unapproved drug name. Corrections are phrased as "Guideline: amoxicillin".
 - Referral/case codes are 5 letters (no digits), so they never trip the number check.
+
+- RED alerts the family only when the village doctor's message contains a phone number (e.g. `baba 01710000004`): at case time Ashwas does not know the family yet. The dashboard gets a RED alert row either way. The demo scenario 3 script includes the number.
+- A clarifying answer like `48` is labelled by the question it answers (`nishshash 48`) before re-extraction, and answers are placed before the original message so they are read as case data, not plan.
+- A doctor's edited reply is sent as written (the doctor is the authority); the output checker only guards AI-written text. The plan items stored for Kemon Achen stay the rule-engine plan.
+- On first start with an empty database the backend seeds the demo data automatically.
 
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.

@@ -1,0 +1,96 @@
+"""End-to-end: SMS in through the mock Applink webhook, replies out through the outbox."""
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+VD = "01710000001"
+FAMILY = "01710000004"
+
+
+@pytest.fixture
+def api(fresh_db):
+    with TestClient(app) as c:
+        yield c
+
+
+def sms(api, phone, text):
+    r = api.post("/applink/sms/receive", json={"sourceAddress": f"tel:88{phone}", "message": text})
+    assert r.status_code == 200 and r.json()["statusCode"] == "S1000"
+
+
+def inbox(api, phone, after=0):
+    return [m for m in api.get("/outbox", params={"phone": phone, "after_id": after}).json()]
+
+
+def last_case(api):
+    return api.get("/cases").json()[0]
+
+
+def test_scenario1_green(api):
+    sms(api, VD, "chele 3 bochor 14kg jor 2 din 101 kashi nai, dibo napa syp 7ml 3 bar")
+    msgs = inbox(api, VD)
+    assert "GREEN" in msgs[0]["text"] and "7 ml" in msgs[0]["text"]
+    assert msgs[1]["text"].startswith("Kemon Achen chalu")
+    assert last_case(api)["status"] == "green"
+
+
+def test_scenario2_amber_then_doctor_approves(api):
+    sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
+    first = inbox(api, VD)
+    assert len(first) == 1 and "Doctor dekhchen" in first[0]["text"]
+    case = last_case(api)
+    assert case["verdict"] == "AMBER" and case["status"] == "amber_pending"
+    detail = api.get(f"/cases/{case['id']}").json()
+    assert "AMBER_PNEUMONIA_WRONG_ANTIBIOTIC" in {h["id"] for h in detail["rule_hits"]}
+    assert "amoxicillin" in detail["draft_reply"].lower() and "zimax" not in detail["draft_reply"].lower()
+    doctor = api.get("/doctors").json()[0]
+    r = api.post(f"/cases/{case['id']}/approve", json={"doctor_id": doctor["id"]})
+    assert r.status_code == 200 and r.json()["status"] == "approved"
+    final = inbox(api, VD, first[-1]["id"])
+    assert "approve korechen" in final[0]["text"]
+    assert api.post(f"/cases/{case['id']}/approve", json={"doctor_id": doctor["id"]}).status_code == 409
+    kinds = {a["kind"] for a in api.get("/audit", params={"case_id": case["id"]}).json()}
+    assert {"sms_in", "sms_out", "llm", "rule", "doctor"} <= kinds
+
+
+def test_scenario3_red_alerts_family(api):
+    sms(api, VD, f"chele 2 bochor khichuni, kichu khete parche na. baba {FAMILY}")
+    msg = inbox(api, VD)[0]["text"]
+    assert "RED" in msg and "999" in msg and "Kumarpur Upazila Health Complex" in msg
+    assert "999" in inbox(api, FAMILY)[0]["text"]
+    case = last_case(api)
+    assert case["verdict"] == "RED"
+    ref = api.get(f"/r/{case['code']}").json()
+    assert ref["facility"]["type"] == "Upazila Health Complex"
+
+
+def test_scenario4_duplicate(api):
+    sms(api, VD, "purush 35 jor 2 din dibo napa 500 + ace 500")
+    detail = api.get(f"/cases/{last_case(api)['id']}").json()
+    assert detail["verdict"] == "AMBER"
+    assert any("same medicine twice" in n for n in detail["notes"])
+
+
+def test_clarifying_question_then_answer(api):
+    sms(api, VD, "meye 2 bochor jor kashi dibo napa syp")
+    q = inbox(api, VD)
+    assert "ojon" in q[-1]["text"]
+    sms(api, VD, "11")
+    q2 = inbox(api, VD, q[-1]["id"])
+    assert "shash" in q2[-1]["text"]
+    sms(api, VD, "45")
+    case = last_case(api)
+    assert case["verdict"] == "AMBER" and case["patient"]["weight_kg"] == 11
+
+
+def test_red_is_never_delayed_by_missing_data(api):
+    sms(api, VD, "baccha khichuni hocche")
+    assert "RED" in inbox(api, VD)[0]["text"]
+
+
+def test_registration_and_unknown_sender(api):
+    sms(api, "01799999999", "hello")
+    assert "REG" in inbox(api, "01799999999")[0]["text"]
+    sms(api, "01799999999", "REG Selina Akter Charghat")
+    assert "VD-002" in inbox(api, "01799999999")[-1]["text"]
