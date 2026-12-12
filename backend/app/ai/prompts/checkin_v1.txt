@@ -1,0 +1,3 @@
+A patient in rural Bangladesh replied to a daily "Kemon achen?" (How are you?) SMS. Classify the reply.
+Answer with exactly one word from this list:
+taken (took the medicine), fine (feels fine), unwell (feels unwell, no specific symptom), dizziness, chest_pain, fever, breathless, other.

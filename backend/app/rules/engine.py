@@ -159,12 +159,12 @@ class ResolvedDrug:
     times: float | None
 
 
-def resolve(p: PlannedDrug) -> ResolvedDrug:
+def resolve(p: PlannedDrug, child: bool = False) -> ResolvedDrug:
     # The database decides the generic; the AI's own guess is only used if the DB knows that name.
     hit = db.match(p.brand or "") or db.match(p.raw.split()[0] if p.raw.split() else "") or db.match(p.generic or "")
     generic = hit[1] if hit else None
     brand = p.brand if hit and p.brand and db.match(p.brand) else (hit[0].title() if hit and hit[0] != generic else None)
-    drug = db.find(generic, brand, p.form) if generic else None
+    drug = db.find(generic, brand, p.form or ("syrup" if child else None)) if generic else None
     times = p.times_per_day or parse_times(p.dose_text or "") or parse_times(p.raw)
     return ResolvedDrug(p, generic, drug, parse_mg(p, drug), times)
 
@@ -309,7 +309,8 @@ def worst(hits: list[RuleHit]) -> str:
 
 
 def evaluate_case(x: Extraction, ai_disagrees: bool = False) -> Result:
-    resolved = [resolve(p) for p in x.planned_drugs]
+    age = x.age_in_years()
+    resolved = [resolve(p, age is not None and age < CHILD_MAX_YEARS) for p in x.planned_drugs]
     facts = compute_facts(x, resolved, ai_disagrees)
     hits = run_rules("case_rules.yaml", facts)
     verdict = worst(hits)
@@ -338,6 +339,8 @@ def build_plan(resolved: list[ResolvedDrug], facts: dict, weight: float | None) 
         rule = dose_rule(r.generic, child)
         if problem or r.mg is None or rule is None:
             item = recommended(r.generic, r.drug, child, weight)
+            if item and not r.planned.brand:
+                item.brand = None
             if problem:
                 notes.append(f"Dose: {problem}")
             if item:
@@ -346,7 +349,7 @@ def build_plan(resolved: list[ResolvedDrug], facts: dict, weight: float | None) 
         times = r.times or rule.get("times", 1)
         ml = r.mg / r.drug.mg_per_unit if r.drug and r.drug.liquid and r.drug.mg_per_unit else None
         tabs = r.mg / r.drug.mg_per_unit if r.drug and not r.drug.liquid and r.drug.mg_per_unit else None
-        plan.append(PlanItem(r.generic, r.drug.brand if r.drug else None, r.drug.form if r.drug else "",
+        plan.append(PlanItem(r.generic, r.drug.brand if r.drug and r.planned.brand else None, r.drug.form if r.drug else "",
                              round(r.mg, 1), times, r.planned.days or rule.get("days", 3),
                              ml_per_dose=ml and round(ml, 1), tabs_per_dose=tabs and round(tabs, 2)))
     if facts["fast_breathing"] and "amoxicillin" not in used:
