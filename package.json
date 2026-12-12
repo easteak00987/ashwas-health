@@ -1,0 +1,16 @@
+{
+  "name": "ashwas",
+  "private": true,
+  "scripts": {
+    "setup": "cd backend && uv sync && cd ../web && npm install",
+    "seed": "cd backend && uv run python -m app.db.seed",
+    "dev:backend": "cd backend && uv run uvicorn app.main:app --reload --port 8000",
+    "dev:web": "cd web && npm run dev",
+    "dev": "concurrently -n api,web -c green,cyan \"npm:dev:backend\" \"npm:dev:web\"",
+    "test": "cd backend && uv run pytest -q",
+    "build": "cd web && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f5f2ea;
+  --color-ink: #13201b;
+  --color-night: #0c1210;
+  --color-primary: #0f5a47;
+  --color-primary-soft: #dcebe3;
+  --color-accent: #c9f25c;
+  --color-muted: #6b746f;
+  --color-line: #e2ddd1;
+  --color-verdict-green: #1f9d55;
+  --color-verdict-amber: #e8a317;
+  --color-verdict-red: #d64545;
+
+  --font-display: var(--font-inter-tight), system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-bangla: var(--font-hind-siliguri), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius-card: 16px;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  line-height: 1.6;
+}
+
+:lang(bn),
+.bn {
+  font-family: var(--font-bangla);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Feature-phone pixel feel: a tiny repeating dither pattern. */
+.dither {
+  background-image: radial-gradient(rgb(19 32 27 / 0.14) 0.6px, transparent 0.7px);
+  background-size: 3px 3px;
+}
+.dither-dark {
+  background-image: radial-gradient(rgb(201 242 92 / 0.1) 0.6px, transparent 0.7px);
+  background-size: 3px 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
