@@ -1,0 +1,12 @@
+{
+  "_notice": "SAMPLE DATA for the demo. Names, unions and phone numbers are placeholders, not real facility contacts.",
+  "facilities": [
+    {"id": "F-UHC-01", "name": "Kumarpur Upazila Health Complex (SAMPLE)", "type": "Upazila Health Complex", "union": "Kumarpur", "upazila": "Kumarpur", "district": "Sirajganj", "phone": "01700000101", "emergency": true},
+    {"id": "F-UHC-02", "name": "Charghat Upazila Health Complex (SAMPLE)", "type": "Upazila Health Complex", "union": "Charghat", "upazila": "Charghat", "district": "Sirajganj", "phone": "01700000102", "emergency": true},
+    {"id": "F-DH-01", "name": "Sirajganj District Hospital (SAMPLE)", "type": "District Hospital", "union": "Sadar", "upazila": "Sadar", "district": "Sirajganj", "phone": "01700000103", "emergency": true},
+    {"id": "F-UHC-03", "name": "Nolta Upazila Health Complex (SAMPLE)", "type": "Upazila Health Complex", "union": "Nolta", "upazila": "Nolta", "district": "Kurigram", "phone": "01700000104", "emergency": true},
+    {"id": "F-DH-02", "name": "Kurigram District Hospital (SAMPLE)", "type": "District Hospital", "union": "Sadar", "upazila": "Sadar", "district": "Kurigram", "phone": "01700000105", "emergency": true}
+  ],
+  "union_to_facility": {"Kumarpur": "F-UHC-01", "Charghat": "F-UHC-02", "Nolta": "F-UHC-03"},
+  "default": "F-DH-01"
+}

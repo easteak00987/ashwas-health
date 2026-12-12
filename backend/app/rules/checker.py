@@ -1,0 +1,28 @@
+"""Output checker: blocks any reply that names a drug or a number the rule engine did not allow."""
+import re
+
+from app.ai.schema import Extraction
+from app.drugs import db
+from app.rules.engine import Result, fmt
+
+
+def case_numbers(x: Extraction) -> set[str]:
+    vals = [*x.patient.model_dump(exclude={"sex", "pregnant"}).values(), *x.vitals.model_dump().values()]
+    vals += [s.duration_days for s in x.symptoms]
+    return {fmt(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+
+def check_reply(text: str, result: Result, x: Extraction, extra: set[str] = frozenset()) -> list[str]:
+    """Return a list of problems; an empty list means the reply is safe to send."""
+    problems = []
+    lower = text.lower()
+    allowed = result.allowed_generics()
+    for d in db.all_drugs():
+        for name in {d.brand, d.generic}:
+            if re.search(rf"(?<![a-z]){re.escape(name.lower())}(?![a-z])", lower) and d.generic not in allowed:
+                problems.append(f"mentions {name} ({d.generic}), not in the allowed plan")
+    ok_numbers = result.allowed_numbers() | case_numbers(x) | {fmt(float(n)) for n in extra if re.fullmatch(r"[\d.]+", n)}
+    for n in re.findall(r"\d+(?:\.\d+)?", text):
+        if fmt(float(n)) not in ok_numbers:
+            problems.append(f"number {n} not allowed")
+    return sorted(set(problems))

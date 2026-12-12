@@ -1,0 +1,19 @@
+# DEMO PLACEHOLDER: every clinical statement in this file must be verified by a qualified doctor
+# against Bangladesh national guidelines and a standard interaction reference before any real use.
+- {a: ibuprofen, b: diclofenac, why: "two NSAIDs together: stomach bleeding and kidney risk"}
+- {a: ibuprofen, b: aspirin, why: "NSAID with aspirin: bleeding risk"}
+- {a: diclofenac, b: aspirin, why: "NSAID with aspirin: bleeding risk"}
+- {a: ibuprofen, b: warfarin, why: "NSAID with warfarin: bleeding risk"}
+- {a: diclofenac, b: warfarin, why: "NSAID with warfarin: bleeding risk"}
+- {a: metronidazole, b: warfarin, why: "metronidazole raises warfarin effect: bleeding risk"}
+- {a: ciprofloxacin, b: warfarin, why: "ciprofloxacin raises warfarin effect: bleeding risk"}
+- {a: azithromycin, b: ciprofloxacin, why: "both can prolong the QT interval"}
+- {a: losartan, b: ibuprofen, why: "NSAID with losartan: kidney injury, weaker BP control"}
+- {a: losartan, b: diclofenac, why: "NSAID with losartan: kidney injury, weaker BP control"}
+- {a: losartan, b: spironolactone, why: "high potassium risk"}
+- {a: gliclazide, b: ciprofloxacin, why: "low blood sugar risk"}
+- {a: gliclazide, b: fluconazole, why: "fluconazole raises gliclazide level: low blood sugar"}
+- {a: ciprofloxacin, b: theophylline, why: "ciprofloxacin raises theophylline level: seizure risk"}
+- {a: omeprazole, b: clopidogrel, why: "omeprazole weakens clopidogrel"}
+- {a: esomeprazole, b: clopidogrel, why: "esomeprazole weakens clopidogrel"}
+- {a: amlodipine, b: simvastatin, why: "simvastatin above 20 mg with amlodipine: muscle damage risk"}

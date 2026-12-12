@@ -1,0 +1,28 @@
+# DEMO PLACEHOLDER: every clinical number in this file must be verified by a qualified doctor
+# against Bangladesh national guidelines before any real use.
+#
+# Facts: bp_sys, bp_dia, glucose_mmol, high_bp_count (readings >= 160/100 in the last 7 days, this one included)
+- id: RED_BP_CRISIS
+  description: BP 180/120 or higher
+  condition: {any: [{fact: bp_sys, gte: 180}, {fact: bp_dia, gte: 120}]}
+  verdict: RED
+  message_key: vitals_red
+  source: "WHO HEARTS: severe hypertension (demo)"
+- id: AMBER_BP_HIGH_REPEAT
+  description: BP 160/100 or higher on two readings
+  condition: {fact: high_bp_count, gte: 2}
+  verdict: AMBER
+  message_key: vitals_amber
+  source: "WHO HEARTS: uncontrolled BP, review treatment (demo)"
+- id: RED_GLUCOSE_LOW
+  description: Blood sugar below 4 mmol/L
+  condition: {fact: glucose_mmol, lt: 4}
+  verdict: RED
+  message_key: vitals_red
+  source: "WHO PEN: hypoglycaemia (demo)"
+- id: AMBER_GLUCOSE_HIGH
+  description: Blood sugar above 16.7 mmol/L
+  condition: {fact: glucose_mmol, gt: 16.7}
+  verdict: AMBER
+  message_key: vitals_amber
+  source: "WHO PEN: very high blood sugar (demo)"

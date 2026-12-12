@@ -1,0 +1,96 @@
+# DEMO PLACEHOLDER: every clinical number in this file must be verified by a qualified doctor
+# against Bangladesh national guidelines and WHO IMCI before any real use.
+#
+# child: weight-based (mg per kg). adult: fixed mg. "rec" is the dose Ashwas suggests when it
+# corrects a plan; min/max bound what it accepts. times = doses per day, days = usual course.
+# child: null means "no child dose here", so any child plan with this drug goes to a doctor.
+
+paracetamol:
+  child: {min_mg_kg: 10, max_mg_kg: 15, rec_mg_kg: 15, max_mg_kg_day: 60, times: 3, days: 3}
+  adult: {min_mg: 500, max_mg: 1000, rec_mg: 500, max_mg_day: 4000, times: 3, days: 3}
+  source: "WHO Pocket Book of Hospital Care for Children; BNF paracetamol (demo)"
+ibuprofen:
+  child: {min_mg_kg: 5, max_mg_kg: 10, rec_mg_kg: 10, max_mg_kg_day: 40, times: 3, days: 3}
+  adult: {min_mg: 200, max_mg: 400, rec_mg: 400, max_mg_day: 2400, times: 3, days: 3}
+  source: "BNF ibuprofen (demo)"
+amoxicillin:
+  child: {min_mg_kg: 25, max_mg_kg: 45, rec_mg_kg: 40, max_mg_kg_day: 90, times: 2, days: 5}
+  adult: {min_mg: 250, max_mg: 1000, rec_mg: 500, max_mg_day: 3000, times: 3, days: 5}
+  source: "WHO IMCI chart booklet: oral amoxicillin for pneumonia, 40 mg/kg twice daily for 5 days (demo)"
+azithromycin:
+  child: {min_mg_kg: 5, max_mg_kg: 12, rec_mg_kg: 10, max_mg_kg_day: 12, times: 1, days: 3}
+  adult: {min_mg: 250, max_mg: 500, rec_mg: 500, max_mg_day: 500, times: 1, days: 3}
+  source: "WHO AWaRe antibiotic book (demo)"
+cefixime:
+  child: {min_mg_kg: 4, max_mg_kg: 8, rec_mg_kg: 4, max_mg_kg_day: 8, times: 2, days: 7}
+  adult: {min_mg: 200, max_mg: 400, rec_mg: 200, max_mg_day: 400, times: 2, days: 7}
+  source: "WHO AWaRe antibiotic book (demo)"
+ciprofloxacin:
+  child: null
+  adult: {min_mg: 250, max_mg: 750, rec_mg: 500, max_mg_day: 1500, times: 2, days: 3}
+  source: "WHO AWaRe antibiotic book (demo)"
+metronidazole:
+  child: {min_mg_kg: 5, max_mg_kg: 10, rec_mg_kg: 7.5, max_mg_kg_day: 30, times: 3, days: 5}
+  adult: {min_mg: 200, max_mg: 500, rec_mg: 400, max_mg_day: 2400, times: 3, days: 5}
+  source: "WHO AWaRe antibiotic book (demo)"
+omeprazole:
+  child: null
+  adult: {min_mg: 20, max_mg: 40, rec_mg: 20, max_mg_day: 80, times: 1, days: 14}
+  source: "BNF omeprazole (demo)"
+esomeprazole:
+  child: null
+  adult: {min_mg: 20, max_mg: 40, rec_mg: 20, max_mg_day: 80, times: 1, days: 14}
+  source: "BNF esomeprazole (demo)"
+amlodipine:
+  child: null
+  adult: {min_mg: 2.5, max_mg: 10, rec_mg: 5, max_mg_day: 10, times: 1, days: 30}
+  source: "WHO HEARTS hypertension protocol (demo)"
+losartan:
+  child: null
+  adult: {min_mg: 25, max_mg: 100, rec_mg: 50, max_mg_day: 100, times: 1, days: 30}
+  source: "WHO HEARTS hypertension protocol (demo)"
+metformin:
+  child: null
+  adult: {min_mg: 500, max_mg: 1000, rec_mg: 500, max_mg_day: 2000, times: 2, days: 30}
+  source: "WHO PEN diabetes protocol (demo)"
+gliclazide:
+  child: null
+  adult: {min_mg: 40, max_mg: 160, rec_mg: 80, max_mg_day: 320, times: 1, days: 30}
+  source: "WHO PEN diabetes protocol (demo)"
+salbutamol:
+  child: {min_mg_kg: 0.1, max_mg_kg: 0.15, rec_mg_kg: 0.1, max_mg_kg_day: 0.6, times: 3, days: 5}
+  adult: {min_mg: 2, max_mg: 4, rec_mg: 2, max_mg_day: 16, times: 3, days: 5}
+  source: "BNF salbutamol oral (demo)"
+cetirizine:
+  child: {min_mg_kg: 0.2, max_mg_kg: 0.3, rec_mg_kg: 0.25, max_mg_kg_day: 0.5, times: 1, days: 5}
+  adult: {min_mg: 5, max_mg: 10, rec_mg: 10, max_mg_day: 10, times: 1, days: 5}
+  source: "BNF cetirizine (demo)"
+fexofenadine:
+  child: null
+  adult: {min_mg: 60, max_mg: 180, rec_mg: 120, max_mg_day: 180, times: 1, days: 5}
+  source: "BNF fexofenadine (demo)"
+diclofenac:
+  child: null
+  adult: {min_mg: 25, max_mg: 50, rec_mg: 50, max_mg_day: 150, times: 2, days: 3}
+  source: "BNF diclofenac (demo)"
+zinc:
+  child: {min_mg_kg: 0.5, max_mg_kg: 4, rec_mg_kg: 2, max_mg_kg_day: 4, times: 1, days: 10}
+  adult: {min_mg: 20, max_mg: 20, rec_mg: 20, max_mg_day: 20, times: 1, days: 10}
+  source: "WHO IMCI: zinc 10 mg (<6 months) or 20 mg daily for 10 days in diarrhoea (demo)"
+ors:
+  child: {any_dose: true, times: 0, days: 0}
+  adult: {any_dose: true, times: 0, days: 0}
+  source: "WHO IMCI plan A: ORS after each loose stool (demo)"
+
+# Drug groups used by the rules.
+groups:
+  antibiotic: [amoxicillin, azithromycin, cefixime, ciprofloxacin, metronidazole]
+  chronic: [amlodipine, losartan, metformin, gliclazide, warfarin, clopidogrel, simvastatin, spironolactone, theophylline, aspirin]
+
+# Which finding makes an antibiotic "indicated" (otherwise AMBER_ANTIBIOTIC_NO_INDICATION fires).
+indications:
+  amoxicillin: [fast_breathing]
+  azithromycin: [bloody_stool]
+  ciprofloxacin: [bloody_stool]
+  metronidazole: [bloody_stool]
+  cefixime: []

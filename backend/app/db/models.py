@@ -1,0 +1,260 @@
+"""SQLite tables (SQLAlchemy 2). Postgres-ready: only portable column types are used."""
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.clock import now
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def pk():
+    return mapped_column(Integer, primary_key=True)
+
+
+def created():
+    return mapped_column(DateTime, default=now)
+
+
+def fk(table: str, nullable=True):
+    return mapped_column(ForeignKey(f"{table}.id"), nullable=nullable)
+
+
+class VillageDoctor(Base):
+    __tablename__ = "village_doctors"
+    id: Mapped[int] = pk()
+    code: Mapped[str] = mapped_column(String(16), unique=True)
+    name: Mapped[str] = mapped_column(String(80))
+    phone: Mapped[str] = mapped_column(String(32), unique=True)
+    union: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[datetime] = created()
+
+
+class Patient(Base):
+    __tablename__ = "patients"
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(String(80), default="")
+    phone: Mapped[str] = mapped_column(String(32), unique=True)
+    age_years: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sex: Mapped[str | None] = mapped_column(String(1), nullable=True)
+    village_doctor_id: Mapped[int | None] = fk("village_doctors")
+    enrolled: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = created()
+
+
+class FamilyContact(Base):
+    __tablename__ = "family_contacts"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int] = fk("patients", nullable=False)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    phone: Mapped[str] = mapped_column(String(32))
+    relation: Mapped[str] = mapped_column(String(32), default="family")
+
+
+class Doctor(Base):
+    __tablename__ = "doctors"
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(String(80))
+    bmdc: Mapped[str] = mapped_column(String(32))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Case(Base):
+    __tablename__ = "cases"
+    id: Mapped[int] = pk()
+    code: Mapped[str] = mapped_column(String(12), unique=True)  # referral code, /r/<code>
+    village_doctor_id: Mapped[int] = fk("village_doctors", nullable=False)
+    patient_id: Mapped[int | None] = fk("patients")
+    # clarifying | green | amber_pending | approved | red | closed
+    status: Mapped[str] = mapped_column(String(20), default="clarifying")
+    verdict: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    raw_text: Mapped[str] = mapped_column(Text, default="")
+    clarify_rounds: Mapped[int] = mapped_column(Integer, default=0)
+    extraction: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    plan: Mapped[list | None] = mapped_column(JSON, nullable=True)  # allowed plan items
+    notes: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    ai_summary: Mapped[str] = mapped_column(Text, default="")
+    draft_reply: Mapped[str] = mapped_column(Text, default="")
+    final_reply: Mapped[str] = mapped_column(Text, default="")
+    facility_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class CaseMessage(Base):
+    __tablename__ = "case_messages"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int] = fk("cases", nullable=False)
+    direction: Mapped[str] = mapped_column(String(3))  # in | out
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created()
+
+
+class ExtractionRow(Base):
+    __tablename__ = "extractions"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int] = fk("cases", nullable=False)
+    data: Mapped[dict] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(16))  # llm | fallback
+    model: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = created()
+
+
+class VerdictRow(Base):
+    __tablename__ = "verdicts"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int] = fk("cases", nullable=False)
+    verdict: Mapped[str] = mapped_column(String(8))
+    plan: Mapped[list] = mapped_column(JSON, default=list)
+    notes: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = created()
+
+
+class RuleHitRow(Base):
+    __tablename__ = "rule_hits"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int | None] = fk("cases")
+    patient_id: Mapped[int | None] = fk("patients")
+    rule_id: Mapped[str] = mapped_column(String(64))
+    verdict: Mapped[str] = mapped_column(String(8))
+    description: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created()
+
+
+class ReviewAction(Base):
+    __tablename__ = "review_actions"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int] = fk("cases", nullable=False)
+    doctor_id: Mapped[int] = fk("doctors", nullable=False)
+    action: Mapped[str] = mapped_column(String(16))  # approve | edit | escalate
+    reply_text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created()
+
+
+class Prescription(Base):
+    __tablename__ = "prescriptions"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int] = fk("patients", nullable=False)
+    case_id: Mapped[int | None] = fk("cases")
+    status: Mapped[str] = mapped_column(String(20), default="pending_dispense")  # pending_dispense | active | ended
+    created_at: Mapped[datetime] = created()
+
+
+class PrescriptionItem(Base):
+    __tablename__ = "prescription_items"
+    id: Mapped[int] = pk()
+    prescription_id: Mapped[int] = fk("prescriptions", nullable=False)
+    generic: Mapped[str] = mapped_column(String(40))
+    brand: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    dose_text: Mapped[str] = mapped_column(String(80))
+    times_per_day: Mapped[float] = mapped_column(Float, default=1)
+    days: Mapped[float] = mapped_column(Float, default=1)
+
+
+class Schedule(Base):
+    __tablename__ = "schedules"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int] = fk("patients", nullable=False)
+    item_id: Mapped[int] = fk("prescription_items", nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | sent | taken | missed
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Checkin(Base):
+    __tablename__ = "checkins"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int] = fk("patients", nullable=False)
+    schedule_id: Mapped[int | None] = fk("schedules")
+    answer: Mapped[str] = mapped_column(String(160))
+    category: Mapped[str] = mapped_column(String(24))  # taken | fine | unwell | symptom:<name> | other
+    created_at: Mapped[datetime] = created()
+
+
+class Vital(Base):
+    __tablename__ = "vitals"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int] = fk("patients", nullable=False)
+    kind: Mapped[str] = mapped_column(String(8))  # bp | sugar
+    value1: Mapped[float] = mapped_column(Float)
+    value2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    verdict: Mapped[str] = mapped_column(String(8), default="GREEN")
+    created_at: Mapped[datetime] = created()
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int | None] = fk("patients")
+    case_id: Mapped[int | None] = fk("cases")
+    level: Mapped[str] = mapped_column(String(8))
+    to_phone: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created()
+
+
+class Consent(Base):
+    __tablename__ = "consents"
+    id: Mapped[int] = pk()
+    patient_id: Mapped[int] = fk("patients", nullable=False)
+    otp_ref: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(12), default="pending")  # pending | granted
+    created_at: Mapped[datetime] = created()
+
+
+class Subscription(Base):
+    """Mock of Applink subscription state."""
+    __tablename__ = "subscriptions"
+    id: Mapped[int] = pk()
+    phone: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(20))  # village_doctor | kemon_achen
+    status: Mapped[str] = mapped_column(String(12), default="active")
+    created_at: Mapped[datetime] = created()
+
+
+class Facility(Base):
+    __tablename__ = "facilities"
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    type: Mapped[str] = mapped_column(String(60))
+    union: Mapped[str] = mapped_column(String(80))
+    upazila: Mapped[str] = mapped_column(String(80))
+    district: Mapped[str] = mapped_column(String(80))
+    phone: Mapped[str] = mapped_column(String(32))
+    emergency: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = pk()
+    kind: Mapped[str] = mapped_column(String(24))  # sms_in | sms_out | ussd | rule | llm | doctor | alert | system
+    case_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    actor: Mapped[str] = mapped_column(String(80), default="system")
+    summary: Mapped[str] = mapped_column(Text)
+    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = created()
+
+
+class Outbox(Base):
+    """Mock Applink: every message Ashwas sends lands here; the phone simulator reads it."""
+    __tablename__ = "outbox"
+    id: Mapped[int] = pk()
+    to: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)
+    channel: Mapped[str] = mapped_column(String(8), default="sms")  # sms | flash | ussd | otp
+    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ussd_op: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    created_at: Mapped[datetime] = created()
+
+
+class UssdSession(Base):
+    __tablename__ = "ussd_sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    phone: Mapped[str] = mapped_column(String(32))
+    state: Mapped[str] = mapped_column(String(32), default="root")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = created()
