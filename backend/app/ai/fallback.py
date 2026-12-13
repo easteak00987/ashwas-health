@@ -4,6 +4,7 @@ Regex + keyword dictionary + fuzzy brand matching. Handles Banglish and Bangla s
 shortcut: keyword lists cover the demo vocabulary only; grow them from real village-doctor messages.
 """
 import re
+import unicodedata
 
 from app.ai.schema import Extraction, Patient, PlannedDrug, Symptom, Vitals
 from app.drugs import db
@@ -13,7 +14,7 @@ BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 # Bangla script -> Banglish tokens the rest of the parser understands.
 BN_WORDS = {
     "বছর": " bochor ", "মাস": " mash ", "দিন": " din ", "কেজি": " kg ", "মিলি": " ml ", "বার": " bar ",
-    "ছেলে": " chele ", "মেয়ে": " meye ", "মেয়ে": " meye ", "মহিলা": " mohila ", "পুরুষ": " purush ",
+    "ছেলে": " chele ", "মেয়ে": " meye ", "মহিলা": " mohila ", "পুরুষ": " purush ",
     "জ্বর": " jor ", "কাশি": " kashi ", "শ্বাস": " nishshash ", "নিঃশ্বাস": " nishshash ", "বমি": " bomi ",
     "পাতলা পায়খানা": " patla paykhana ", "মাথা ব্যথা": " matha betha ", "মাথা ঘোরা": " matha ghora ",
     "বুকে ব্যথা": " buke betha ", "খিঁচুনি": " khichuni ", "খিচুনি": " khichuni ", "অজ্ঞান": " behush ",
@@ -73,7 +74,7 @@ STOPWORDS = {"syp", "syrup", "sirap", "tab", "tablet", "cap", "capsule", "bar", 
 
 
 def normalize(text: str) -> str:
-    t = text.translate(BN_DIGITS)
+    t = unicodedata.normalize("NFC", text).translate(BN_DIGITS)  # NFC: precomposed য় ড় ঢ় become the dictionary's form
     for bn, en in sorted(BN_WORDS.items(), key=lambda kv: -len(kv[0])):
         t = t.replace(bn, en)
     t = t.lower().replace("°", " ")

@@ -27,18 +27,13 @@ export function ButtonPhone({
 }) {
   const [draft, setDraft] = useState("");
   const [ussdDraft, setUssdDraft] = useState("");
-  const [flash, setFlash] = useState<PhoneMsg | null>(null);
-  const seen = useRef(new Set<string>());
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  // The newest Flash SMS that arrived live and has not been closed shows full-screen.
+  const flash = messages.findLast((m) => m.channel === "flash" && m.fresh && !closed.has(m.key)) ?? null;
   const screen = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    for (const m of messages) {
-      if (!seen.current.has(m.key)) {
-        seen.current.add(m.key);
-        if (m.channel === "flash" && m.fresh) setFlash(m);
-      }
-    }
     screen.current?.scrollTo({ top: screen.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
@@ -150,7 +145,7 @@ export function ButtonPhone({
                 <p className="mt-3 flex-1 font-mono text-[15px] leading-relaxed">{flash.text}</p>
                 <button
                   autoFocus
-                  onClick={() => setFlash(null)}
+                  onClick={() => setClosed((c) => new Set(c).add(flash.key))}
                   className="min-h-11 rounded-lg bg-accent font-mono text-sm font-semibold text-ink"
                 >
                   OK

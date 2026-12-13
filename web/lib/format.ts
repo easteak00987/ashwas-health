@@ -19,6 +19,9 @@ export function ago(iso: string, now = Date.now()): string {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
 
+/** "42 min", "3 h": how long a case has waited, for "Waiting 42 min". */
+export const waited = (iso: string, now = Date.now()) => ago(iso, now).replace(/ ago$/, "").replace("just now", "<1 min");
+
 export const CHECKIN_LABEL: Record<string, string> = {
   taken: "Took the medicine", fine: "Feeling fine", unwell: "Not feeling well", dizziness: "Dizzy (matha ghora)",
   chest_pain: "Chest pain", fever: "Fever", breathless: "Short of breath", other: "Something else",

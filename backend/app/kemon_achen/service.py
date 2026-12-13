@@ -202,6 +202,8 @@ def check_missed(s: Session, p: Patient, now: datetime) -> None:
 # ---------- replies from patient and family ----------
 
 STOP_WORDS = {"STOP", "BONDHO", "BANDHO"}
+DELETE_WORDS = {"MUCHUN", "DELETE"}
+STOPPED_SMS = "Ashwas Kemon Achen bondho holo. Ar kono SMS jabe na. Shob tottho muchte reply: MUCHUN"
 
 
 def stop(s: Session, p: Patient, by: str) -> None:
@@ -220,8 +222,14 @@ def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
         for x in stopped:
             stop(s, x, "patient" if x is p else "family")
         if stopped:
-            client(s).send_sms(phone, "Ashwas Kemon Achen bondho holo. Ar kono SMS jabe na. Abar chalu korte gramer daktarke bolun.")
+            client(s).send_sms(phone, STOPPED_SMS if p else "Ashwas Kemon Achen bondho holo. Ar kono SMS jabe na.")
             return True
+    if p and text.strip().upper() in DELETE_WORDS:  # only the patient can delete the patient's own record
+        from app.privacy import delete_patient
+
+        delete_patient(s, p, by="patient (SMS)")
+        client(s).send_sms(phone, "Ashwas: apnar shob Kemon Achen tottho muche fela holo.")
+        return True
     if p:
         audit.log(s, "sms_in", f"from patient {p.name}: {text}", actor=p.name)
         pending = s.scalar(select(Consent.id).where(Consent.patient_id == p.id, Consent.status == "pending"))

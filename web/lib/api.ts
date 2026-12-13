@@ -51,7 +51,7 @@ export type CaseDetail = CaseRow & {
   facility: { name: string; phone: string; type: string } | null;
 };
 
-export type Me = { id: number; role: "admin" | "doctor" | "family"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" };
+export type Me = { id: number; role: "admin" | "doctor" | "family"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" | "closed" };
 export type AuditRow = { id: number; kind: string; actor: string; summary: string; case_id: number | null; at: string };
 
 export type KaPatientRow = {

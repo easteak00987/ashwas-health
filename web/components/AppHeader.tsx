@@ -10,7 +10,8 @@ const NAV = [
   { href: "/family", label: "Family view" },
 ];
 
-export function AppHeader() {
+/** `waiting`: AMBER cases waiting for review, shown to signed-in doctors in the sticky header. */
+export function AppHeader({ waiting }: { waiting?: number }) {
   const path = usePathname();
   const { status, down } = useStatus();
 
@@ -32,6 +33,11 @@ export function AppHeader() {
             </Link>
           ))}
         </nav>
+        {!!waiting && (
+          <span className="whitespace-nowrap rounded-full bg-verdict-amber/15 px-3 py-1 text-sm font-medium text-ink">
+            AMBER: {waiting} waiting for review
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-2 font-mono text-[11px]">
           {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red">Ashwas is not reachable right now</span>}
           {status && (

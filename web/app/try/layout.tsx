@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@/components/Analytics";
 import { PageFade } from "@/components/PageFade";
 
 export const metadata: Metadata = {
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <PageFade>{children}</PageFade>;
+  return (
+    <PageFade>
+      {children}
+      <Analytics />
+    </PageFade>
+  );
 }

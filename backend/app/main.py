@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, select
 
 from app import config
-from app.logs import request_id, setup_logging
+from app.logs import request_id, scrub_event, setup_logging
 from app.api import demo, router
 from app.db.models import Base, User
 from app.db.session import engine, init_db, session
@@ -63,8 +63,20 @@ def tables_missing() -> bool:
     return any(not insp.has_table(t.name) for t in Base.metadata.sorted_tables)
 
 
+def setup_sentry() -> None:
+    """Error monitoring, only when SENTRY_DSN is set. No personal data leaves (see logs.scrub_event)."""
+    if not config.SENTRY_DSN:
+        return
+    import sentry_sdk
+
+    sentry_sdk.init(dsn=config.SENTRY_DSN, environment=config.APP_ENV, send_default_pii=False,
+                    include_local_variables=False, max_request_body_size="never", before_send=scrub_event,
+                    traces_sample_rate=0)
+
+
 def create_app() -> FastAPI:
     setup_logging()
+    setup_sentry()
     app = FastAPI(title="Ashwas backend", version="0.1.0", lifespan=lifespan,
                   docs_url="/docs" if config.SANDBOX else None, redoc_url=None, openapi_url="/openapi.json" if config.SANDBOX else None)
     app.add_middleware(CORSMiddleware, allow_origins=[config.SITE_URL], allow_credentials=True,

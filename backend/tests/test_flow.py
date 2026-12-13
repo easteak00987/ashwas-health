@@ -68,7 +68,7 @@ def test_scenario3_red_alerts_family(api):
     token = link.rsplit("/r/", 1)[1]
     assert len(token) >= 22  # 128 bits, URL-safe
     ref = api.get(f"/r/{token}").json()
-    assert ref["facility"]["type"] == "Upazila Health Complex" and "phone" not in ref["facility"]
+    assert ref["facility"]["type"] == "Upazila Health Complex" and ref["facility"]["phone"]  # the hospital's public number, to tap
     assert FAMILY not in str(ref) and VD not in str(ref)
 
 

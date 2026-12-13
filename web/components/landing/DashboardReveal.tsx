@@ -22,18 +22,19 @@ export function DashboardReveal() {
   useEffect(() => {
     if (reduced) return;
     gsap.registerPlugin(ScrollTrigger);
+    const el = card.current;
     const tween = gsap.fromTo(
-      card.current,
+      el,
       { clipPath: "inset(14% 26% 14% 26% round 28px)" },
       {
         clipPath: "inset(0% 0% 0% 0% round 20px)", ease: "none",
-        scrollTrigger: { trigger: card.current, start: "top 85%", end: "top 15%", scrub: true },
+        scrollTrigger: { trigger: el, start: "top 85%", end: "top 15%", scrub: true },
       },
     );
     return () => {
       tween.scrollTrigger?.kill();
       tween.kill();
-      gsap.set(card.current, { clearProps: "clipPath" }); // the reduced-motion flag can arrive after the first run
+      gsap.set(el, { clearProps: "clipPath" }); // the reduced-motion flag can arrive after the first run
     };
   }, [reduced]);
 

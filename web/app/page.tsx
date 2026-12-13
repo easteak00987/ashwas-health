@@ -1,4 +1,4 @@
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Check, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { BeforeAfter } from "@/components/landing/BeforeAfter";
 import { DashboardReveal } from "@/components/landing/DashboardReveal";
@@ -8,6 +8,7 @@ import { SmoothScroll } from "@/components/landing/SmoothScroll";
 import { SplitFlap } from "@/components/landing/SplitFlap";
 import { Spotlight } from "@/components/landing/Spotlight";
 import { TiltPhone } from "@/components/landing/TiltPhone";
+import { Analytics } from "@/components/Analytics";
 import { PageFade } from "@/components/PageFade";
 import { VerdictBadge } from "@/components/VerdictBadge";
 
@@ -30,7 +31,7 @@ const AI_DOESNT = [
 ];
 
 const PEOPLE = [
-  { who: "Village doctor", get: "A guideline check on their plan within a minute, by SMS on any phone, and a safe answer when a case is beyond them.", pays: <>Applink subscription, about <Tk />50 a month</> },
+  { who: "Village doctor", get: "A guideline check on their plan within a minute, by SMS on any phone, and a safe answer when a case is beyond them.", pays: "Monthly Applink subscription; pricing announced at launch" },
   { who: "Patient", get: "Daily medicine reminders by Flash SMS and a simple check-in: 1 bhalo, 2 kharap, 3 oshudh kheyechi. BP and sugar by USSD.", pays: "Nothing to install; consent by OTP" },
   { who: "Son or daughter", get: "An SMS when a parent misses medicine or feels unwell, and a short weekly summary, from Dhaka or abroad.", pays: "Kemon Achen subscription for a parent" },
   { who: "MBBS doctor", get: "A review queue sorted by urgency, with the AI's summary, the rule that fired and the guideline. Approve or edit in seconds.", pays: <>Doctor-reviewed cases are charged <Tk />10 through Applink CaaS</> },
@@ -43,6 +44,14 @@ const APPLINK: [string, React.ReactNode][] = [
   ["OTP", "The patient's consent before Kemon Achen starts. Never used as a login"],
   ["Subscription", "Village doctors and families subscribe monthly"],
   ["CaaS", <><Tk />10 for each case a doctor reviews</>],
+];
+
+const FAQ: [string, React.ReactNode][] = [
+  ["What does it cost?", <>A case a doctor reviews costs the village doctor <Tk />10, charged through Applink and confirmed with a code on their phone. Monthly subscriptions for village doctors and for families: pricing announced at launch. SMS and USSD are charged by the mobile operator as usual. AshwasSMS and USSD are charged by the mobile operator as usual. Nothing is charged without a confirmation on the phone.apos;s own fees are always shown and confirmed on the phone first.</>],
+  ["Who sees my data?", <>The MBBS doctors who review cases, the village doctor who sent the case, and for Kemon Achen only the one family member the patient agreed to. A hospital receiving a referral sees a short summary for 72 hours, without the patient&apos;s or family&apos;s phone numbers. Every look and every action is recorded. Details on the <Link href="/privacy" className="underline underline-offset-2">privacy page</Link>.</>],
+  ["How do I stop?", <>Reply <span className="code">STOP</span> to any Kemon Achen SMS. The family can also stop it from the family view. To delete the patient&apos;s records, reply <span className="code">MUCHUN</span> from the patient&apos;s phone.</>],
+  ["Does it replace my doctor?", <>No. Ashwas checks a village doctor&apos;s plan against guideline rules and asks a registered MBBS doctor to review the cases that need one. The village doctor stays responsible for the patient, and in an emergency you call 999 or go to the hospital.</>],
+  ["Which phones work?", <>Any phone on the Banglalink network that can send an SMS, including button phones. Check-ins and readings also work by USSD. No app and no internet are needed. The doctor dashboard and family view need a web browser.</>],
 ];
 
 function Eyebrow({ children, dark }: { children: React.ReactNode; dark?: boolean }) {
@@ -253,9 +262,28 @@ export default function Home() {
             <TiltPhone />
           </div>
         </section>
+
+        {/* 9. Questions */}
+        <section id="faq" aria-labelledby="faq-h" className="mx-auto max-w-[1180px] px-5 py-24 sm:py-32">
+          <Eyebrow>Questions</Eyebrow>
+          <h2 id="faq-h" className="mt-3 max-w-2xl font-display text-[32px] font-semibold leading-tight tracking-[-0.02em] sm:text-[48px]">
+            Before you <em className="font-serif font-normal">ask.</em>
+          </h2>
+          <div className="mt-10 max-w-3xl divide-y divide-line border-y border-line">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="faq group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-display text-xl font-semibold">
+                  {q}
+                  <Plus className="size-5 shrink-0 text-primary transition-transform duration-[var(--dur-base)] group-open:rotate-45" aria-hidden />
+                </summary>
+                <p className="pb-5 text-[17px] leading-relaxed text-muted">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
 
-      {/* 9. Footer */}
+      {/* 10. Footer */}
       <footer className="bg-night text-paper/70">
         <div className="mx-auto grid max-w-[1180px] gap-8 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
@@ -279,6 +307,7 @@ export default function Home() {
           </nav>
         </div>
       </footer>
+      <Analytics />
     </PageFade>
   );
 }

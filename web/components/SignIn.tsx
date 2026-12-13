@@ -24,12 +24,11 @@ const TURNSTILE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 type Turnstile = { render: (el: HTMLElement, o: { sitekey: string; callback: (t: string) => void; "expired-callback": () => void }) => string; reset: (id: string) => void };
 
 function useTurnstile() {
-  const box = useRef<HTMLDivElement>(null);
+  const [el, box] = useState<HTMLDivElement | null>(null); // callback ref: the widget renders once the box exists
   const [token, setToken] = useState("");
   const widget = useRef("");
   useEffect(() => {
-    if (!TURNSTILE_KEY || !box.current) return;
-    const el = box.current;
+    if (!TURNSTILE_KEY || !el) return;
     const render = () => {
       const ts = (window as unknown as { turnstile?: Turnstile }).turnstile;
       if (ts && !widget.current) widget.current = ts.render(el, { sitekey: TURNSTILE_KEY, callback: setToken, "expired-callback": () => setToken("") });
@@ -39,7 +38,7 @@ function useTurnstile() {
       s.onload = render;
       document.head.append(s);
     } else render();
-  }, []);
+  }, [el]);
   const reset = () => {
     const ts = (window as unknown as { turnstile?: Turnstile }).turnstile;
     if (ts && widget.current) ts.reset(widget.current);
@@ -59,7 +58,7 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
   const [sandboxCode, setSandboxCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const turnstile = useTurnstile();
+  const { box: turnstileBox, token: turnstileToken, reset: resetTurnstile } = useTurnstile();
 
   const message = (e: unknown) => String(e).replace(/^Error: \d+: /, "");
 
@@ -68,14 +67,14 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
     setBusy(true);
     setError("");
     try {
-      const extra = TURNSTILE_KEY ? { turnstile: turnstile.token } : {};
+      const extra = TURNSTILE_KEY ? { turnstile: turnstileToken } : {};
       const r = await post<{ sent: boolean; sandbox_code?: string }>(mode === "signup" ? "/auth/signup" : "/auth/code", mode === "signup" ? { phone, name, bmdc, ...extra } : { phone, ...extra });
       setSent(true);
       setSandboxCode(r.sandbox_code ?? "");
       if (r.sandbox_code) setCode(r.sandbox_code);
     } catch (err) {
       setError(message(err));
-      if (TURNSTILE_KEY) turnstile.reset();
+      if (TURNSTILE_KEY) resetTurnstile();
     } finally {
       setBusy(false);
     }
@@ -99,7 +98,7 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
   const button = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-[10px] bg-primary px-5 font-medium text-paper disabled:opacity-50";
 
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
+    <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
       <h1 className="font-display text-3xl font-bold tracking-tight">{mode === "signup" ? "Ask for a doctor account" : title}</h1>
       <p className="mt-2 text-muted">{mode === "signup" ? "An admin checks your BMDC registration before you can review cases." : intro}</p>
       {!sent ? (
@@ -114,8 +113,8 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
             Mobile number
             <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className={`${field} code`} />
           </label>
-          {TURNSTILE_KEY && <div ref={turnstile.box} />}
-          <button disabled={busy || (!!TURNSTILE_KEY && !turnstile.token)} className={button}>{busy ? "Sending…" : "Send me a code"}</button>
+          {TURNSTILE_KEY && <div ref={turnstileBox} />}
+          <button disabled={busy || (!!TURNSTILE_KEY && !turnstileToken)} className={button}>{busy ? "Sending…" : "Send me a code"}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-6 grid gap-4">

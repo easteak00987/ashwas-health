@@ -35,7 +35,7 @@ export default function PrivacyPage() {
         <li><strong>MBBS doctors</strong> approved by Ashwas see the cases in the review queue. Every action they take is recorded with their name and BMDC number.</li>
         <li><strong>The village doctor</strong> who sent a case gets the replies about it.</li>
         <li><strong>The family contact</strong> sees only the relative whose Kemon Achen enrolment lists their number: doses, check-ins, readings and the weekly summary.</li>
-        <li><strong>The receiving hospital</strong>, for a danger-sign referral, can open a read-only summary for 72 hours through a link that cannot be guessed. It shows no phone numbers.</li>
+        <li><strong>The receiving hospital</strong>, for a danger-sign referral, can open a read-only summary for 72 hours through a link that cannot be guessed. It shows no patient or family phone numbers.</li>
         <li><strong>Applink and Banglalink</strong> carry the SMS and USSD messages, as for any text message.</li>
         <li><strong>Ashwas administrators</strong> can read the audit log to check the service is working correctly.</li>
       </ul>
@@ -57,9 +57,19 @@ export default function PrivacyPage() {
 
       <h2>How to stop, and how to delete</h2>
       <ul>
-        <li><strong>Stop Kemon Achen:</strong> the patient or the family contact replies <span className="code">STOP</span> to any Kemon Achen SMS. Reminders, alerts and summaries stop at once.</li>
-        <li><strong>Delete your records:</strong> ask the village doctor or <Link href="/contact">contact us</Link>. We check that the request comes from you and then delete the records linked to your number.</li>
-        <li><strong>Doctor accounts:</strong> contact us to close your account.</li>
+        <li><strong>Stop Kemon Achen:</strong> the patient or the family contact replies <span className="code">STOP</span> to any Kemon Achen SMS, or the family contact presses &ldquo;Stop reminders&rdquo; in the family view. Reminders, alerts and summaries stop at once.</li>
+        <li><strong>Patients: delete your records.</strong> Reply <span className="code">MUCHUN</span> from your own phone (the STOP reply reminds you). Your reminders, check-ins, readings, alerts, consent and family links are deleted. The doctors&apos; record of each case stays, without your name or number, because the law needs a record of who advised what.</li>
+        <li><strong>Family members: delete your account</strong> in the family view. You get no more alerts or summaries and your account is deleted.</li>
+        <li><strong>Doctors: close your account</strong> in the dashboard&apos;s Account tab. You can no longer sign in; your name and BMDC number stay on the cases you reviewed.</li>
+        <li><strong>Anyone else, or if you cannot do it yourself:</strong> ask the village doctor or <Link href="/contact">contact us</Link>. We check that the request comes from you, and an administrator deletes the records.</li>
+        <li><strong>Changed your number?</strong> Signed-in doctors and family members can move their account to a new number after confirming it with a code.</li>
+      </ul>
+
+      <h2>Cookies, analytics and error reports</h2>
+      <ul>
+        <li><strong>One cookie,</strong> set only when you sign in, to keep you signed in. It is essential, so there is no cookie banner.</li>
+        <li><strong>Visitor counts</strong> on the public pages (home, try, privacy, terms, contact), if switched on, use a cookieless analytics service that stores no personal data and does not follow you across sites. It never runs on the doctor dashboard, the family view, the admin pages or referral pages.</li>
+        <li><strong>Error reports,</strong> if switched on, tell us when a page or the server breaks. Phone numbers, codes, message text and request bodies are removed before a report is sent.</li>
       </ul>
 
       <h2>Security</h2>

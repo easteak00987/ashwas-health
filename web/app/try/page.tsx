@@ -19,7 +19,7 @@ export default function TryPage() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto w-full max-w-xl flex-1 px-5 py-16">
+      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-5 py-16">
         <h1 className="font-display text-3xl font-bold tracking-tight">Try Ashwas</h1>
         <p className="mt-3 text-muted">
           Send a case from a button phone and see what Ashwas replies. The try-it version runs separately from the live service, so nothing you
@@ -171,7 +171,7 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
   return (
     <>
       <AppHeader />
-      <main className="relative flex-1">
+      <main id="main" className="relative flex-1">
         <div className="dither pointer-events-none absolute inset-0 opacity-40" aria-hidden />
         <div className="relative mx-auto max-w-[1240px] px-5 py-8">
           <div className="flex flex-wrap items-end justify-between gap-4">

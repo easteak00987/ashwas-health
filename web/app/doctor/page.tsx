@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Inbox, LogOut } from "lucide-react";
+import { Inbox, LogOut, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { RulesFooter } from "@/components/doctor/RulesFooter";
@@ -10,11 +10,12 @@ import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
 import { Signals } from "@/components/doctor/Signals";
 import { SignIn, useMe } from "@/components/SignIn";
-import { api, type AuditRow, type CaseRow, type KaPatientRow } from "@/lib/api";
-import { CHECKIN_LABEL, ago, patientLine, pretty } from "@/lib/format";
+import { AccountPanel, CardSkeleton, Loading } from "@/components/ui";
+import { api, type AuditRow, type CaseRow, type KaPatientRow, type Verdict } from "@/lib/api";
+import { CHECKIN_LABEL, ago, patientLine, pretty, waited } from "@/lib/format";
 
-type Tab = "queue" | "kemon" | "signals" | "audit";
-const TAB_LABEL: Record<Tab, string> = { queue: "Review queue", kemon: "Kemon Achen", signals: "Signals", audit: "Audit log" };
+type Tab = "queue" | "kemon" | "signals" | "audit" | "account";
+const TAB_LABEL: Record<Tab, string> = { queue: "Review queue", kemon: "Kemon Achen", signals: "Signals", audit: "Audit log", account: "Account" };
 const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", approved: "Approved", green: "Sent", red: "Referred" };
 
 export default function DoctorPage() {
@@ -23,6 +24,8 @@ export default function DoctorPage() {
   const [tab, setTab] = useState<Tab>("queue");
   const [cases, setCases] = useState<CaseRow[] | null>(null);
   const [filter, setFilter] = useState<"review" | "all">("review");
+  const [query, setQuery] = useState("");
+  const [verdict, setVerdict] = useState<Verdict | "">("");
   const [selected, setSelected] = useState<number | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string; ok?: boolean }[]>([]);
   const seen = useRef<Set<number> | null>(null); // case ids already shown; null until the first load
@@ -61,7 +64,7 @@ export default function DoctorPage() {
     return (
       <>
         <AppHeader />
-        <main className="mx-auto w-full max-w-md flex-1 px-5 py-16"><div className="h-40 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" /></main>
+        <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16"><Loading><CardSkeleton lines={4} /></Loading></main>
       </>
     );
   }
@@ -79,13 +82,13 @@ export default function DoctorPage() {
     return (
       <>
         <AppHeader />
-        <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
+        <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
           <h1 className="font-display text-3xl font-bold tracking-tight">Ashwas Doctor</h1>
           <p className="mt-3 text-muted">
             {doctor.role === "family"
               ? "This account is for the family view. The review queue is for registered MBBS doctors."
               : doctor.status === "pending"
-                ? "Thanks. An admin is checking your BMDC registration. You can review cases as soon as it is approved."
+                ? "Thanks for signing up. What happens next: an admin checks your BMDC number on the BMDC register, usually within a day. You get an SMS when your account is approved, and then you can review cases here."
                 : "This account cannot review cases. Contact the Ashwas team if you think this is a mistake."}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -97,15 +100,18 @@ export default function DoctorPage() {
     );
   }
 
-  const shown = (cases ?? []).filter((c) => filter === "all" || c.status === "amber_pending");
+  const q = query.trim().toLowerCase();
+  const shown = (cases ?? []).filter((c) =>
+    (filter === "all" || c.status === "amber_pending") && (!verdict || c.verdict === verdict) &&
+    (!q || c.code.toLowerCase().includes(q) || c.union.toLowerCase().includes(q)));
   const pendingCount = (cases ?? []).filter((c) => c.status === "amber_pending").length;
   const activeId = selected ?? shown[0]?.id ?? null;
 
   return (
     <>
-      <AppHeader />
-      <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
-        <div className="flex flex-wrap items-center gap-3">
+      <AppHeader waiting={pendingCount} />
+      <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
+        <div className="no-print flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
           {status && !status.rules_signed_off && (
             <span className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1 text-xs text-muted">Rules awaiting clinical sign-off</span>
@@ -135,20 +141,37 @@ export default function DoctorPage() {
 
         {tab === "queue" ? (
           <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-            <section aria-label="Cases">
+            <section aria-label="Cases" className="no-print">
+              <div className="mb-2 flex flex-wrap gap-2 text-sm">
+                <label className="relative min-w-0 flex-1 basis-40">
+                  <span className="sr-only">Search by case code or union</span>
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Case code or union" className="min-h-11 w-full rounded-[10px] border border-line bg-white pl-9 pr-3" />
+                </label>
+                <label>
+                  <span className="sr-only">Verdict</span>
+                  <select value={verdict} onChange={(e) => setVerdict(e.target.value as Verdict | "")} className="min-h-11 rounded-[10px] border border-line bg-white px-3">
+                    <option value="">All verdicts</option>
+                    <option value="RED">RED</option>
+                    <option value="AMBER">AMBER</option>
+                    <option value="GREEN">GREEN</option>
+                  </select>
+                </label>
+              </div>
               <div className="mb-2 flex gap-1 text-sm">
                 {(["review", "all"] as const).map((f) => (
-                  <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className="whitespace-nowrap rounded-full border border-line px-3 py-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">
+                  <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className="min-h-9 whitespace-nowrap rounded-full border border-line px-3 py-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">
                     {f === "review" ? "Needs review" : "All cases"}
                   </button>
                 ))}
               </div>
               {cases === null ? (
-                <div className="h-40 animate-pulse rounded-[16px] bg-white/60" />
+                <Loading label="Loading cases"><CardSkeleton /><CardSkeleton /><CardSkeleton /></Loading>
               ) : shown.length === 0 ? (
                 <div className="grid place-items-center gap-2 rounded-[16px] border border-dashed border-line p-10 text-center text-muted">
                   <Inbox className="size-6" aria-hidden />
-                  <p>{filter === "review" ? "No cases waiting. New AMBER cases appear here within seconds." : "No cases yet."}</p>
+                  <p>{q || verdict ? "No case matches. Clear the search or pick another verdict." : filter === "review" ? "No cases waiting. New AMBER cases appear here within seconds." : "No cases yet."}</p>
+                  {(q || verdict) && <button onClick={() => { setQuery(""); setVerdict(""); }} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-primary underline">Clear search</button>}
                   {status?.env === "sandbox" && <p className="text-sm">Send one from <a href="/try" className="text-primary underline">Try it</a>.</p>}
                 </div>
               ) : (
@@ -161,9 +184,9 @@ export default function DoctorPage() {
                           aria-current={activeId === c.id ? "true" : undefined}
                           className={`${fresh.has(c.id) ? "fresh-case " : ""}w-full rounded-[14px] border border-line bg-white p-3 text-left hover:border-primary/50 aria-[current=true]:border-primary aria-[current=true]:ring-1 aria-[current=true]:ring-primary`}
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {c.verdict && <VerdictBadge verdict={c.verdict} size="sm" label={STATUS_LABEL[c.status] ?? c.status} />}
-                            <span className="ml-auto font-mono text-[11px] text-muted">{c.code} · {ago(c.created_at)}</span>
+                            <span className="ml-auto font-mono text-[11px] text-muted">{c.code} · {c.status === "amber_pending" ? `Waiting ${waited(c.created_at)}` : ago(c.created_at)}</span>
                           </div>
                           <p className="mt-1.5 font-medium">{patientLine(c.patient)}</p>
                           <p className="truncate text-sm text-muted">{[...c.danger_signs, ...c.symptoms].map(pretty).join(", ") || c.raw_text}</p>
@@ -175,12 +198,14 @@ export default function DoctorPage() {
                 </motion.ul>
               )}
             </section>
-            <div>{activeId ? <CaseDetail id={activeId} onChanged={load} toast={toast} /> : null}</div>
+            <div>{activeId ? <CaseDetail key={activeId} id={activeId} onChanged={load} toast={toast} /> : null}</div>
           </div>
         ) : tab === "kemon" ? (
           <KemonAchenList />
         ) : tab === "signals" ? (
           <Signals />
+        ) : tab === "account" ? (
+          <div className="mt-5 max-w-2xl"><AccountPanel me={doctor} onChanged={refresh} onGone={refresh} /></div>
         ) : (
           <AuditTable />
         )}

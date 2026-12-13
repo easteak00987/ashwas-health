@@ -13,7 +13,7 @@ const TAIL = "M470 100 H500 l8 -6 l8 6 h8 l5 10 l9 -62 l9 70 l7 -18 H600";
 export default function NotFound() {
   return (
     <PageFade>
-      <main className="ecg relative grid min-h-svh flex-1 place-items-center overflow-hidden bg-night px-5 py-16 text-paper">
+      <main id="main" className="ecg relative grid min-h-svh flex-1 place-items-center overflow-hidden bg-night px-5 py-16 text-paper">
         <div className="dither-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
         <div className="relative w-full max-w-2xl text-center">
           <svg viewBox="0 0 600 150" className="mx-auto w-full" role="img" aria-label="404">

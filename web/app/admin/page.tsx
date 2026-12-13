@@ -3,16 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { useMe } from "@/components/SignIn";
+import { BUTTON, CardSkeleton, ConfirmButton, Loading } from "@/components/ui";
 import { useRouter } from "next/navigation";
-import { api, post, type AuditRow, type Me } from "@/lib/api";
+import { api, post, type AuditRow, type KaPatientRow, type Me } from "@/lib/api";
 
 type DoctorRow = Me & { created_at: string };
-const STATUS: Record<Me["status"], string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected" };
+const STATUS: Record<Me["status"], string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected", closed: "Closed" };
 
 export default function AdminPage() {
   const { me, signOut } = useMe(); // the layout has already checked this is an admin, on the server
   const [doctors, setDoctors] = useState<DoctorRow[] | null>(null);
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
+  const [patients, setPatients] = useState<KaPatientRow[] | null>(null);
   const [error, setError] = useState("");
   const isAdmin = me?.role === "admin";
   const router = useRouter();
@@ -20,26 +22,29 @@ export default function AdminPage() {
   const load = useCallback(() => {
     api<DoctorRow[]>("/admin/doctors").then(setDoctors, (e) => setError(String(e)));
     api<AuditRow[]>("/audit?limit=200").then(setAudit, (e) => setError(String(e)));
+    api<KaPatientRow[]>("/kemon/patients").then(setPatients, (e) => setError(String(e)));
   }, []);
 
   useEffect(() => {
     if (isAdmin) load();
   }, [isAdmin, load]);
 
-  async function decide(id: number, approve: boolean) {
+  async function run(path: string, body?: unknown) {
     try {
-      await post(`/admin/doctors/${id}`, { approve });
+      await post(path, body);
+      setError("");
       load();
     } catch (e) {
-      setError(String(e));
+      setError(String(e).replace(/^Error: \d+: /, ""));
     }
   }
+  const decide = (id: number, approve: boolean) => run(`/admin/doctors/${id}`, { approve });
 
   const th = "px-3 py-2 font-medium";
   return (
     <>
       <AppHeader />
-      <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
+      <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas admin</h1>
           <button onClick={() => signOut().then(() => router.refresh())} className="ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
@@ -63,16 +68,37 @@ export default function AdminPage() {
                     <td className="px-3 py-2.5">{STATUS[d.status]}</td>
                     <td className="px-3 py-2.5">
                       <span className="flex flex-wrap justify-end gap-2">
-                        {d.status !== "approved" && <button onClick={() => decide(d.id, true)} className="min-h-11 whitespace-nowrap rounded-[10px] bg-primary px-4 text-paper">Approve</button>}
-                        {d.status !== "rejected" && <button onClick={() => decide(d.id, false)} className="min-h-11 whitespace-nowrap rounded-[10px] border border-line px-4">Reject</button>}
+                        {d.status === "closed" ? <span className="text-sm text-muted">Closed by the doctor</span> : <>
+                          {d.status !== "approved" && <button onClick={() => decide(d.id, true)} className={BUTTON.primary}>Approve {d.name.split(" ")[0]}</button>}
+                          {d.status !== "rejected" && <ConfirmButton label="Reject" question={`Reject ${d.name}? They get an SMS and cannot sign in.`} confirmLabel="Yes, reject" onConfirm={() => decide(d.id, false)} />}
+                        </>}
                       </span>
                     </td>
                   </tr>
                 ))}
-                {doctors && !doctors.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">No doctor accounts yet.</td></tr>}
+                {doctors && !doctors.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">No doctor accounts yet. Doctors ask for one from the Ashwas Doctor sign-in page.</td></tr>}
+                {!doctors && <tr><td colSpan={5} className="p-3"><Loading label="Loading doctors"><CardSkeleton lines={1} /><CardSkeleton lines={1} /></Loading></td></tr>}
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section aria-labelledby="pat-h" className="mt-8">
+          <h2 id="pat-h" className="font-display text-lg font-semibold">Patients (Kemon Achen)</h2>
+          <p className="mt-1 text-sm text-muted">Delete a patient&apos;s data only on a request you have checked is theirs. Cases stay as the doctors&apos; record, without the patient.</p>
+          <ul className="mt-3 grid gap-2">
+            {!patients && <Loading label="Loading patients"><CardSkeleton lines={1} /></Loading>}
+            {patients?.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-white px-4 py-3">
+                <span className="font-medium">{p.name || "Patient"}</span>
+                <span className="code text-xs text-muted">{p.phone}</span>
+                <span className="ml-auto">
+                  <ConfirmButton label="Delete data" question={`Delete all Kemon Achen data for ${p.name || "this patient"}? This cannot be undone.`} confirmLabel="Yes, delete" onConfirm={() => run(`/admin/patients/${p.id}/delete`)} />
+                </span>
+              </li>
+            ))}
+            {patients && !patients.length && <li className="rounded-[14px] border border-dashed border-line px-4 py-6 text-center text-muted">No patients on Kemon Achen.</li>}
+          </ul>
         </section>
 
         <section aria-labelledby="audit-h" className="mt-8">

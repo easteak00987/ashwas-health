@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { SignIn, useMe } from "@/components/SignIn";
+import { AccountPanel, CardSkeleton, ConfirmButton, Loading } from "@/components/ui";
 import { useStatus } from "@/lib/status";
 import { SmsBubble } from "@/components/SmsBubble";
 import { VerdictBadge } from "@/components/VerdictBadge";
-import { api, post, type DoseStatus, type KaPatient, type KaPatientRow } from "@/lib/api";
+import { api, post, type DoseStatus, type KaPatient, type KaPatientRow, type Me } from "@/lib/api";
 import { CHECKIN_LABEL } from "@/lib/format";
 
 const DOSE: Record<DoseStatus, { label: string; cls: string; Icon?: typeof Check }> = {
@@ -46,9 +47,12 @@ export default function FamilyPage() {
 
   useEffect(() => {
     if (!me) return;
-    load();
+    const first = setTimeout(load); // after this render, not inside it
     const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
   }, [load, me]);
 
   if (me === null) {
@@ -76,11 +80,15 @@ export default function FamilyPage() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto w-full max-w-[880px] flex-1 px-5 py-8">
+      <main id="main" className="mx-auto w-full max-w-[880px] flex-1 px-5 py-8">
         {me && <p className="mb-4 flex justify-end"><button onClick={signOut} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button></p>}
         {error && <p role="alert" className="mb-4 text-sm text-verdict-red">Cannot reach Ashwas: {error}</p>}
         {patients === null ? (
-          <div className="h-64 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" />
+          <Loading label="Loading Kemon Achen">
+            <div className="h-44 animate-pulse rounded-[20px] bg-ink/90" />
+            <CardSkeleton lines={2} className="p-5" />
+            <div className="grid gap-2 md:grid-cols-2"><CardSkeleton className="p-5" /><CardSkeleton className="p-5" /></div>
+          </Loading>
         ) : !patients.length || !data ? (
           <div className="mx-auto max-w-md py-16 text-center">
             <h1 className="font-display text-3xl font-bold tracking-tight">Kemon Achen</h1>
@@ -88,12 +96,39 @@ export default function FamilyPage() {
               Nobody linked to your number is on Kemon Achen yet. It starts when the village doctor enrols your relative and they agree by SMS.
               {status?.env === "sandbox" && <> To see it work, play scenario 5 in <Link href="/try" className="text-primary underline">Try it</Link>.</>}
             </p>
+            {me && <div className="mt-10 text-left"><AccountPanel me={me} onChanged={refresh} onGone={refresh} /></div>}
           </div>
         ) : (
-          <FamilyView data={data} patients={patients} onPick={setId} onSummary={sendSummary} sending={sending} />
+          <>
+            <FamilyView data={data} patients={patients} onPick={setId} onSummary={sendSummary} sending={sending} />
+            {me && <Leave me={me} data={data} onStopped={load} onChanged={refresh} />}
+          </>
         )}
       </main>
     </>
+  );
+}
+
+function Leave({ me, data, onStopped, onChanged }: { me: Me; data: KaPatient; onStopped: () => void; onChanged: () => void }) {
+  const [error, setError] = useState("");
+  const name = data.patient.name;
+  return (
+    <div className="mt-6 grid items-start gap-6 md:grid-cols-2">
+      <section aria-labelledby="stop-h" className="rounded-[16px] border border-line bg-white p-5">
+        <h2 id="stop-h" className="font-display text-lg font-semibold">Stop Kemon Achen</h2>
+        <p className="mt-1 text-sm text-muted">No more reminders, check-ins, alerts or summaries for {name}. Only the village doctor can start it again. {name} can also reply STOP to any Kemon Achen SMS.</p>
+        <div className="mt-3">
+          <ConfirmButton
+            label={`Stop reminders for ${name}`}
+            question={`Stop all Kemon Achen SMS for ${name}?`}
+            confirmLabel="Yes, stop"
+            onConfirm={() => post(`/kemon/patients/${data.patient.id}/stop`).then(onStopped, (e) => setError(String(e).replace(/^Error: \d+: /, "")))}
+          />
+        </div>
+        {error && <p role="alert" className="mt-2 text-sm text-verdict-red">{error}</p>}
+      </section>
+      <AccountPanel me={me} onChanged={onChanged} onGone={onChanged} />
+    </div>
   );
 }
 

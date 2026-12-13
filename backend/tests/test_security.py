@@ -260,7 +260,7 @@ def test_refused_webhook_is_logged_without_its_body(c, monkeypatch, caplog):
 
 
 def test_admin_decisions_are_audited_with_who(c):
-    r = c.post("/auth/signup", json={"name": "Dr Audit", "phone": "01812345673", "bmdc": "A-77777"}).json()
+    c.post("/auth/signup", json={"name": "Dr Audit", "phone": "01812345673", "bmdc": "A-77777"})
     with new_client() as admin:
         sign_in(admin, SANDBOX_ADMIN)
         doc = next(d for d in admin.get("/admin/doctors").json() if d["name"] == "Dr Audit")
@@ -269,3 +269,26 @@ def test_admin_decisions_are_audited_with_who(c):
     with session() as s:
         admin_name = s.scalar(select(User.name).where(User.phone == SANDBOX_ADMIN))
     assert "rejected" in row["summary"] and row["actor"] == admin_name and row["at"]
+
+
+def test_sentry_events_carry_no_personal_data():
+    from app.logs import scrub_event
+
+    event = {"message": "failed for 01712345678", "user": {"ip_address": "1.2.3.4"},
+             "request": {"url": "https://x/applink/sms/receive", "data": "chele khichuni", "cookies": "ashwas_session=abc",
+                         "headers": {"cookie": "x"}, "query_string": "phone=01712345678"},
+             "exception": {"values": [{"value": "bad phone 01712345678 code: 123456",
+                                       "stacktrace": {"frames": [{"vars": {"text": "chele khichuni"}}]}}]},
+             "breadcrumbs": {"values": [{"message": "sms to 01712345678", "data": {"body": "x"}}]}}
+    out = str(scrub_event(event))
+    assert "01712345678" not in out and "khichuni" not in out and "ashwas_session" not in out and "123456" not in out
+    assert "1.2.3.4" not in out and "applink/sms/receive" in out
+
+
+def test_sentry_is_off_without_a_dsn(monkeypatch):
+    import sys
+
+    monkeypatch.setattr(config, "SENTRY_DSN", "")
+    sys.modules.pop("sentry_sdk", None)
+    create_app()
+    assert "sentry_sdk" not in sys.modules

@@ -12,7 +12,7 @@ export function SplitFlap({ text }: { text: string }) {
   const [chars, setChars] = useState(text.split(""));
 
   useEffect(() => {
-    if (reduced) return setChars(text.split(""));
+    if (reduced) return;
     const flips = text.split("").map((c, i) => (c === " " ? 0 : 5 + i * 2));
     let tick = 0;
     const id = setInterval(() => {
@@ -23,6 +23,7 @@ export function SplitFlap({ text }: { text: string }) {
     return () => clearInterval(id);
   }, [text, reduced]);
 
+  const shown = reduced ? text.split("") : chars;
   const words: number[][] = [[]]; // letter indexes per word, so a word never breaks across lines
   text.split("").forEach((c, i) => (c === " " ? words.push([]) : words[words.length - 1].push(i)));
 
@@ -37,13 +38,13 @@ export function SplitFlap({ text }: { text: string }) {
               className="relative grid h-[1.45em] w-[1.05em] place-items-center overflow-hidden rounded-[6px] bg-[#1b2723] font-mono font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_2px_0_rgb(0_0_0/0.4)]"
             >
               <motion.span
-                key={chars[i]}
+                key={shown[i]}
                 initial={reduced ? false : { rotateX: -80, opacity: 0.4 }}
                 animate={{ rotateX: 0, opacity: 1 }}
                 transition={{ duration: 0.07, ease: "easeOut" }}
                 className={text[i] === "?" ? "text-accent" : ""}
               >
-                {chars[i]}
+                {shown[i]}
               </motion.span>
               <span className="absolute inset-x-0 top-1/2 h-px bg-black/50" />
             </span>

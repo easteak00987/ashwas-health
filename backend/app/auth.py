@@ -122,16 +122,38 @@ def send_code(s: Session, phone: str) -> str | None:
     return code
 
 
-def check_code(s: Session, phone: str, code: str) -> User | None:
+def consume_code(s: Session, phone: str, code: str) -> bool:
+    """True once for the latest unexpired code sent to this phone; at most MAX_TRIES guesses."""
     row = s.scalar(select(LoginCode).where(LoginCode.phone == phone, LoginCode.used.is_(False),
                                            LoginCode.expires_at > datetime.now()).order_by(LoginCode.id.desc()))
     if not row or row.attempts >= MAX_TRIES:
-        return None
+        return False
     row.attempts += 1
     if not hmac.compare_digest(row.code_hash, _hash(code.strip())):
         s.commit()
-        return None
+        return False
     row.used = True
+    return True
+
+
+def send_change_code(s: Session, phone: str) -> str:
+    """A code to confirm a new number for a signed-in user (same per-number and global limits)."""
+    hour_ago = datetime.now() - timedelta(hours=1)
+    if s.scalar(select(func.count()).select_from(LoginCode).where(LoginCode.phone == phone, LoginCode.created_at >= hour_ago)) >= MAX_CODES_PER_HOUR:
+        raise HTTPException(429, "Too many codes for this number. Try again in an hour.")
+    if s.scalar(select(func.count()).select_from(LoginCode).where(LoginCode.created_at >= hour_ago)) >= config.OTP_GLOBAL_PER_HOUR:
+        log.error("sign-in code global limit hit", extra={"alert": "otp_global_limit", "per_hour": config.OTP_GLOBAL_PER_HOUR})
+        raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.")
+    code = f"{secrets.randbelow(10**6):06d}"
+    s.add(LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL))
+    client(s).send_sms(phone, f"Ashwas: code to confirm this as your new number: {code}. Valid 5 minutes.")
+    s.commit()
+    return code
+
+
+def check_code(s: Session, phone: str, code: str) -> User | None:
+    if not consume_code(s, phone, code):
+        return None
     user = s.scalar(select(User).where(User.phone == phone))
     if not user and (name := family_name(s, phone)) is not None:
         user = User(role="family", name=name, phone=phone, status="approved", is_sandbox=config.SANDBOX)

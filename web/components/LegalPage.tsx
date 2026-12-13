@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Analytics } from "./Analytics";
 import { PageFade } from "./PageFade";
 
 /** Shared frame for /privacy, /terms and /contact: plain, readable, on paper. */
@@ -12,7 +13,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[760px] flex-1 px-5 py-12">
+      <main id="main" className="mx-auto w-full max-w-[760px] flex-1 px-5 py-12">
         <h1 className="font-display text-4xl font-bold tracking-[-0.02em]">{title}</h1>
         <p className="mt-2 text-sm text-muted">Last updated {updated}</p>
         <div className="legal mt-8 grid gap-4 text-[17px] leading-relaxed [overflow-wrap:anywhere]">{children}</div>
@@ -24,6 +25,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           <Link href="/contact" className="hover:text-ink">Contact</Link>
         </nav>
       </footer>
+      <Analytics />
     </PageFade>
   );
 }

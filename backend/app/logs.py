@@ -37,6 +37,27 @@ class JsonFormatter(logging.Formatter):
         return mask(json.dumps(out, default=str))
 
 
+def scrub_event(event: dict, hint: dict | None = None) -> dict:
+    """Sentry before_send: no request bodies, cookies, headers or query strings; phones and codes masked in text."""
+    req = event.get("request") or {}
+    for key in ("data", "cookies", "headers", "query_string", "env"):
+        req.pop(key, None)
+    event.pop("user", None)
+    if isinstance(event.get("message"), str):
+        event["message"] = mask(event["message"])
+    if isinstance(event.get("logentry"), dict):
+        event["logentry"] = {"message": mask(str(event["logentry"].get("message", "")))}
+    for exc in (event.get("exception") or {}).get("values", []):
+        exc["value"] = mask(str(exc.get("value", "")))
+        for frame in (exc.get("stacktrace") or {}).get("frames", []):
+            frame.pop("vars", None)  # local variables can hold message text and phone numbers
+    for crumb in (event.get("breadcrumbs") or {}).get("values", []):
+        crumb.pop("data", None)
+        if isinstance(crumb.get("message"), str):
+            crumb["message"] = mask(crumb["message"])
+    return event
+
+
 def setup_logging(level: str = "INFO") -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())

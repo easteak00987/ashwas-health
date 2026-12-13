@@ -8,12 +8,14 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from app import audit, auth, clock, config
+from app import audit, auth, clock, config, privacy
+from app.applink.client import client
 from app.ai import llm
 from app.ai.llm import redact
+from app.logs import mask
 from app.auth import client_ip, require_role
 from app.config import DATA_DIR
 from app.applink.client import phone_from
@@ -268,10 +270,63 @@ def admin_decide(user_id: int, body: DecisionBody, s: Session = DB, admin: User 
     u = s.get(User, user_id)
     if not u or u.role != "doctor":
         raise HTTPException(404, "No such doctor.")
+    if u.status == "closed":
+        raise HTTPException(409, "This account was closed by the doctor.")
     u.status = "approved" if body.approve else "rejected"
     audit.log(s, "system", f"doctor {u.name} (BMDC {u.bmdc}) {u.status}", {"user_id": u.id}, actor=admin.name or "admin")
+    client(s).send_sms(u.phone, f"Ashwas: your doctor account is approved. Sign in at {config.SITE_URL}/doctor to review cases."
+                       if body.approve else "Ashwas: your doctor account was not approved. Reply to the Ashwas team if this is a mistake.")
     s.commit()
     return {**auth.me(u), "phone": auth.masked(u.phone)}
+
+
+@router.post("/admin/patients/{patient_id}/delete")
+def admin_delete_patient(patient_id: int, s: Session = DB, admin: User = ADMIN):
+    """Deletion on request (by phone or letter to the team): the admin checked who is asking."""
+    p = s.get(Patient, patient_id)
+    if not p:
+        raise HTTPException(404, "No such patient.")
+    privacy.delete_patient(s, p, by=f"admin {admin.name}")
+    s.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- the signed-in user's own account
+
+@router.post("/account/delete")
+def account_delete(request: Request, response: Response, s: Session = DB, user: User = Depends(require_role("doctor", "family"))):
+    """Family: account and alerts gone. Doctor: account closed; name and BMDC stay on cases they reviewed."""
+    if user.role == "family":
+        privacy.delete_family_account(s, user)
+    else:
+        privacy.close_doctor(s, user)
+    s.commit()
+    auth.end_session(s, request, response)
+    return {"ok": True}
+
+
+@router.post("/account/phone/code")
+def account_phone_code(body: PhoneBody, request: Request, s: Session = DB, user: User = ANYONE):
+    auth.limit(f"code:{client_ip(request)}", 10, 600)
+    phone = auth.normalize_phone(body.phone)
+    if phone == user.phone or s.scalar(select(User.id).where(User.phone == phone)):
+        raise HTTPException(409, "That number already has an Ashwas account.")
+    return _code_reply(auth.send_change_code(s, phone))
+
+
+@router.post("/account/phone/verify")
+def account_phone_verify(body: CodeBody, s: Session = DB, user: User = ANYONE):
+    phone = auth.normalize_phone(body.phone)
+    if s.scalar(select(User.id).where(User.phone == phone)):
+        raise HTTPException(409, "That number already has an Ashwas account.")
+    if not auth.consume_code(s, phone, body.code):
+        raise HTTPException(400, "That code is wrong or has expired. Ask for a new one.")
+    if user.role == "family":  # alerts and summaries follow the new number
+        s.execute(update(FamilyContact).where(FamilyContact.phone == user.phone).values(phone=phone))
+    audit.log(s, "system", f"{user.role} #{user.id} changed their mobile number", {"user_id": user.id}, actor=user.name or user.role)
+    user.phone = phone
+    s.commit()
+    return auth.me(user)
 
 
 # ---------------------------------------------------------------- sandbox only (not registered in production)
@@ -367,6 +422,16 @@ def patient_for(s: Session, user: User, patient_id: int | None) -> Patient:
     if not p or (allowed is not None and p.id not in allowed):
         raise HTTPException(404, "No such patient.")  # 404, not 403: do not confirm the patient exists
     return p
+
+
+@router.post("/kemon/patients/{patient_id}/stop")
+def kemon_stop(patient_id: int, s: Session = DB, user: User = ANYONE):
+    p = patient_for(s, user, patient_id)
+    if p.enrolled:
+        kemon_achen.stop(s, p, user.role)
+        client(s).send_sms(p.phone, kemon_achen.STOPPED_SMS)
+    s.commit()
+    return {"ok": True}
 
 
 @router.post("/kemon/summary")
@@ -524,19 +589,19 @@ def audit_log(case_id: int | None = None, limit: int = 200, s: Session = DB, _: 
     q = select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 1000))
     if case_id:
         q = q.where(AuditLog.case_id == case_id)
-    return [{"id": a.id, "kind": a.kind, "actor": a.actor, "summary": a.summary, "case_id": a.case_id, "at": a.created_at.isoformat(timespec="seconds")} for a in s.scalars(q)]
+    return [{"id": a.id, "kind": a.kind, "actor": a.actor, "summary": mask(a.summary), "case_id": a.case_id, "at": a.created_at.isoformat(timespec="seconds")} for a in s.scalars(q)]
 
 
 @router.get("/r/{token}")
 def referral(token: str, request: Request, s: Session = DB):
-    """Read-only referral summary for the receiving hospital: the minimum it needs, no phone numbers.
+    """Read-only referral summary for the receiving hospital: the minimum it needs, no personal phone numbers.
     The token is 128-bit random and expires 72 hours after the referral."""
     auth.limit(f"ref:{client_ip(request)}", 30, 60)
     c = s.scalar(select(Case).where(Case.ref_token == token)) if 16 <= len(token) <= 40 else None
     if not c or not c.ref_expires_at or c.ref_expires_at < datetime.now():
         raise HTTPException(404, "This referral link is not valid or has expired.")
     full = get_case(c.id, s)
-    facility = full["facility"] and {k: full["facility"][k] for k in ("name", "type")}
+    facility = full["facility"] and {k: full["facility"][k] for k in ("name", "type", "phone")}  # a public hospital number
     keep = ("code", "verdict", "status", "patient", "symptoms", "danger_signs", "village_doctor", "union",
             "created_at")
     return {**{k: full[k] for k in keep}, "facility": facility, "ai_summary": redact(full["ai_summary"]),

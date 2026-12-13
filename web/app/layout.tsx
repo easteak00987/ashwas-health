@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Instrument_Serif, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { ErrorMonitor } from "@/components/ErrorMonitor";
 
 // Only the two faces the hero paints first are preloaded; the rest load on use, so they do not hold back the first paint on slow networks.
 const interTight = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], weight: ["600", "700"] });
@@ -30,7 +31,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${interTight.variable} ${instrumentSerif.variable} ${inter.variable} ${hind.variable} ${mono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <a href="#main" className="skip-link">Skip to content</a>
+        {children}
+        <ErrorMonitor />
+      </body>
     </html>
   );
 }

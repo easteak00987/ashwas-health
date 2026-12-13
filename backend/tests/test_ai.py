@@ -83,3 +83,10 @@ def test_doctor_summary_and_weekly():
     assert "3y F 12 kg" in s and "RR 48/min" in s and 3 <= len(s.splitlines()) <= 5
     text, src = writer.weekly_summary("Rahima", 6, 7, ["Mon"], ["BP 150/95"], ["amlodipine"])
     assert src == "template" and "6/7" in text
+
+
+def test_bangla_precomposed_letters_are_read_like_the_decomposed_ones():
+    from app.ai.fallback import extract
+
+    for word in ("মেয়ে", "মে\u09dfে"):  # য as য+়, and the single precomposed য়
+        assert extract(word + " ৩ বছর জ্বর").patient.sex == "F"

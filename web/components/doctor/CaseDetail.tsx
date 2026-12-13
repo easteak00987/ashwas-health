@@ -1,8 +1,9 @@
 "use client";
 
-import { AlertTriangle, BookOpen, Check, Pill, Send, ShieldAlert } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, Pill, Printer, Send, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SmsBubble } from "@/components/SmsBubble";
+import { CardSkeleton, ConfirmButton, CopyButton, Loading, Tel } from "@/components/ui";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { api, post, type AuditRow, type CaseDetail as Detail } from "@/lib/api";
 import { patientLine, pretty, smsParts } from "@/lib/format";
@@ -29,13 +30,9 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirmRed, setConfirmRed] = useState(false);
 
   useEffect(() => {
-    let alive = true;
-    setC(null);
-    setConfirmRed(false);
-    setError("");
+    let alive = true; // a new case remounts this component (key={id}), so state starts empty
     Promise.all([api<Detail>(`/cases/${id}`), api<AuditRow[]>(`/audit?case_id=${id}`)]).then(
       ([d, a]) => {
         if (!alive) return;
@@ -64,25 +61,29 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
       setError(String(e));
     } finally {
       setBusy(false);
-      setConfirmRed(false);
     }
   }
 
   if (error && !c) return <p role="alert" className="p-6 text-sm text-verdict-red">{error}</p>;
-  if (!c) return <div className="h-full animate-pulse rounded-[16px] bg-white/60" aria-label="Loading case" />;
+  if (!c) return <Loading label="Loading case"><CardSkeleton lines={6} className="p-5" /></Loading>;
 
   const pending = c.status === "amber_pending";
   const edited = draft.trim() !== c.draft_reply.trim();
   const vitals = Object.entries(c.extraction?.vitals ?? {}).filter(([, v]) => v != null);
 
   return (
-    <article className="rounded-[16px] border border-line bg-white px-5 pb-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)]" aria-labelledby="case-title">
+    <article className="print-sheet rounded-[16px] border border-line bg-white px-5 pb-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)]" aria-labelledby="case-title">
       <header className="flex flex-wrap items-start gap-3 py-4">
         <div className="min-w-[14rem] flex-1">
-          <p className="font-mono text-xs text-muted">Case {c.code} · from {c.village_doctor}, {c.union}</p>
+          <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-muted">Case {c.code} <CopyButton value={c.code} label={`Copy case code ${c.code}`} /> · from {c.village_doctor}, {c.union}</p>
           <h2 id="case-title" className="mt-0.5 font-display text-2xl font-semibold tracking-tight">{patientLine(c.patient)}</h2>
         </div>
         {c.verdict && <VerdictBadge verdict={c.verdict} label={pending ? "Needs your review" : c.status === "approved" ? "Approved" : undefined} />}
+        {!pending && (
+          <button onClick={() => window.print()} className="no-print inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line px-3 text-sm">
+            <Printer className="size-4" aria-hidden /> Print
+          </button>
+        )}
       </header>
 
       <div className="flex flex-wrap gap-1.5 pb-4">
@@ -155,7 +156,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
           </ul>
         )}
         {c.facility && (
-          <p className="mt-2 text-sm">Referral: <strong>{c.facility.name}</strong> ({c.facility.type}) · {c.facility.phone}</p>
+          <p className="mt-2 text-sm">Referral: <strong>{c.facility.name}</strong> ({c.facility.type}){c.facility.phone && <> · <Tel phone={c.facility.phone} /></>} · Ambulance <Tel phone="999" /></p>
         )}
       </Section>
 
@@ -175,23 +176,20 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button onClick={() => act("approve")} disabled={busy || !draft.trim()} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 font-medium text-paper disabled:opacity-50">
               {edited ? <Send className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
-              {edited ? "Approve edited reply" : "Approve and send"}
+              {edited ? `Approve and send edited reply to ${c.village_doctor}` : `Approve and send to ${c.village_doctor}`}
             </button>
             {edited && (
               <button onClick={() => setDraft(c.draft_reply)} className="min-h-11 rounded-[10px] px-3 text-sm text-muted hover:text-ink">Undo edits</button>
             )}
             <span className="flex-1" />
-            {confirmRed ? (
-              <span className="flex items-center gap-2 text-sm">
-                Send refer-now to {c.village_doctor}?
-                <button onClick={() => act("escalate")} disabled={busy} className="min-h-11 rounded-[10px] bg-verdict-red px-3 font-medium text-white">Yes, escalate</button>
-                <button onClick={() => setConfirmRed(false)} className="min-h-11 rounded-[10px] px-3 text-muted">Cancel</button>
-              </span>
-            ) : (
-              <button onClick={() => setConfirmRed(true)} disabled={busy} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] border border-verdict-red/50 px-3 text-sm text-verdict-red">
-                <ShieldAlert className="size-4" aria-hidden /> Escalate to RED
-              </button>
-            )}
+            <ConfirmButton
+              label={<><ShieldAlert className="size-4" aria-hidden /> Escalate to RED</>}
+              question={`Send refer-now to ${c.village_doctor}?`}
+              confirmLabel="Yes, escalate"
+              busy={busy}
+              onConfirm={() => act("escalate")}
+              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-verdict-red/50 px-3 text-sm text-verdict-red"
+            />
           </div>
           {error && <p role="alert" className="mt-2 text-sm text-verdict-red">{error}</p>}
         </Section>

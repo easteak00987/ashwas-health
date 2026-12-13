@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 
-export default function Error({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_SENTRY_DSN) import("@sentry/browser").then((S) => S.captureException(error));
+  }, [error]);
   return (
-    <main className="mx-auto grid min-h-svh w-full max-w-md flex-1 content-center px-5 py-16">
+    <main id="main" className="mx-auto grid min-h-svh w-full max-w-md flex-1 content-center px-5 py-16">
       <h1 className="font-display text-3xl font-bold tracking-tight">Something went wrong.</h1>
       <p className="mt-3 text-muted">This page could not load. Nothing you sent has been lost. Please try again in a moment.</p>
       <div className="mt-6 flex flex-wrap gap-3">
