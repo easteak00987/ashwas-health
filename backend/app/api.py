@@ -1,4 +1,6 @@
 """REST API for the web app (doctor dashboard, phone simulator, family view) and Applink webhooks."""
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import case as sql_case
@@ -7,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, clock, config
 from app.ai import llm
+from app.config import DATA_DIR
 from app.applink.client import phone_from
 from app.conversation.sms import handle_sms
 from app.db.models import (AuditLog, Case, CaseMessage, Doctor, Facility, Outbox, ReviewAction, RuleHitRow,
@@ -64,6 +67,11 @@ def outbox(phone: str | None = None, after_id: int = 0, s: Session = DB):
         q = q.where(Outbox.to == phone)
     return [{"id": o.id, "to": o.to, "text": o.text, "channel": o.channel, "session_id": o.session_id,
              "ussd_op": o.ussd_op, "at": o.created_at.isoformat(timespec="seconds")} for o in s.scalars(q)]
+
+
+@router.get("/scenarios")
+def scenarios():
+    return json.loads((DATA_DIR / "scenarios.json").read_text(encoding="utf-8"))
 
 
 @router.post("/demo/reset")

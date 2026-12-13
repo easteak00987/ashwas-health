@@ -4,18 +4,32 @@ from fastapi import FastAPI
 
 from app import config
 from app.api import router
-from app.db.models import Doctor
-from app.db.session import init_db, session
+from sqlalchemy import inspect
+
+from app.db.models import Base, Doctor
+from app.db.session import engine, init_db, session
 from app.db.seed import seed
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if schema_outdated():
+        seed()  # demo database only: rebuild it when the models changed since it was created
     init_db()
     with session() as s:
         if not s.query(Doctor).first():  # fresh clone: load the demo data
             seed()
     yield
+
+
+def schema_outdated() -> bool:
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if insp.has_table(table.name):
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            if {c.name for c in table.columns} - have:
+                return True
+    return False
 
 
 app = FastAPI(title="Ashwas backend", version="0.1.0", lifespan=lifespan)

@@ -9,8 +9,10 @@
 
 - M4 Applink mock and Ashwas Check: `ApplinkClient` with mock (outbox) and live skeleton (`TODO(applink-docs)` markers), webhooks `/applink/sms/receive` and `/applink/notify`, SMS router (REG, case messages), clarifying questions (max 2 rounds, never before a RED), verdict routing (GREEN reply, AMBER queue + "doctor reviewing", RED referral with nearest facility, family and dashboard alerts), doctor approve / edit / escalate API with ৳10 mock CaaS charge, referral lookup `/r/<code>`, audit log. Scenarios 1-4 pass end to end (`backend/tests/test_flow.py`).
 
+- M5 Phone simulator `/phone`: three button phones (village doctor, patient, family) with SMS threads, Flash SMS popup, keypad, scenario player (step / play all / reset / +1 day) driven by `backend/data/scenarios.json`. Scenarios 1-4 play end to end; scenario 2 includes the doctor's approval.
+
 ## Next
-- M5 Phone simulator `/phone` with the scenario player.
+- M6 Ashwas Doctor dashboard `/doctor`.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -34,6 +36,10 @@
 - A clarifying answer like `48` is labelled by the question it answers (`nishshash 48`) before re-extraction, and answers are placed before the original message so they are read as case data, not plan.
 - A doctor's edited reply is sent as written (the doctor is the authority); the output checker only guards AI-written text. The plan items stored for Kemon Achen stay the rule-engine plan.
 - On first start with an empty database the backend seeds the demo data automatically.
+
+- `npm run dev` runs the backend without `--reload`: on Windows uvicorn's reloader also stopped the web dev server. Use `npm run dev:backend:reload` (alone) when editing backend code.
+- The backend rebuilds the demo database automatically when the data model changed since it was created (demo data only; there are no migrations yet).
+- UI components are custom, built to the project's own design system (button phone, SMS bubble, verdict badge). External component libraries were not needed for these motifs; Motion, GSAP, Lenis and lucide-react are used.
 
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.

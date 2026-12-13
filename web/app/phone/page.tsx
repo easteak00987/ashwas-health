@@ -1,0 +1,207 @@
+"use client";
+
+import { ChevronRight, FastForward, Play, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppHeader } from "@/components/AppHeader";
+import { ButtonPhone, type PhoneMsg } from "@/components/ButtonPhone";
+import { api, post, type CaseRow, type Doctor, type OutMsg, type ScenarioFile, type Step } from "@/lib/api";
+
+type Who = "vd" | "patient" | "family";
+const WHO: Who[] = ["vd", "patient", "family"];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hhmm = (iso: string) => iso.slice(11, 16);
+
+export default function PhonePage() {
+  const [file, setFile] = useState<ScenarioFile | null>(null);
+  const [msgs, setMsgs] = useState<Record<string, PhoneMsg[]>>({});
+  const [busy, setBusy] = useState<Who | null>(null);
+  const [scenarioId, setScenarioId] = useState("green");
+  const [stepIdx, setStepIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState("");
+  const lastId = useRef(0);
+  const otps = useRef<Record<string, string>>({});
+  const loaded = useRef(false); // messages from the first poll are history: no Flash popup for them
+
+  const poll = useCallback(async () => {
+    const fresh = await api<OutMsg[]>(`/outbox?after_id=${lastId.current}`);
+    const live = loaded.current;
+    loaded.current = true;
+    if (!fresh.length) return;
+    lastId.current = fresh[fresh.length - 1].id;
+    setMsgs((prev) => {
+      const next = { ...prev };
+      for (const m of fresh) {
+        if (m.channel === "otp") otps.current[m.to] = m.text.match(/\d{4}/)?.[0] ?? "";
+        next[m.to] = [...(next[m.to] ?? []), { key: `in-${m.id}`, text: m.text, out: false, time: hhmm(m.at), channel: m.channel, fresh: live }];
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    api<ScenarioFile>("/scenarios").then(setFile, (e) => setError(String(e)));
+    poll().catch(() => {});
+    const t = setInterval(() => poll().catch(() => {}), 1200);
+    return () => clearInterval(t);
+  }, [poll]);
+
+  async function sendSms(who: Who, text: string) {
+    if (!file) return;
+    const number = file.phones[who].number;
+    setBusy(who);
+    setError("");
+    const now = new Date().toTimeString().slice(0, 5);
+    setMsgs((p) => ({ ...p, [number]: [...(p[number] ?? []), { key: `out-${Date.now()}`, text, out: true, time: now, channel: "sms" }] }));
+    try {
+      await post("/applink/sms/receive", { from: number, text });
+      await poll();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runStep(step: Step) {
+    if (!file) return;
+    if (step.sms && step.who) {
+      const text = step.sms.replace("{otp}", otps.current[file.phones[step.who].number] ?? "0000");
+      return sendSms(step.who, text);
+    }
+    try {
+      if (step.action === "approve") {
+        const [pending] = await api<CaseRow[]>("/cases?status=amber_pending");
+        const [doctor] = await api<Doctor[]>("/doctors");
+        if (!pending) throw new Error("No case is waiting for review");
+        await post(`/cases/${pending.id}/approve`, { doctor_id: doctor.id });
+      } else if (step.action === "advance") {
+        await post("/demo/advance", { hours: step.hours ?? 24 });
+      } else if (step.action === "summary") {
+        await post("/kemon/summary", { patient_phone: file.phones.patient.number });
+      }
+      await poll();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  const scenario = file?.scenarios.find((s) => s.id === scenarioId);
+  const step = scenario?.steps[stepIdx];
+  const done = scenario ? stepIdx >= scenario.steps.length : false;
+
+  async function next() {
+    if (!step) return;
+    await runStep(step);
+    setStepIdx((i) => i + 1);
+  }
+
+  async function playAll() {
+    if (!scenario) return;
+    setPlaying(true);
+    for (let i = stepIdx; i < scenario.steps.length; i++) {
+      setStepIdx(i);
+      await runStep(scenario.steps[i]);
+      setStepIdx(i + 1);
+      await sleep(1400);
+    }
+    setPlaying(false);
+  }
+
+  async function reset() {
+    await post("/demo/reset");
+    lastId.current = 0;
+    otps.current = {};
+    setMsgs({});
+    setStepIdx(0);
+    setError("");
+  }
+
+  return (
+    <>
+      <AppHeader />
+      <main className="relative flex-1">
+        <div className="dither pointer-events-none absolute inset-0 opacity-40" aria-hidden />
+        <div className="relative mx-auto max-w-[1240px] px-5 py-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-display text-3xl font-bold tracking-tight">
+                Phone simulator <em className="font-serif text-[1.1em] font-normal">on any phone.</em>
+              </h1>
+              <p className="mt-1 max-w-2xl text-muted">
+                Three button phones talk to Ashwas through the mock Applink. Type an SMS, or play a demo scenario step by step. AMBER cases
+                land in <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>.
+              </p>
+            </div>
+          </div>
+
+          <section aria-label="Scenario player" className="mt-6 rounded-[16px] border border-line bg-white/70 p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-sm font-medium" htmlFor="scenario">Scenario</label>
+              <select
+                id="scenario"
+                value={scenarioId}
+                onChange={(e) => {
+                  setScenarioId(e.target.value);
+                  setStepIdx(0);
+                }}
+                className="min-h-11 rounded-[10px] border border-line bg-paper px-3 text-sm"
+              >
+                {file?.scenarios.map((s) => (
+                  <option key={s.id} value={s.id}>{s.title}</option>
+                ))}
+              </select>
+              <button onClick={next} disabled={!step || playing || !!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-sm font-medium text-paper disabled:opacity-40">
+                Next step <ChevronRight className="size-4" aria-hidden />
+              </button>
+              <button onClick={playAll} disabled={done || playing || !!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40">
+                <Play className="size-4" aria-hidden /> Play all
+              </button>
+              <button onClick={() => runStep({ action: "advance", hours: 24, note: "" })} disabled={playing} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40" title="Move the demo clock forward one day">
+                <FastForward className="size-4" aria-hidden /> +1 day
+              </button>
+              <button onClick={reset} disabled={playing} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 text-sm text-muted hover:text-ink disabled:opacity-40">
+                <RotateCcw className="size-4" aria-hidden /> Reset demo
+              </button>
+            </div>
+            {scenario && (
+              <ol className="mt-4 grid gap-1.5 text-sm">
+                {scenario.steps.map((s, i) => (
+                  <li key={i} className={`flex gap-3 rounded-lg px-2 py-1.5 ${i === stepIdx ? "bg-primary-soft" : i < stepIdx ? "text-muted" : ""}`}>
+                    <span className="w-5 shrink-0 font-mono text-xs leading-5 text-muted">{i + 1}</span>
+                    <span>
+                      {s.sms && (
+                        <code className={`mr-2 rounded bg-ink px-1.5 py-0.5 text-[12px] text-paper ${/[ঀ-৿]/.test(s.sms) ? "font-bangla" : "font-mono"}`}>
+                          {file?.phones[s.who!].label}: {s.sms}
+                        </code>
+                      )}
+                      {s.note}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {error && <p role="alert" className="mt-3 text-sm text-verdict-red">{error}</p>}
+          </section>
+
+          <div className="mt-10 grid justify-items-center gap-10 md:grid-cols-2 xl:grid-cols-3">
+            {file &&
+              WHO.map((w) => (
+                <ButtonPhone
+                  key={w}
+                  label={file.phones[w].label}
+                  name={file.phones[w].name}
+                  number={file.phones[w].number}
+                  messages={msgs[file.phones[w].number] ?? []}
+                  busy={busy === w}
+                  highlight={step?.who === w}
+                  onSend={(t) => sendSms(w, t)}
+                />
+              ))}
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}

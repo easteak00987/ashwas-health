@@ -1,0 +1,62 @@
+{
+  "phones": {
+    "vd": {"number": "01710000001", "label": "Village doctor", "name": "Rafiq Mia, Kumarpur"},
+    "patient": {"number": "01710000002", "label": "Patient", "name": "Rahima Begum, 68"},
+    "family": {"number": "01710000003", "label": "Family", "name": "Karim (son, Dhaka)"}
+  },
+  "scenarios": [
+    {
+      "id": "green", "title": "1. GREEN: fever, correct paracetamol dose",
+      "steps": [
+        {"who": "vd", "sms": "chele 3 bochor 14kg jor 2 din 101 kashi nai, dibo napa syp 7ml 3 bar",
+         "note": "Child 3 years, 14 kg, fever 2 days, no cough. Plan: Napa syrup 7 ml three times a day."}
+      ]
+    },
+    {
+      "id": "amber", "title": "2. AMBER: wrong antibiotic for fast breathing",
+      "steps": [
+        {"who": "vd", "sms": "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa",
+         "note": "Breathing 48/min at age 3 is a pneumonia sign. Guideline first-line is amoxicillin, not azithromycin (Zimax). The village doctor gets 'doctor reviewing'."},
+        {"action": "approve", "note": "The MBBS doctor approves the corrected plan in Ashwas Doctor. The final answer goes back."}
+      ]
+    },
+    {
+      "id": "red", "title": "3. RED: convulsions, cannot drink",
+      "steps": [
+        {"who": "vd", "sms": "chele 2 bochor khichuni, kichu khete parche na. baba 01710000003",
+         "note": "Danger signs. Instant 'refer now' with the nearest facility; the family number in the message is alerted at the same time."}
+      ]
+    },
+    {
+      "id": "duplicate", "title": "4. AMBER: same medicine twice",
+      "steps": [
+        {"who": "vd", "sms": "purush 35 jor 2 din dibo napa 500 + ace 500",
+         "note": "Napa and Ace are both paracetamol. AMBER: same medicine twice."}
+      ]
+    },
+    {
+      "id": "kemon-achen", "title": "5. New hypertension + Kemon Achen",
+      "steps": [
+        {"who": "vd", "sms": "mohila 68 matha ghora matha betha BP 170/100 dibo amlodipine 5mg",
+         "note": "Starting a long-term BP medicine is a new diagnosis: AMBER."},
+        {"action": "approve", "note": "The MBBS doctor approves."},
+        {"who": "vd", "sms": "KA 01710000002 01710000003 Rahima", "note": "The village doctor starts Kemon Achen for Rahima, with her son Karim's number."},
+        {"who": "patient", "sms": "{otp}", "note": "Rahima consents by replying with the OTP code."},
+        {"who": "vd", "sms": "DISP OK", "note": "The village doctor confirms the medicine was dispensed. Reminders start."},
+        {"action": "advance", "hours": 24, "note": "Fast-forward to the next dose: a Flash SMS reminder arrives."},
+        {"who": "patient", "sms": "3", "note": "Rahima: 3 = medicine taken."},
+        {"action": "advance", "hours": 24, "note": "Next day's reminder."},
+        {"who": "patient", "sms": "2", "note": "Rahima: 2 = feeling unwell. Ashwas asks what is wrong."},
+        {"who": "patient", "sms": "1", "note": "1 = dizziness. Karim and the village doctor are alerted."},
+        {"action": "summary", "note": "Send the weekly family summary to Karim now."}
+      ]
+    },
+    {
+      "id": "bangla", "title": "6. Bangla script input",
+      "steps": [
+        {"who": "vd", "sms": "মেয়ে ৪ বছর ১৫ কেজি জ্বর ২ দিন ১০১ দিবো নাপা সিরাপ ৭ মিলি ৩ বার",
+         "note": "The same kind of case typed in Bangla script. GREEN."}
+      ]
+    }
+  ]
+}

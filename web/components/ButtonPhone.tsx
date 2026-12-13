@@ -1,0 +1,154 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { SmsBubble } from "./SmsBubble";
+
+export type PhoneMsg = { key: string; text: string; out: boolean; time: string; channel: string; fresh?: boolean };
+
+const KEYS = [
+  ["1", ""], ["2", "abc"], ["3", "def"],
+  ["4", "ghi"], ["5", "jkl"], ["6", "mno"],
+  ["7", "pqrs"], ["8", "tuv"], ["9", "wxyz"],
+  ["*", ""], ["0", "+"], ["#", ""],
+];
+
+// An illustrated, unbranded button phone. Its LCD screen shows the SMS thread; the keypad types digits.
+export function ButtonPhone({
+  label, name, number, messages, onSend, busy, highlight,
+}: {
+  label: string; name: string; number: string; messages: PhoneMsg[];
+  onSend: (text: string) => Promise<void> | void; busy?: boolean; highlight?: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const [flash, setFlash] = useState<PhoneMsg | null>(null);
+  const seen = useRef(new Set<string>());
+  const screen = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    for (const m of messages) {
+      if (!seen.current.has(m.key)) {
+        seen.current.add(m.key);
+        if (m.channel === "flash" && m.fresh) setFlash(m);
+      }
+    }
+    screen.current?.scrollTo({ top: screen.current.scrollHeight, behavior: "smooth" });
+  }, [messages]);
+
+  async function send() {
+    const text = draft.trim();
+    if (!text || busy) return;
+    setDraft("");
+    await onSend(text);
+  }
+
+  return (
+    <figure className="flex flex-col items-center gap-3">
+      <figcaption className="text-center">
+        <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-muted">{label}</span>
+        <span className="block font-display text-lg font-semibold">{name}</span>
+        <span className="font-mono text-xs text-muted">{number}</span>
+      </figcaption>
+
+      <div
+        className={`relative w-[288px] rounded-[44px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-4 pb-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_24px_48px_-24px_rgb(12_18_16/0.55)] transition-[box-shadow] duration-300 ${
+          highlight ? "ring-2 ring-accent ring-offset-4 ring-offset-paper" : ""
+        }`}
+      >
+        <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-black/40" aria-hidden />
+        {/* screen */}
+        <div className="relative overflow-hidden rounded-[14px] border-4 border-[#0a110e] bg-[#dfe6d3]">
+          <div className="dither absolute inset-0 opacity-70" aria-hidden />
+          <div className="relative flex items-center justify-between px-2.5 pt-1.5 font-mono text-[10px] text-ink/70">
+            <span>▂▄▆ BL</span>
+            <span>{busy ? "sending…" : "Ashwas"}</span>
+            <span>▮▮▮▯</span>
+          </div>
+          <div
+            ref={screen}
+            role="log"
+            aria-label={`${label} messages`}
+            aria-live="polite"
+            className="relative flex h-[330px] flex-col gap-1.5 overflow-y-auto px-2 py-2"
+          >
+            {messages.length === 0 && <p className="m-auto px-4 text-center font-mono text-xs text-ink/60">No messages yet</p>}
+            {messages.map((m) => (
+              <SmsBubble key={m.key} text={m.text} out={m.out} time={m.time} flash={m.channel === "flash"} />
+            ))}
+          </div>
+          <form
+            className="relative flex items-center gap-1 border-t border-ink/15 bg-[#d3dcc4] px-2 py-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <label className="sr-only" htmlFor={`draft-${number}`}>Message from {label}</label>
+            <input
+              id={`draft-${number}`}
+              ref={input}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Type SMS…"
+              className="min-w-0 flex-1 bg-transparent font-mono text-[12.5px] text-ink placeholder:text-ink/45 focus:outline-none"
+            />
+            <button type="submit" disabled={busy || !draft.trim()} className="rounded-md bg-ink px-2 py-0.5 font-mono text-[11px] text-paper disabled:opacity-40">
+              Send
+            </button>
+          </form>
+
+          <AnimatePresence>
+            {flash && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                role="alertdialog"
+                aria-label="Flash SMS"
+                className="absolute inset-0 z-10 flex flex-col bg-ink p-4 text-paper"
+              >
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">Flash SMS</span>
+                <p className="mt-3 flex-1 font-mono text-[15px] leading-relaxed">{flash.text}</p>
+                <button
+                  autoFocus
+                  onClick={() => setFlash(null)}
+                  className="min-h-11 rounded-lg bg-accent font-mono text-sm font-semibold text-ink"
+                >
+                  OK
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* soft keys + keypad */}
+        <div className="mt-4 grid grid-cols-3 gap-2 px-1">
+          <button type="button" onClick={() => setDraft((d) => d.slice(0, -1))} className="h-8 rounded-full bg-white/10 font-mono text-[11px] text-paper/80 hover:bg-white/15">
+            Clear
+          </button>
+          <span className="mx-auto h-8 w-12 rounded-full border border-white/15" aria-hidden />
+          <button type="button" onClick={send} disabled={busy} className="h-8 rounded-full bg-primary font-mono text-[11px] text-paper hover:brightness-110 disabled:opacity-50">
+            Send
+          </button>
+          {KEYS.map(([k, sub]) => (
+            <button
+              key={k}
+              type="button"
+              aria-label={`Key ${k}`}
+              onClick={() => {
+                setDraft((d) => d + k);
+                input.current?.focus();
+              }}
+              className="flex h-9 flex-col items-center justify-center rounded-[14px] bg-gradient-to-b from-[#2b3d35] to-[#1d2a24] text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] active:translate-y-px"
+            >
+              <span className="font-mono text-sm leading-none">{k}</span>
+              {sub && <span className="font-mono text-[8px] uppercase leading-none text-paper/45">{sub}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    </figure>
+  );
+}

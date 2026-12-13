@@ -1,0 +1,55 @@
+// Browser -> /api/* -> FastAPI backend (see next.config.ts rewrite).
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch {}
+    throw new Error(`${res.status}: ${detail}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const post = <T>(path: string, body?: unknown) =>
+  api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+export type Verdict = "GREEN" | "AMBER" | "RED";
+
+export type OutMsg = { id: number; to: string; text: string; channel: "sms" | "flash" | "ussd" | "otp"; session_id: string | null; ussd_op: string | null; at: string };
+
+export type Status = { ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; now: string; time_acceleration: boolean };
+
+export type Step = { who?: "vd" | "patient" | "family"; sms?: string; ussd?: string; action?: "approve" | "advance" | "summary"; hours?: number; note: string };
+export type Scenario = { id: string; title: string; steps: Step[] };
+export type Phone = { number: string; label: string; name: string };
+export type ScenarioFile = { phones: Record<"vd" | "patient" | "family", Phone>; scenarios: Scenario[] };
+
+export type CaseRow = {
+  id: number; code: string; status: string; verdict: Verdict | null; raw_text: string;
+  village_doctor: string; union: string;
+  patient: { age_years?: number | null; age_months?: number | null; sex?: string | null; weight_kg?: number | null; pregnant?: boolean | null };
+  symptoms: string[]; danger_signs: string[]; created_at: string; updated_at: string;
+};
+
+export type PlanItem = { generic: string; brand: string | null; form: string; mg_per_dose: number | null; times_per_day: number; days: number; ml_per_dose: number | null; tabs_per_dose: number | null };
+
+export type CaseDetail = CaseRow & {
+  extraction: {
+    vitals: Record<string, number | null>;
+    planned_drugs: { raw: string; brand: string | null; generic: string | null; form: string | null; dose_text: string | null }[];
+    confidence: number; language: string;
+  } | null;
+  plan: PlanItem[] | null; notes: string[] | null; ai_summary: string; draft_reply: string; final_reply: string;
+  rule_hits: { id: string; verdict: Verdict; description: string; source: string }[];
+  messages: { direction: "in" | "out"; text: string; at: string }[];
+  review: { action: string; doctor: string; bmdc: string; text: string; at: string }[];
+  facility: { name: string; phone: string; type: string } | null;
+};
+
+export type Doctor = { id: number; name: string; bmdc: string; is_demo: boolean };
+export type AuditRow = { id: number; kind: string; actor: string; summary: string; detail: Record<string, unknown> | null; case_id: number | null; at: string };
