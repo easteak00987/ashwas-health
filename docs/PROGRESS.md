@@ -15,8 +15,10 @@
 
 - M7 Kemon Achen: `KA <patient> <family> [name]` after a final plan → OTP consent from the patient → family welcome + mock subscription → `DISP OK` (or `DISP <names>`) records what was dispensed → Flash SMS reminders at dose times (APScheduler every minute, plus `POST /demo/advance` to fast-forward). Replies `3` taken / `1` fine / `2` symptom menu; chest pain or breathlessness → RED to patient, family and village doctor; other symptoms → AMBER to family and village doctor. Two missed doses in a row → family; 2 days without any reply → village doctor. USSD (`*213#` in the simulator): BP / sugar readings checked by the vitals rules, "Amar oshudh", check-in. Weekly family summary (Friday evening, or "Send summary now", or family texts SUMMARY). `/family` view and a Kemon Achen tab in the dashboard. Scenario 5 runs end to end (test_kemon_achen.py).
 
+- M8 Landing page `/`, in the design-system order: split-flap "KEMON ACHEN?" hero → before/after drag (raw SMS vs the structured case, keyboard-operable slider) → scroll-scrubbed sticky phone story (5 steps, GSAP ScrollTrigger) → clip-path grow of the dashboard → spotlight reveal + "what the AI does / never does" → particle map of Bangladesh with the impact figures → who it's for → Applink & Banglalink with the one 3D spot (pointer-tilt phone showing the USSD menu) → footer. Lenis smooth scroll on the landing page only. Every effect has a reduced-motion fallback (checked with emulated `prefers-reduced-motion: reduce`). Checked at 1366 px and 375 px with no horizontal overflow.
+
 ## Next
-- M8 Landing page.
+- M9 Tests and polish.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -54,11 +56,17 @@
 - The demo USSD code `*213#` is a placeholder: Applink assigns the real code.
 - Weekly summaries are stored as `alerts` rows with level SUMMARY (no extra table).
 
+- Landing page effects are written in-house (Motion, GSAP, canvas, CSS masks) to match the project design system; no external component library pieces were needed. All demo content on the page (SMS, verdicts, plan, rule text) is real engine output for the seeded scenarios.
+- The Bangladesh outline in the particle map is a hand-simplified polygon (approximate, illustrative only); the lit dots are decoration, not data.
+- The landing page went out in one push instead of one push per 2–3 sections.
+
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.
 - A qualified doctor must verify every clinical number and statement in `backend/data/rules/*.yaml` against Bangladesh national guidelines and WHO IMCI. All are demo placeholders.
 - Verify `backend/data/drugs.csv` (brands, strengths, companies) against the DGDA registered-drug list; every row is `verified=false`.
 - Real facility names and phone numbers for `backend/data/facilities.json`.
+
+- Add sources for the landing page figures (495,000 village doctors; 145,000 formal health workers; about 7 physicians per 10,000 people). They come from the project brief.
 
 ## Blocked
 
