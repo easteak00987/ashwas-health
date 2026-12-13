@@ -95,3 +95,11 @@ def test_registration_and_unknown_sender(api):
     assert "REG" in inbox(api, "01799999999")[0]["text"]
     sms(api, "01799999999", "REG Selina Akter Charghat")
     assert "VD-002" in inbox(api, "01799999999")[-1]["text"]
+
+
+def test_signals_counts_symptoms_this_week(api):
+    sms(api, "01710000001", "purush 35 jor 2 din dibo napa 500 + ace 500")
+    data = api.get("/signals").json()
+    assert len(data["weeks"]) == 5
+    fever = next(x for x in data["symptoms"] if x["name"] == "fever")
+    assert fever["counts"][4] >= 1 and sum(fever["unions"].values()) == fever["counts"][4]

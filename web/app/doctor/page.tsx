@@ -7,11 +7,12 @@ import { AppHeader } from "@/components/AppHeader";
 import { DemoNotice } from "@/components/DemoNotice";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
+import { Signals } from "@/components/doctor/Signals";
 import { api, type AuditRow, type CaseRow, type Doctor, type KaPatientRow } from "@/lib/api";
 import { CHECKIN_LABEL, ago, patientLine, pretty } from "@/lib/format";
 
-type Tab = "queue" | "kemon" | "audit";
-const TAB_LABEL: Record<Tab, string> = { queue: "Review queue", kemon: "Kemon Achen", audit: "Audit log" };
+type Tab = "queue" | "kemon" | "signals" | "audit";
+const TAB_LABEL: Record<Tab, string> = { queue: "Review queue", kemon: "Kemon Achen", signals: "Signals", audit: "Audit log" };
 const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", approved: "Approved", green: "Sent", red: "Referred" };
 
 export default function DoctorPage() {
@@ -92,7 +93,7 @@ export default function DoctorPage() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
           <div role="tablist" aria-label="Dashboard" className="flex gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
-            {(["queue", "kemon", "audit"] as Tab[]).map((t) => (
+            {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
                 {TAB_LABEL[t]}{t === "queue" && pendingCount ? ` (${pendingCount})` : ""}
               </button>
@@ -163,6 +164,8 @@ export default function DoctorPage() {
           </div>
         ) : tab === "kemon" ? (
           <KemonAchenList />
+        ) : tab === "signals" ? (
+          <Signals />
         ) : (
           <AuditTable />
         )}

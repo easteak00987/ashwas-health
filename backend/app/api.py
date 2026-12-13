@@ -286,3 +286,25 @@ def referral(code: str, s: Session = DB):
     keep = ("code", "verdict", "status", "patient", "symptoms", "danger_signs", "ai_summary", "village_doctor",
             "union", "facility", "created_at", "rule_hits")
     return {k: full[k] for k in keep}
+
+
+@router.get("/signals")
+def signals(s: Session = DB):
+    """Anonymised symptom counts per week (this week + 4 before) and per union this week. No patient data."""
+    today = clock.now().date()
+    start = today - timedelta(days=today.weekday()) - timedelta(weeks=4)  # Monday, 4 weeks back
+    rows = s.execute(select(Case.created_at, Case.extraction, VillageDoctor.union)
+                     .join(VillageDoctor, Case.village_doctor_id == VillageDoctor.id)
+                     .where(Case.created_at >= start)).all()
+    weeks = [start + timedelta(weeks=i) for i in range(5)]
+    counts: dict[str, list[int]] = {}
+    unions: dict[str, dict[str, int]] = {}
+    for created, extraction, union in rows:
+        w = (created.date() - start).days // 7
+        for name in {sym.get("name") for sym in (extraction or {}).get("symptoms", []) if sym.get("name")}:
+            counts.setdefault(name, [0] * 5)[w] += 1
+            if w == 4:
+                unions.setdefault(name, {})[union or "unknown"] = unions.get(name, {}).get(union or "unknown", 0) + 1
+    order = sorted(counts, key=lambda n: (-counts[n][4], -sum(counts[n]), n))
+    return {"weeks": [d.isoformat() for d in weeks],
+            "symptoms": [{"name": n, "counts": counts[n], "unions": unions.get(n, {})} for n in order]}

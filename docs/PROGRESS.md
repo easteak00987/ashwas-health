@@ -1,5 +1,15 @@
 # Progress
 
+## Summary (overnight build, 2026-12-13)
+
+All ten milestones are done and pushed; stretch goals partly done (see below). From a fresh clone, `npm install && npm run setup && npm run dev` gives the full demo at http://localhost:3000 with no keys: mock Applink and the offline AI fallback.
+
+- **Works end to end:** all six demo scenarios (GREEN, AMBER wrong antibiotic + doctor approval, RED referral + family alert, duplicate medicine, new hypertension → Kemon Achen with OTP consent, reminders, check-ins, alerts and weekly summary, Bangla script) in the phone simulator `/phone`; the Ashwas Doctor dashboard `/doctor` (queue, case detail, approve / edit / escalate, Kemon Achen patients, signals, audit); the family view `/family`; the hospital referral page `/r/<code>`; the landing page `/`.
+- **Safety design held throughout:** rules decide every verdict and dose, the output checker vets AI-written text, doctors approve AMBER. Every clinical number is a demo placeholder (notice in rules files, docs and the dashboard footer).
+- **Checks:** 118 backend tests (rules, doses, duplicates, output checker, fallback extractor, 34 vignettes with every RED caught, end-to-end scenarios 1–5); `next build` passes; pages checked in a browser at desktop and phone widths; landing reduced-motion checked.
+- **For the team first:** read "Needs the team" (LLM key, Applink credentials and the `TODO(applink-docs)` list, a doctor to verify every clinical rule, DGDA check of the drug list, sources for landing figures) and "Known issues".
+- **Stretch:** done: signals chart (dashboard Signals tab), 3D phone on the landing page (pointer-tilt phone). Not done: live LLM provider switch in the dashboard (the provider is chosen in `.env`; the badge shows which is live), Bangla-script replies toggle (waiting on Applink's answer about Bangla Unicode SMS).
+
 ## Done
 - M1 Scaffold: repo layout, FastAPI backend with `/health`, Next.js 16 app with Tailwind v4 design tokens, root scripts (`npm run dev`, `npm test`, `npm run build`), `.env.example`.
 
@@ -21,8 +31,11 @@
 
 - M10 Docs: README (setup on Windows / macOS / Linux, commands, demo steps, live AI), `docs/ARCHITECTURE.md` (Mermaid diagrams, module map, clinical notice), `docs/APPLINK.md` (every API used, mock vs live, the `TODO(applink-docs)` list, open questions for Applink, deployment notes), `docs/DEMO.md` (six scenarios, two-minute video script).
 
+- M11 Stretch (part): signals: anonymised case counts per symptom, this week vs the 4 weeks before and by union (`GET /signals`, dashboard Signals tab). The landing page's pointer-tilt phone covers the "3D phone" item without React Three Fiber.
+
 ## Next
-- M11 Stretch.
+- Live LLM provider switch in the dashboard and a Bangla-script replies toggle (stretch, not started).
+- Team tasks under "Needs the team".
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -77,3 +90,6 @@
 ## Blocked
 
 ## Known issues
+- A doctor's edited reply is sent as written, but the stored plan (used for Kemon Achen reminders) stays the rule-engine plan. If a doctor changes the medicine in the text, the reminders will not follow it.
+- No database migrations: a model change rebuilds the demo database (fine for the demo, not for real data).
+- The Bangladesh outline on the landing page is approximate (illustration only).
