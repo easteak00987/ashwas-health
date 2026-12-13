@@ -10,31 +10,62 @@ Ashwas is our AppQuest 2.0 entry (hSenid / Applink with Banglalink). It works on
 
 The AI never makes medical decisions: it reads messy text and writes replies. A deterministic rule engine decides verdicts and doses, and doctors approve every AMBER case.
 
+## How it fits together
+
+```
+Village doctor / patient / family phone
+        │  SMS, Flash SMS, USSD  (Banglalink)
+        ▼
+Applink ──webhooks──▶ backend (FastAPI) ── rule engine decides ── doctor approves AMBER
+                          ▲   LLM only reads and writes text (offline fallback if no key)
+web (Next.js) ── /api ────┘   /  ·  /doctor  ·  /phone  ·  /family  ·  /r/<code>
+```
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Applink APIs, mock vs live: [docs/APPLINK.md](docs/APPLINK.md) · Demo walkthrough: [docs/DEMO.md](docs/DEMO.md)
+
 ## Quick start
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) (Python 3.11+) and Node.js 20+.
+Prerequisites: [uv](https://docs.astral.sh/uv/) (it installs Python 3.11+ for you), Node.js 20+ and git.
 
 ```bash
+git clone https://github.com/easteak00987/ashwas-health.git
+cd ashwas-health
 npm install          # root helper (concurrently)
 npm run setup        # backend deps (uv sync) + web deps (npm install)
 npm run dev          # backend on :8000, web on :3000
 ```
 
-Then open http://localhost:3000.
+Open http://localhost:3000. The demo database is created and seeded on first start.
+
+Installing uv: Windows `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`; macOS / Linux `curl -LsSf https://astral.sh/uv/install.sh | sh`. The commands above are the same on all three systems.
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs backend and web together |
-| `npm test` | Backend tests (pytest) |
+| `npm run dev:backend:reload` | Backend alone with auto-reload, for backend work (run `npm run dev:web` beside it) |
+| `npm run seed` | Rebuilds the demo database |
+| `npm test` | Backend tests (pytest, 117 tests, no network) |
 | `npm run build` | Production build of the web app |
 
-Copy `.env.example` to `.env` to change settings. Everything works with no keys (mock Applink, fallback AI).
+## Run the demo
+
+1. Open **/phone**, pick a scenario, press **Next step** or **Play all**.
+2. Open **/doctor**, pick a demo doctor, approve the AMBER case.
+3. Open **/family** to see what the patient's son sees.
+
+The six scenarios and a two-minute video script are in [docs/DEMO.md](docs/DEMO.md).
+
+## Live AI and live Applink
+
+Everything works with no keys: mock Applink and the offline AI fallback. To use a live LLM, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or `LLM_PROVIDER=openai` / `gemini` with its key), then restart; the dashboard badge changes from "AI: fallback" to "AI: live". Verdicts do not change: the rules decide them either way. Live Applink (`APPLINK_MODE=live`) is a skeleton until the field names are checked: see [docs/APPLINK.md](docs/APPLINK.md).
+
+> Demo only. Every clinical rule, dose and guideline citation is a placeholder that a qualified doctor must verify against Bangladesh national guidelines and WHO IMCI before any real use.
 
 ## Layout
 
 ```
-backend/   FastAPI app (app/), seed data (data/), tests (tests/)
-web/       Next.js app: landing, /doctor, /phone, /family
+backend/   FastAPI app (app/), seed data and rules (data/), tests (tests/)
+web/       Next.js app: landing, /doctor, /phone, /family, /r/<code>
 docs/      PROGRESS, ARCHITECTURE, APPLINK, DEMO
 ```
 

@@ -19,8 +19,10 @@
 
 - M9 Tests and polish: 34 vignettes in `backend/tests/vignettes/cases.json` (the 6 scenarios plus misspellings, Bangla script, missing weight / BP, pregnancy, young infant, unknown drug, overdose, 14 RED cases), each with an expected verdict, plus a test that every RED case is caught. The set found three RED phrasings the offline extractor missed ("ogyan", "buk vitore dhuke", "nisteje / jagano jacche na"); fixed. End-to-end tests for scenarios 2 and 5 run through the mock Applink. Referral lookup page `/r/<code>` for the receiving hospital. Skip link on the landing page; loading, empty and error states on every app page. 117 backend tests pass; `next build` passes.
 
+- M10 Docs: README (setup on Windows / macOS / Linux, commands, demo steps, live AI), `docs/ARCHITECTURE.md` (Mermaid diagrams, module map, clinical notice), `docs/APPLINK.md` (every API used, mock vs live, the `TODO(applink-docs)` list, open questions for Applink, deployment notes), `docs/DEMO.md` (six scenarios, two-minute video script).
+
 ## Next
-- M10 Docs.
+- M11 Stretch.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
