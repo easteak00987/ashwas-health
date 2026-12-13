@@ -24,7 +24,10 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
     elif vd:
         from app.kemon_achen import service as ka  # Kemon Achen commands from the village doctor
 
-        if word == "KA":
+        if word == "RESULT":
+            from app.kemon_achen.followup import result
+            result(s, vd, text)
+        elif word == "KA":
             ka.start_enrolment(s, vd, text)
         elif word == "DISP":
             ka.confirm_dispense(s, vd, text)

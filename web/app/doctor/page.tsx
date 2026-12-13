@@ -22,6 +22,7 @@ export default function DoctorPage() {
   const { me: doctor, refresh, signOut } = useMe();
   const { status } = useStatus();
   const [tab, setTab] = useState<Tab>("queue");
+  const [results,setResults]=useState<{code:string;test:string;result:string}[]>([]);
   const [cases, setCases] = useState<CaseRow[] | null>(null);
   const [filter, setFilter] = useState<"review" | "all">("review");
   const [query, setQuery] = useState("");
@@ -33,6 +34,7 @@ export default function DoctorPage() {
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
+    api<{code:string;test:string;result:string}[]>("/followups").then(setResults,()=>setResults([]));
     api<CaseRow[]>("/cases").then((cs) => {
       const arrived = seen.current ? cs.filter((c) => !seen.current!.has(c.id) && c.status === "amber_pending") : [];
       seen.current = new Set(cs.map((c) => c.id));
@@ -111,6 +113,7 @@ export default function DoctorPage() {
     <>
       <AppHeader waiting={pendingCount} />
       <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
+        {results.map(r=><p className="mb-3 rounded-xl border border-line p-3" key={r.code}>For your review · {r.code} · {r.test.toUpperCase()} · {r.result}</p>)}
         <div className="no-print flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
           {status && !status.rules_signed_off && (

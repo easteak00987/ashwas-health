@@ -25,7 +25,8 @@ APPLINK_ALLOWED_IPS = {ip.strip() for ip in env("APPLINK_ALLOWED_IPS").split(","
 # Reverse proxies whose X-Forwarded-For we believe (the Next.js server, nginx).
 TRUSTED_PROXIES = {ip.strip() for ip in env("TRUSTED_PROXIES", "127.0.0.1,::1").split(",") if ip.strip()}
 
-LLM_PROVIDER = env("LLM_PROVIDER", "anthropic")
+LLM_PROVIDER = env("LLM_PROVIDER", "gemini")
+GEMINI_FREE = env("GEMINI_FREE_TIER", "true").lower() == "true"
 LLM_MODEL = env("LLM_MODEL")
 APPLINK_MODE = env("APPLINK_MODE", "mock")
 APPLINK_BASE_URL = env("APPLINK_BASE_URL", "https://api.applink.com.bd")

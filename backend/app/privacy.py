@@ -4,7 +4,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.db.models import (Alert, AuthSession, Case, Checkin, Consent, FamilyContact, Prescription, PrescriptionItem,
+from app.db.models import (FollowUp, Alert, AuthSession, Case, Checkin, Consent, FamilyContact, Prescription, PrescriptionItem,
                            RuleHitRow, Schedule, Subscription, User, UssdSession, Vital, Patient)
 
 
@@ -27,6 +27,7 @@ def delete_patient(s: Session, p: Patient, by: str) -> None:
     s.execute(delete(PrescriptionItem).where(PrescriptionItem.prescription_id.in_(rx)))
     s.execute(delete(Prescription).where(Prescription.patient_id == pid))
     s.execute(update(RuleHitRow).where(RuleHitRow.patient_id == pid).values(patient_id=None))
+    s.execute(delete(FollowUp).where(FollowUp.case_id.in_(select(Case.id).where(Case.patient_id == pid))))
     s.execute(update(Case).where(Case.patient_id == pid).values(patient_id=None))
     s.execute(delete(Subscription).where(Subscription.phone.in_([p.phone, *family]), Subscription.kind == "kemon_achen"))
     s.execute(delete(UssdSession).where(UssdSession.phone == p.phone))

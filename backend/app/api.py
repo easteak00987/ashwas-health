@@ -11,6 +11,8 @@ from sqlalchemy import case as sql_case
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from app.db.models import FollowUp
+from app.kemon_achen.followup import unusual
 from app import audit, auth, clock, config, privacy
 from app.applink.client import client
 from app.ai import llm
@@ -173,7 +175,7 @@ def status(response: Response, s: Session = DB):
         db = "ok"
     except Exception:
         db, response.status_code = "down", 503
-    return {"database": db, "ai": "live" if llm.available() else "fallback", "ai_provider": llm.provider(), "ai_model": llm.model(),
+    return {"database": db, "ai": "live" if llm.available() else "fallback", "ai_free": llm.provider() == "gemini" and config.GEMINI_FREE, "ai_provider": llm.provider(), "ai_model": llm.model(),
             "applink": config.APPLINK_MODE, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
             "rules_signed_off": config.CLINICAL_RULES_SIGNED_OFF, "now": clock.now().isoformat(timespec="seconds"),
             "time_acceleration": config.SANDBOX and config.DEMO_TIME_ACCELERATION}
@@ -338,6 +340,12 @@ def outbox(phone: str | None = None, after_id: int = 0, s: Session = DB):
         q = q.where(Outbox.to == phone)
     return [{"id": o.id, "to": o.to, "text": o.text, "channel": o.channel, "session_id": o.session_id,
              "ussd_op": o.ussd_op, "at": o.created_at.isoformat(timespec="seconds")} for o in s.scalars(q)]
+
+
+@demo.get("/case-library")
+def case_library():
+    from app.ai.knowledge import LIBRARY, index
+    return [r for r in index(LIBRARY)[0] if r["id"].endswith("-0")]
 
 
 @demo.get("/scenarios")
@@ -549,7 +557,7 @@ def get_case(case_id: int, s: Session) -> dict:
     facility = next((f for f in facilities() if f["id"] == c.facility_id), None)  # from the configured list
     return {**case_row(c, vd), "extraction": c.extraction, "plan": c.plan, "notes": c.notes,
             "plan_text": [PlanItem(**i).text() for i in c.plan or []],
-            "ai_summary": c.ai_summary, "draft_reply": c.draft_reply, "final_reply": c.final_reply,
+            "trace": decision(s, c), "ai_summary": c.ai_summary, "draft_reply": c.draft_reply, "final_reply": c.final_reply,
             "rule_hits": [{"id": h.rule_id, "verdict": h.verdict, "description": h.description, "source": h.source}
                           for h in hits],
             "messages": [{"direction": m.direction, "text": m.text, "at": m.created_at.isoformat(timespec="seconds")}
@@ -560,6 +568,8 @@ def get_case(case_id: int, s: Session) -> dict:
 
 
 class ReviewBody(BaseModel):
+    test: str | None = Field(None, pattern="^(bp|hba1c)$")
+    days: int = Field(7, ge=1, le=365)
     text: str | None = Field(None, max_length=480)
 
 
@@ -567,7 +577,11 @@ class ReviewBody(BaseModel):
 def approve(case_id: int, body: ReviewBody, s: Session = DB, doctor: User = DOCTOR):
     """Only an approved MBBS doctor approves: the action is recorded with their name and BMDC number."""
     try:
+        if body.test and body.text and body.text.strip() != get_case(case_id,s)["draft_reply"].strip():
+            raise HTTPException(409,"Edited plans cannot start reminders.")
         review.approve(s, case_id, doctor.id, body.text)
+        if body.test:
+            s.add(FollowUp(case_id=case_id,kind=body.test,due_at=clock.now()+timedelta(days=body.days)))
     except review.ReviewError as e:
         raise HTTPException(409, str(e))
     s.commit()
@@ -620,14 +634,67 @@ def signals(s: Session = DB, _: User = STAFF):
     weeks = [start + timedelta(weeks=i) for i in range(5)]
     counts: dict[str, list[int]] = {}
     unions: dict[str, dict[str, int]] = {}
+    history = {}
     for created, extraction, union in rows:
         w = (created.date() - start).days // 7
         if not 0 <= w < 5:  # the demo clock can move; ignore cases outside the 5-week window
             continue
         for name in {sym.get("name") for sym in (extraction or {}).get("symptoms", []) if sym.get("name")}:
             counts.setdefault(name, [0] * 5)[w] += 1
+            history.setdefault((name,union or "unknown"),[0]*5)[w] += 1
             if w == 4:
                 unions.setdefault(name, {})[union or "unknown"] = unions.get(name, {}).get(union or "unknown", 0) + 1
     order = sorted(counts, key=lambda n: (-counts[n][4], -sum(counts[n]), n))
     return {"weeks": [d.isoformat() for d in weeks],
-            "symptoms": [{"name": n, "counts": counts[n], "unions": unions.get(n, {})} for n in order]}
+            "symptoms": [{"name": n, "counts": counts[n], "unions": unions.get(n, {}), "unusual": [u for u in unions.get(n,{}) if unusual(history[n,u])]} for n in order]}
+
+
+def decision(s, case):
+    detail = s.scalar(select(AuditLog.detail).where(AuditLog.kind=="decision",
+                      AuditLog.case_id==case.id).order_by(AuditLog.id.desc()).limit(1))
+    return {**detail, "code":case.code, "sms":case.raw_text, "verdict":case.verdict or "Pending",
+            "reply":case.final_reply or detail["reply"]} if detail else None
+
+
+@demo.get("/decision/{code}")
+def sandbox_trace(code: str, s: Session = DB):
+    case = s.scalar(select(Case).where(Case.code==code))
+    return decision(s, case) if case else None
+
+
+@router.get("/admin/activity")
+def activity(s: Session = DB, _: User = ADMIN):
+    return [data for case in s.scalars(select(Case).order_by(Case.id.desc())) if (data:=decision(s,case))]
+
+
+def reports(s):
+    rows = list(s.scalars(select(AuditLog.detail).where(AuditLog.kind=="evaluation")
+                          .order_by(AuditLog.id.desc()).limit(20)))
+    snapshot = DATA_DIR / "cases/latest.json"
+    if snapshot.exists():
+        saved = json.loads(snapshot.read_text(encoding="utf8"))
+        if not any(r["at"] == saved["at"] for r in rows):
+            rows.append(saved)
+    rows.sort(key=lambda r:r["at"], reverse=True)
+    for row in rows:
+        for run in row["runs"].values():
+            run.pop("traces", None)
+    return rows
+
+
+@demo.get("/ai-report")
+def sandbox_report(s: Session = DB):
+    return reports(s)
+
+
+@router.get("/admin/ai")
+def admin_report(s: Session = DB, _: User = ADMIN):
+    return reports(s)
+
+
+@router.get("/followups")
+def followup_queue(s: Session = DB, doctor: User = DOCTOR):
+    return [{"code":code,"test":order.kind,"result":order.value}
+            for order,code in s.execute(select(FollowUp,Case.code).join(Case,Case.id==FollowUp.case_id)
+            .join(ReviewAction,ReviewAction.case_id==Case.id).where(ReviewAction.doctor_id==doctor.id,
+            FollowUp.state=="review"))]

@@ -1,5 +1,6 @@
 "use client";
 
+import { Decision } from "@/components/Decision";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { SmsBubble } from "./SmsBubble";
@@ -75,7 +76,7 @@ export function ButtonPhone({
           >
             {messages.length === 0 && <p className="m-auto px-4 text-center font-mono text-xs text-ink/60">No messages yet</p>}
             {messages.map((m) => (
-              <SmsBubble key={m.key} text={m.text} out={m.out} time={m.time} flash={m.channel === "flash"} />
+              <div key={m.key}><SmsBubble text={m.text} out={m.out} time={m.time} flash={m.channel === "flash"} />{!m.out && <Decision message={m.text} />}</div>
             ))}
           </div>
           <form

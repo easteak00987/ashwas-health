@@ -3,24 +3,28 @@
 #
 # Facts: bp_sys, bp_dia, glucose_mmol, high_bp_count (readings >= 160/100 in the last 7 days, this one included)
 - id: RED_BP_CRISIS
+  source_passage: null
   description: BP 180/120 or higher
   condition: {any: [{fact: bp_sys, gte: 180}, {fact: bp_dia, gte: 120}]}
   verdict: RED
   message_key: vitals_red
   source: "WHO HEARTS: severe hypertension"
 - id: AMBER_BP_HIGH_REPEAT
+  source_passage: null
   description: BP 160/100 or higher on two readings
   condition: {fact: high_bp_count, gte: 2}
   verdict: AMBER
   message_key: vitals_amber
   source: "WHO HEARTS: uncontrolled BP, review treatment"
 - id: RED_GLUCOSE_LOW
+  source_passage: null
   description: Blood sugar below 4 mmol/L
   condition: {fact: glucose_mmol, lt: 4}
   verdict: RED
   message_key: vitals_red
   source: "WHO PEN: hypoglycaemia"
 - id: AMBER_GLUCOSE_HIGH
+  source_passage: null
   description: Blood sugar above 16.7 mmol/L
   condition: {fact: glucose_mmol, gt: 16.7}
   verdict: AMBER

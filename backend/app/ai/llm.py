@@ -1,7 +1,7 @@
 """Provider-agnostic LLM client. With no key set, `available()` is False and callers use the fallback.
 
 Anthropic goes through the official SDK. OpenAI and Gemini are thin HTTP calls kept for the team's
-choice of provider (TODO(llm-providers): verify their current request shapes and default models).
+choice of provider.
 """
 import json
 import os
@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from app import config
 
-DEFAULT_MODELS = {"anthropic": "claude-opus-5-5", "openai": "gpt-4.1-mini", "gemini": "gemini-2.5-flash"}
+DEFAULT_MODELS = {"anthropic": "claude-opus-5-5", "openai": "gpt-6-luna", "gemini": "gemini-3.5-flash-lite"}
 KEY_VARS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
 TIMEOUT = 25.0  # seconds; the village doctor waits for an SMS, so fail fast and fall back
 
@@ -25,7 +25,10 @@ PHONE_LIKE = re.compile(r"(?<!\d)(?:\+?880[\s-]?|0)1[3-9](?:[\s-]?\d){8}(?!\d)")
 
 def redact(text: str) -> str:
     """Remove phone numbers. Every prompt passes through this; callers must not put names in prompts."""
-    return PHONE_LIKE.sub("[phone]", text or "")
+    clean = PHONE_LIKE.sub("[phone]", text or "")
+    clean = re.sub(r"(?i)\b(?:mr|mrs|ms|dr)\.?\s+[a-z]+(?:\s+[a-z]+)?", "[name]", clean)
+    clean = re.sub(r"[\u09e6-\u09ef]{11,13}", "[phone]", clean)
+    return re.sub(r"(?i)(?:\b(?:name|nam|naam)\b|\u09a8\u09be\u09ae)\s*[:=-]?\s*[^\d,;.\n]+", "[name] ", clean)
 
 
 @dataclass
@@ -46,11 +49,11 @@ def provider() -> str:
 
 
 def available() -> bool:
-    return bool(provider())
+    return bool(provider()) and not (provider() == "gemini" and config.GEMINI_FREE and not config.SANDBOX)
 
 
 def model() -> str:
-    return config.LLM_MODEL or DEFAULT_MODELS.get(provider(), "")
+    return (config.LLM_MODEL if provider() == config.LLM_PROVIDER else "") or DEFAULT_MODELS.get(provider(), "")
 
 
 def _key(p: str) -> str:
@@ -75,11 +78,11 @@ def complete_json(system: str, user: str, schema: type[BaseModel]) -> tuple[Base
             out = r.parsed_output
         else:
             text = _http_text(p, m, system + "\nReply with JSON only, matching this schema:\n"
-                              + json.dumps(schema.model_json_schema()), user, json_mode=True)
+                              + json.dumps(schema.model_json_schema()), user, json_mode=True, schema=schema.model_json_schema())
             out = schema.model_validate_json(text)
         return out, Meta(p, m, _ms(t0), True)
     except Exception as e:  # any provider failure -> caller falls back to rules/templates
-        return None, Meta(p, m, _ms(t0), False, f"{type(e).__name__}: {e}"[:300])
+        return None, Meta(p, m, _ms(t0), False, type(e).__name__)
 
 
 def complete_text(system: str, user: str, max_tokens: int = 600) -> tuple[str | None, Meta]:
@@ -102,24 +105,29 @@ def complete_text(system: str, user: str, max_tokens: int = 600) -> tuple[str | 
             text = _http_text(p, m, system, user, json_mode=False)
         return text.strip(), Meta(p, m, _ms(t0), True)
     except Exception as e:
-        return None, Meta(p, m, _ms(t0), False, f"{type(e).__name__}: {e}"[:300])
+        return None, Meta(p, m, _ms(t0), False, type(e).__name__)
 
 
-def _http_text(p: str, m: str, system: str, user: str, json_mode: bool) -> str:
+def _http_text(p, m, system, user, json_mode, schema=None):
+    from app.ai.quota import request
+    return request(p, m, system, user, json_mode, schema, _send)
+
+
+def _send(p, m, system, user, json_mode, schema, timeout):
     if p == "openai":
         body = {"model": m, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
-        r = httpx.post("https://api.openai.com/v1/chat/completions", json=body, timeout=TIMEOUT,
+        r = httpx.post("https://api.openai.com/v1/chat/completions", json=body, timeout=timeout,
                        headers={"Authorization": f"Bearer {_key(p)}"})
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
     if p == "gemini":
         body = {"system_instruction": {"parts": [{"text": system}]}, "contents": [{"parts": [{"text": user}]}]}
         if json_mode:
-            body["generationConfig"] = {"responseMimeType": "application/json"}
+            body["generationConfig"] = {"responseMimeType": "application/json", "responseJsonSchema": schema}
         r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
-                       json=body, timeout=TIMEOUT, headers={"x-goog-api-key": _key(p)})
+                       json=body, timeout=timeout, headers={"x-goog-api-key": _key(p)})
         r.raise_for_status()
         return r.json()["candidates"][0]["content"]["parts"][0]["text"]
     raise RuntimeError(f"unknown provider {p!r}")

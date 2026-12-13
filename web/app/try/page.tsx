@@ -41,6 +41,8 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
   const [ussd, setUssd] = useState<Record<string, UssdScreen | null>>({});
   const ussdSessions = useRef<Record<string, string>>({}); // phone -> open session id
   const [busy, setBusy] = useState<Who | null>(null);
+  const [library,setLibrary]=useState<{id:string;text:string;source:{title:string}}[]>([]);
+  useEffect(()=>{api<typeof library>("/demo/case-library").then(setLibrary,()=>setLibrary([]));},[]);
   const [scenarioId, setScenarioId] = useState("green");
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -97,14 +99,15 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
   async function sendSms(who: Who, text: string) {
     if (!file) return;
     const number = file.phones[who].number;
+    const eventId = crypto.getRandomValues(new Uint32Array(1))[0];
     if (/^\*[\d*]+#$/.test(text)) {
-      ussdSessions.current[number] = `sim-${number}-${Date.now()}`;
+      ussdSessions.current[number] = `sim-${number}-${eventId}`;
       return ussdSend(who, "");
     }
     setBusy(who);
     setError("");
     const now = new Date().toTimeString().slice(0, 5);
-    setMsgs((p) => ({ ...p, [number]: [...(p[number] ?? []), { key: `out-${Date.now()}`, text, out: true, time: now, channel: "sms" }] }));
+    setMsgs((p) => ({ ...p, [number]: [...(p[number] ?? []), { key: `out-${eventId}`, text, out: true, time: now, channel: "sms" }] }));
     try {
       await post("/applink/sms/receive", { from: number, text });
       await poll();
@@ -179,6 +182,7 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
               <h1 className="font-display text-[32px] font-bold tracking-tight">
                 Try it <em className="font-serif font-normal">on any phone.</em>
               </h1>
+              <a className="underline" href="/try/ai-report">Case library report</a> · Use fictional data only
               <p className="mt-1 max-w-2xl text-muted">
                 Send a case from a button phone and see what Ashwas replies. This is a sandbox: nothing here reaches a real patient. Type an SMS,
                 or play a scenario step by step. AMBER cases
@@ -188,6 +192,13 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
             </div>
           </div>
 
+          <details className="mt-5 rounded-xl border border-line bg-white/70 p-4">
+            <summary className="cursor-pointer font-medium">Case library · {library.length} unreviewed examples</summary>
+            <div className="max-h-64 overflow-y-auto">{library.map(row=><article className="border-b border-line py-3" key={row.id}>
+              <p>{row.text}</p><small>{row.source.title}</small>
+              <button type="button" disabled={playing || !!busy} onClick={()=>sendSms("vd",row.text)} className="ml-3 underline">Send example</button>
+            </article>)}</div>
+          </details>
           <section aria-label="Scenario player" className="mt-6 rounded-[16px] border border-line bg-white/70 p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
             <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm font-medium" htmlFor="scenario">Scenario</label>

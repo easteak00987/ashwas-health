@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 permissions:
@@ -22,6 +22,8 @@ jobs:
         run: uvx ruff check app tests scripts
       - name: Tests
         run: uv run pytest -q
+      - name: Offline RED recall
+        run: uv run python -m app.ai.evaluate --offline
 
   web:
     runs-on: ubuntu-latest

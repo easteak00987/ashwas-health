@@ -117,6 +117,16 @@ class Case(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
 
 
+class FollowUp(Base):
+    __tablename__ = "followups"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), unique=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    due_at: Mapped[datetime] = mapped_column(DateTime)
+    state: Mapped[str] = mapped_column(String(10), default="pending")
+    value: Mapped[str] = mapped_column(Text, default="")
+
+
 class CaseMessage(Base):
     __tablename__ = "case_messages"
     id: Mapped[int] = pk()

@@ -40,3 +40,11 @@ Each item names who should do it. Nothing here can be faked in code.
 ## Website
 - [ ] **Image slots**: the site uses no photographs. If real photos are wanted (village doctor at work, a family reading an SMS), they must be real, with consent. Slots: landing hero background, "Who it's for" section. Owner: team.
 - [x] **Decided 2026-12-14: keep the current score.** Landing Lighthouse mobile performance is 77–82 locally (accessibility, best practices, SEO 100; real LCP about 0.46 s). GSAP and Lenis already load after first paint. What remains is the six font files painted in the first screen, so 90 needs a visible choice: draw the header's Bangla word as an SVG on the landing, use font-display optional for the hero fonts, or a system monospace for the split-flap. Owner: team decides, developer builds.
+
+## AI and follow-up release checks
+- [ ] Move to a paid tier (any provider) before real patients' messages go to the AI; confirm the data-use terms.
+- [ ] Use fictional data only in /try. Label and title redaction is best effort. Free Gemini is blocked in production. Only set GEMINI_FREE_TIER=false after confirming billing and data handling.
+- [ ] Review all citations, exact age scopes, translations, missing links and reuse permissions. WHO archive downloads returned HTML for Pocket Book, AWaRe, HEARTS, diabetes and the training module. Obtain verified editions. Bangladesh DGHS IMCI, hypertension and diabetes PDFs still need verified direct publisher downloads.
+- [ ] Validate the unreviewed library with a clinician and a separate held-out set. Inspect every RED miss. Do not equate mixed runs with model accuracy.
+- [ ] Sign off the experimental trend deltas (TREND_BP_DELTA and TREND_SUGAR_DELTA) before TREND_SIGNED_OFF=true in production. Review anonymous union EWMA flags before acting. Verify consent, follow-up routing and test-result review ownership.
+- [ ] Apply Alembic migrations before deploying. The approving doctor can order BP or HbA1c with an unedited plan. After enrolment and the due reminder the original village doctor sends RESULT <case code> <report>. The approving doctor sees the raw value in the dashboard. No automatic interpretation.

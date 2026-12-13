@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { pretty } from "@/lib/format";
 
-type SignalData = { weeks: string[]; symptoms: { name: string; counts: number[]; unions: Record<string, number> }[] };
+type SignalData = { weeks: string[]; symptoms: { name: string; counts: number[]; unusual?: string[]; unions: Record<string, number> }[] };
 
 const weekLabel = (iso: string, i: number) =>
   i === 4 ? "This week" : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -51,7 +51,7 @@ export function Signals() {
         <h3 className="text-sm font-semibold">By union, this week</h3>
         <ul className="mt-2 grid gap-1 text-sm">
           {Object.entries(s.unions).sort((a, b) => b[1] - a[1]).map(([u, n]) => (
-            <li key={u} className="flex justify-between border-b border-line py-1.5"><span>{u}</span><span className="font-mono tabular-nums">{n}</span></li>
+            <li key={u} className="flex justify-between border-b border-line py-1.5"><span>{u}{s.unusual?.includes(u) && " · Unusual rise"}</span><span className="font-mono tabular-nums">{n}</span></li>
           ))}
           {!Object.keys(s.unions).length && <li className="text-muted">None this week.</li>}
         </ul>

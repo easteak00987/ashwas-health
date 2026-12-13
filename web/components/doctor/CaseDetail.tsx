@@ -1,5 +1,6 @@
 "use client";
 
+import { Decision } from "@/components/Decision";
 import { AlertTriangle, BookOpen, Check, Pill, Printer, Send, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SmsBubble } from "@/components/SmsBubble";
@@ -26,6 +27,7 @@ function Section({ title, icon, children }: { title: string; icon?: React.ReactN
 
 export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: () => void; toast: (t: string, ok?: boolean) => void }) {
   const [c, setC] = useState<Detail | null>(null);
+  const [test,setTest] = useState("");
   const [draft, setDraft] = useState("");
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
       ([d, a]) => {
         if (!alive) return;
         setC(d);
+        setTest("");
         setDraft(d.draft_reply);
         setAudit(a);
       },
@@ -52,7 +55,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
     setBusy(true);
     setError("");
     try {
-      const d = await post<Detail>(`/cases/${c.id}/${kind}`, { text: kind === "approve" ? draft : undefined });
+      const d = await post<Detail>(`/cases/${c.id}/${kind}`, { text: kind === "approve" ? draft : undefined, test: kind==="approve" && !edited && test ? test : undefined, days: test==="bp"?7:90 });
       setC(d);
       setAudit(await api<AuditRow[]>(`/audit?case_id=${c.id}`));
       toast(kind === "approve" ? `Case ${c.code} approved. Reply sent to ${c.village_doctor}.` : `Case ${c.code} escalated to RED. Referral sent.`, kind === "approve");
@@ -108,6 +111,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
 
       <Section title="AI summary" icon={<span className="rounded bg-ink px-1 font-mono text-[10px] text-paper">AI</span>}>
         <p className="whitespace-pre-line text-[15px] leading-relaxed">{c.ai_summary}</p>
+        <Decision trace={c.trace} />
         {c.extraction && (
           <p className="mt-1 text-[13px] text-muted">Reading confidence {Math.round(c.extraction.confidence * 100)}% · language {c.extraction.language}</p>
         )}
@@ -162,6 +166,9 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
 
       {pending ? (
         <Section title="Reply to the village doctor">
+          {!edited && <label>Follow-up after enrolment <select className="rounded border p-2" value={test} onChange={e=>setTest(e.target.value)}>
+            <option value="">None</option><option value="bp">BP in 7 days</option><option value="hba1c">HbA1c in 90 days</option>
+          </select></label>}
           <label htmlFor="draft" className="sr-only">Reply text</label>
           <textarea
             id="draft"

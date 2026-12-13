@@ -5,6 +5,8 @@ both are kept and the case is flagged so the rules send it to a doctor.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
+import json
+from app.ai.knowledge import examples
 
 from app.ai import fallback, llm
 from app.ai.schema import DANGER_SIGNS, SYMPTOMS, Extraction
@@ -25,6 +27,7 @@ class ExtractInfo:
     latency_ms: int = 0
     attempts: list[str] = field(default_factory=list)  # errors from failed LLM attempts
     ai_disagrees: bool = False
+    examples: list[str] = field(default_factory=list)
 
 
 def extract(text: str) -> tuple[Extraction, ExtractInfo]:
@@ -34,13 +37,18 @@ def extract(text: str) -> tuple[Extraction, ExtractInfo]:
     system = (prompt("extract_v1.txt")
               .replace("{symptoms}", ", ".join(SYMPTOMS))
               .replace("{danger_signs}", ", ".join(DANGER_SIGNS)))
-    info = ExtractInfo(source="llm", model=llm.model(), prompt_version="extract_v1")
+    info = ExtractInfo(source="llm", model=llm.model(), prompt_version="extract_v1+library1")
+    shots = examples(text)
+    info.examples = [s["id"] for s in shots]
+    system += "\nAbbreviated examples (age in years, weight kg, breathing per minute). Return full schema:\n" + json.dumps(shots, ensure_ascii=False)
     for _ in range(2):  # one retry, then fall back
         out, meta = llm.complete_json(system, text, Extraction)
         info.latency_ms += meta.latency_ms
         if out is not None:
             return merge(out, rules_view, info), info
         info.attempts.append(meta.error)
+        if meta.error in {"Exhausted", "HTTPStatusError", "ReadTimeout", "ConnectError"}:
+            break
     info.source = "fallback"
     return rules_view, info
 

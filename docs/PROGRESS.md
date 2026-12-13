@@ -1,5 +1,20 @@
 # Progress
 
+## AI knowledge, evaluation and follow-ups (reviewed 2026-12-14)
+
+Added: guideline citations from the WHO IMCI chart booklet, few-shot examples from a 162-message case library, a per-case decision trace for doctors and admins, an offline RED-recall gate in CI, a case-library report (/try/ai-report, /admin/ai), doctor-ordered BP/HbA1c follow-ups (`RESULT <code> <report>`), a rising-trend alert and an unusual-cluster flag in Signals.
+
+Checked: rule files only gained `source_passage` links (no number, verdict or condition changed); the AI still only reads and writes text, the reply checker still blocks unapproved numbers, and the doctor summary no longer calls the AI. 218 tests, ruff, offline evaluation (68/68 RED caught), lint, typecheck, build, the six scenarios and axe on the new pages pass.
+
+Changed in review: `passages.jsonl` cut to short quotes (the booklet is all rights reserved and the repository is public); two off-scale text sizes; skip-link target on the report page.
+
+Needs the team:
+- **WHO booklet rights.** Confirm the short quotations are acceptable, or ask WHO for permission.
+- **Gemini free tier** is used only in the sandbox (Google may use free-tier data); production needs a paid key with data terms checked.
+- **LLM_RPD / LLM_RPM** (default 20 a day, 5 a minute) cap the Gemini and OpenAI calls per process; raise them for production.
+- **Default model names** (`gemini-3.5-flash-lite`, `gpt-6-luna`) were not verified against the providers' current lists.
+- **Trend alert** is on in the sandbox only; production needs a doctor to sign off the thresholds (`TREND_SIGNED_OFF`, `TREND_BP_DELTA`, `TREND_SUGAR_DELTA`). The Signals cluster flag is always on but only marks a union in the dashboard.
+
 ## Final audit (2026-12-13)
 
 Every item of the final audit checked by code, a test, or a measurement at 360/390 and 1440 px. Commits: Security audit, Product features, Design rules, Launch checks.

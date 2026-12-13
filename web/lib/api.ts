@@ -44,7 +44,7 @@ export type CaseDetail = CaseRow & {
     planned_drugs: { raw: string; brand: string | null; generic: string | null; form: string | null; dose_text: string | null }[];
     confidence: number; language: string;
   } | null;
-  plan: PlanItem[] | null; plan_text: string[]; notes: string[] | null; ai_summary: string; draft_reply: string; final_reply: string;
+  plan: PlanItem[] | null; plan_text: string[]; notes: string[] | null; trace?: import("@/components/Decision").Trace; ai_summary: string; draft_reply: string; final_reply: string;
   rule_hits: { id: string; verdict: Verdict; description: string; source: string }[];
   messages: { direction: "in" | "out"; text: string; at: string }[];
   review: { action: string; doctor: string; bmdc: string; text: string; at: string }[];

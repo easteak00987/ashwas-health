@@ -1,5 +1,8 @@
 """Ashwas Check: a village doctor's case SMS -> extract -> clarify -> rules -> verdict -> reply."""
 import random
+import time
+from dataclasses import asdict
+from app.ai import fallback, llm, knowledge
 import re
 import secrets
 from datetime import datetime, timedelta
@@ -76,6 +79,7 @@ def handle_case_message(s: Session, vd: VillageDoctor, text: str) -> Case:
 
 
 def process(s: Session, case: Case, vd: VillageDoctor) -> None:
+    started = time.monotonic()
     x, info = extract(extraction_text(case))
     s.add(ExtractionRow(case_id=case.id, data=x.model_dump(), source=info.source, model=info.model))
     audit.log(s, "llm", f"extraction via {info.source}" + (f" ({info.model}, {info.latency_ms} ms)" if info.model else ""),
@@ -86,11 +90,25 @@ def process(s: Session, case: Case, vd: VillageDoctor) -> None:
     result = engine.evaluate_case(x, info.ai_disagrees)
     api = client(s)
 
+    def save(check=None, reply=""):
+        offline = fallback.extract(extraction_text(case)).model_dump()
+        detail = dict(provider=llm.provider() if info.source=="llm" else "offline",
+                      model=info.model, prompt=info.prompt_version, examples=info.examples,
+                      extraction=case.extraction, offline=offline, attempts=info.attempts,
+                      disagreement=info.ai_disagrees or any(offline[k]!=case.extraction[k] for k in
+                          ("patient","vitals","danger_signs_reported","planned_drugs","symptoms")),
+                      fallback=info.source=="fallback" or bool(check and check.rejected),
+                      rules=[h.id for h in result.hits], passages=knowledge.evidence(x,result),
+                      checker=asdict(check) if check else None, reply=reply,
+                      ms=round((time.monotonic()-started)*1000))
+        audit.log(s,"decision","Case decision",detail,case.id)
+
     # Ask one short question when data is missing, unless it is already RED (never delay a referral).
     if x.missing_fields and result.verdict != "RED" and case.clarify_rounds < MAX_ROUNDS:
         field = x.missing_fields[0]
         case.pending_field, case.status = field, "clarifying"
         case.clarify_rounds += 1
+        save(reply=QUESTIONS[field])
         api.send_sms(vd.phone, f"Ashwas {case.code}: {QUESTIONS[field]}", case_id=case.id)
         return
 
@@ -106,7 +124,7 @@ def process(s: Session, case: Case, vd: VillageDoctor) -> None:
     case.ai_summary = writer.doctor_summary(x, result, vd.name)
 
     if result.verdict == "RED":
-        send_red(s, case, vd, result, x)
+        winfo = send_red(s, case, vd, result, x)
     elif result.verdict == "AMBER":
         draft, winfo = writer.write_reply(case.code, result, x)
         case.draft_reply, case.status = draft, "amber_pending"
@@ -118,9 +136,10 @@ def process(s: Session, case: Case, vd: VillageDoctor) -> None:
         case.final_reply, case.status = reply, "green"
         api.send_sms(vd.phone, reply, case_id=case.id)
         api.send_sms(vd.phone, KA_PROMPT, case_id=case.id)
+    save(winfo, case.final_reply or case.draft_reply)
 
 
-def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x: Extraction) -> None:
+def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x: Extraction) -> writer.WriteInfo:
     facility = nearest(vd.union, vd.upazila)  # None when the place is unknown: the SMS says nearest UHC
     reply, winfo = writer.write_reply(case.code, result, x, facility)
     log_writer(s, case, winfo)
@@ -141,6 +160,7 @@ def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x
         s.add(Alert(case_id=case.id, level="RED", to_phone=case.family_phone, text=family_text))
     audit.log(s, "alert", f"RED referral to {label(facility)}", {"facility": facility and facility["id"],
                                                                    "family": case.family_phone}, case.id)
+    return winfo
 
 
 def log_writer(s: Session, case: Case, winfo: writer.WriteInfo) -> None:

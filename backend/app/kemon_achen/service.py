@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, clock
 from app.ai import writer
+from app.kemon_achen import followup
 from app.applink.client import client
 from app.db.models import (ReviewAction, Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
                            Schedule, Subscription, UssdSession, Vital, VillageDoctor)
@@ -154,6 +155,7 @@ def tick(s: Session) -> None:
     """Send due reminders, mark missed doses, raise alerts, send Friday summaries. Called every minute and on demo time jumps."""
     now = clock.now()
     api = client(s)
+    followup.tick(s, now)
     due = s.scalars(select(Schedule).where(Schedule.status == "pending", Schedule.due_at <= now)
                     .order_by(Schedule.due_at)).all()
     latest = {}
@@ -386,7 +388,8 @@ def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None 
     else:
         result = engine.evaluate_vitals("sugar", {"glucose_mmol": v1})
         label = f"Sugar {engine.fmt(v1)}"
-    s.add(Vital(patient_id=p.id, kind=kind, value1=v1, value2=v2, verdict=result.verdict, created_at=now))
+    rising = result.verdict == "GREEN" and followup.trend(s, p, kind, v1)
+    s.add(Vital(patient_id=p.id, kind=kind, value1=v1, value2=v2, verdict="AMBER" if rising else result.verdict, created_at=now))
     audit.log(s, "rule", f"{label} for {p.name}: {result.verdict}", {"hits": [h.id for h in result.hits]})
     if result.verdict == "RED":
         facility = nearest(*vd_place(s, p))
@@ -396,6 +399,8 @@ def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None 
     if result.verdict == "AMBER":
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {label} beshi. Gramer daktar dekhben.", vd_only=True)
         return f"{label} note holo. Beshi ache, gramer daktar ke janano holo."
+    if rising:
+        alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {kind} trend barche. Review korun.", vd_only=True)
     return f"{label} note holo. Dhonnobad."
 
 

@@ -6,6 +6,7 @@ engine did not allow, the template reply is sent instead.
 import re
 from dataclasses import dataclass
 
+from app.ai.knowledge import citation
 from app.ai import llm
 from app.ai.extract import prompt
 from app.ai.schema import Extraction
@@ -37,6 +38,7 @@ class WriteInfo:
     prompt_version: str = ""
     latency_ms: int = 0
     rejected: list[str] | None = None  # checker problems with the LLM text
+    blocked: bool = False
 
 
 def reasons(result: Result) -> str:
@@ -75,6 +77,7 @@ def write_reply(code: str, result: Result, x: Extraction, facility: dict | None 
     user = (f"code: {code}\nverdict: {result.verdict}\nreason: {reasons(result)}\n"
             f"approved by: {'DOCTOR' if doctor else '-'}\nPLAN: {plan_text(result) or '(no medicine)'}\n"
             f"guideline: {'; '.join(h.source for h in result.hits[:2]) or '-'}")
+    user += "\n" + citation(x, result)
     text, meta = llm.complete_text(prompt("reply_v1.txt"), user)
     info = WriteInfo(source="llm", model=meta.model, prompt_version="reply_v1", latency_ms=meta.latency_ms)
     if text is None:
@@ -83,6 +86,7 @@ def write_reply(code: str, result: Result, x: Extraction, facility: dict | None 
     text = text.encode("ascii", "ignore").decode()[:320].replace("DOCTOR", doctor or "Doctor")
     problems = check_reply(text, result, x, extra_numbers(code, facility))
     if problems:
+        info.blocked = True
         info.source, info.rejected = "template", problems
         return template, info
     return text, info
@@ -107,13 +111,10 @@ def doctor_summary(x: Extraction, result: Result, village_doctor: str = "") -> s
     ]
     if result.plan:
         lines.append(f"Suggested plan: {plan_text(result)}.")
+    reference = citation(x, result)
     template = "\n".join(lines)
-    if not llm.available():
-        return template
-    # the AI provider never sees a name: send the summary with the village doctor unnamed
-    anon = template.replace(f"Village doctor {village_doctor} planned", "Village doctor planned") if village_doctor else template
-    text, _ = llm.complete_text(prompt("summary_v1.txt"), anon, max_tokens=400)
-    return text or template
+    # Keep clinical statements deterministic. Only append verified quotations.
+    return (template + " " + reference.replace("\n", " ")).strip()
 
 
 # ---------------------------------------------------------------- Kemon Achen

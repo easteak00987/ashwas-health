@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AIStatus } from "@/components/Decision";
 import { AppHeader } from "@/components/AppHeader";
 import { useMe } from "@/components/SignIn";
 import { BUTTON, CardSkeleton, ConfirmButton, Loading } from "@/components/ui";
@@ -47,6 +48,7 @@ export default function AdminPage() {
       <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas admin</h1>
+          <AIStatus /> <a className="underline" href="/admin/ai">AI activity</a>
           <button onClick={() => signOut().then(() => router.refresh())} className="-mr-3 ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-verdict-red-strong">{error}</p>}

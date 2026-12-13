@@ -67,6 +67,7 @@ web_modules/
 
 # dotenv environment variable files
 .env
+backend/data/knowledge/sources/*.pdf
 .env.*
 !.env.example
 
