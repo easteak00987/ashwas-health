@@ -26,6 +26,10 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
             ka.start_enrolment(s, vd, text)
         elif word == "DISP":
             ka.confirm_dispense(s, vd, text)
+        elif word == "PAY":
+            from app.review import service as review
+
+            review.pay(s, vd, text)
         else:
             check.handle_case_message(s, vd, text)
     else:

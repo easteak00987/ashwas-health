@@ -17,7 +17,8 @@
       "steps": [
         {"who": "vd", "sms": "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa",
          "note": "Breathing 48/min at age 3 is a pneumonia sign. Guideline first-line is amoxicillin, not azithromycin (Zimax). The village doctor gets 'doctor reviewing'."},
-        {"action": "approve", "note": "The MBBS doctor approves the corrected plan in Ashwas Doctor. The final answer goes back."}
+        {"action": "approve", "note": "The MBBS doctor approves the corrected plan in Ashwas Doctor. The final answer goes back."},
+        {"who": "vd", "sms": "PAY {otp}", "note": "The Tk 10 review fee goes through Applink CaaS: the village doctor replies PAY with the OTP Applink sent."}
       ]
     },
     {
@@ -40,6 +41,7 @@
         {"who": "vd", "sms": "mohila 68 matha ghora matha betha BP 170/100 dibo amlodipine 5mg",
          "note": "Starting a long-term BP medicine is a new diagnosis: AMBER."},
         {"action": "approve", "note": "The MBBS doctor approves."},
+        {"who": "vd", "sms": "PAY {otp}", "note": "The Tk 10 review fee goes through Applink CaaS: the village doctor replies PAY with the OTP Applink sent."},
         {"who": "vd", "sms": "KA 01710000002 01710000003 Rahima", "note": "The village doctor starts Kemon Achen for Rahima, with her son Karim's number."},
         {"who": "patient", "sms": "{otp}", "note": "Rahima consents by replying with the OTP code."},
         {"who": "vd", "sms": "DISP OK", "note": "The village doctor confirms the medicine was dispensed. Reminders start."},

@@ -1,14 +1,18 @@
-"""MBBS doctor actions on AMBER cases: approve, edit and approve, or escalate to RED."""
+"""MBBS doctor actions on AMBER cases: approve, edit and approve, or escalate to RED; and the review fee."""
+import re
+import secrets
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit
 from app.ai.schema import Extraction
 from app.applink.client import client
 from app.conversation.check import KA_PROMPT, send_red
-from app.db.models import Case, Doctor, ReviewAction, VillageDoctor
+from app.db.models import Case, Charge, Doctor, ReviewAction, VillageDoctor
 from app.rules import engine
 
-REVIEW_FEE_BDT = 10
+REVIEW_FEE_BDT = "10.00"  # Applink amounts are strings
 
 
 class ReviewError(ValueError):
@@ -40,9 +44,61 @@ def approve(s: Session, case_id: int, doctor_id: int, edited_text: str | None = 
               {"bmdc": doctor.bmdc, "edited": edited}, case.id, actor=doctor.name)
     api = client(s)
     api.send_sms(vd.phone, text, case_id=case.id)
-    api.caas_charge(vd.phone, REVIEW_FEE_BDT, f"review {case.code}")
+    start_fee(s, case, vd)
     api.send_sms(vd.phone, KA_PROMPT, case_id=case.id)
     return case
+
+
+def start_fee(s: Session, case: Case, vd: VillageDoctor) -> None:
+    """Applink CaaS is two calls: this one only sends the village doctor an OTP; PAY <otp> completes it."""
+    charge = Charge(case_id=case.id, phone=vd.phone, amount=REVIEW_FEE_BDT,
+                    external_trx_id=f"ASH{case.code}{secrets.token_hex(4).upper()}")
+    s.add(charge)
+    s.flush()  # the transaction id is stored before Applink is called, so it is never regenerated
+    api = client(s)
+    charge.reference = api.caas_start(vd.phone, REVIEW_FEE_BDT, charge.external_trx_id)
+    if not charge.reference:
+        charge.status = "failed"
+        audit.log(s, "system", f"review fee could not start for case {case.code}", {"trx": charge.external_trx_id}, case.id)
+        return
+    charge.status = "otp_sent"
+    api.send_sms(vd.phone, f"Ashwas: doctor review fee Tk {REVIEW_FEE_BDT[:-3]}. OTP elo; pay korte reply: PAY <OTP>",
+                 case_id=case.id)
+
+
+def pay(s: Session, vd: VillageDoctor, text: str) -> None:
+    """PAY <otp> from the village doctor: verify against the same reference; never start a second charge."""
+    api = client(s)
+    charge = s.scalar(select(Charge).where(Charge.phone == vd.phone, Charge.status == "otp_sent")
+                      .order_by(Charge.id.desc()))
+    m = re.search(r"\b(\d{4,8})\b", text)
+    if not charge:
+        api.send_sms(vd.phone, "Ashwas: kono fee baki nei.")
+    elif not m:
+        api.send_sms(vd.phone, "Ashwas: OTP shoho pathan, jemon: PAY 1234")
+    elif api.caas_verify(charge.reference, m.group(1), vd.phone):
+        if charge.status == "otp_sent":  # the mock settles at once; live waits for the charging notification
+            charge.status = "verified"
+        audit.log(s, "system", f"review fee OTP accepted ({charge.status})", {"trx": charge.external_trx_id}, charge.case_id)
+        api.send_sms(vd.phone, f"Ashwas: Tk {charge.amount[:-3]} fee grohon holo. Dhonnobad.")
+    else:
+        api.send_sms(vd.phone, "Ashwas: OTP mile nai. Abar pathan: PAY <OTP>")
+
+
+def settle(s: Session, body: dict) -> None:
+    """Applink charging notification: the only thing that marks a charge paid."""
+    charge = s.scalar(select(Charge).where(Charge.external_trx_id == str(body.get("externalTrxId", ""))))
+    if not charge or charge.status in ("settled", "failed"):
+        return  # unknown or already settled: duplicates are expected
+    try:
+        paid = float(str(body.get("paidAmount", "0")))
+    except ValueError:
+        paid = 0.0
+    ok = body.get("statusCode") == "S1000" and paid >= float(charge.amount)
+    charge.status = "settled" if ok else "failed"
+    charge.detail = str(body.get("statusDetail", ""))[:200]
+    charge.internal_trx_id = str(body.get("internalTrxId", ""))[:64]
+    audit.log(s, "system", f"review fee {charge.status}: {charge.detail}", {"trx": charge.external_trx_id}, charge.case_id)
 
 
 def escalate(s: Session, case_id: int, doctor_id: int) -> Case:

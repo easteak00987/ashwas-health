@@ -77,7 +77,8 @@ sequenceDiagram
     B-->>VD: "Doctor dekhchen, 30 min er moddhe"
     B->>D: queue with AI summary, rule, guideline, draft
     D->>B: approve / edit / escalate
-    B-->>VD: final reply (৳10 CaaS charge, mock)
+    B-->>VD: final reply
+    B-->>VD: ৳10 fee: Applink sends an OTP, VD replies PAY <OTP>
   else GREEN
     B-->>VD: plan confirmed
   end
@@ -88,7 +89,7 @@ sequenceDiagram
 
 | Module | What it does |
 | --- | --- |
-| `api.py` | Applink webhooks (`/applink/sms/receive`, `/applink/ussd/receive`, `/applink/notify`) and the REST API for the web app |
+| `api.py` | Applink webhooks (`/applink/sms/receive`, `/applink/ussd/receive`, `/applink/subscription/notify`, `/applink/caas/charging-notification`) and the REST API for the web app |
 | `conversation/sms.py` | Routes an incoming SMS by sender: `REG`, `KA`, `DISP`, a case message, or a patient / family reply |
 | `conversation/check.py` | Ashwas Check: clarifying questions, verdict routing, RED referral |
 | `ai/llm.py` | Provider-agnostic client (Anthropic via the official SDK; OpenAI and Gemini over HTTP) |
@@ -98,9 +99,9 @@ sequenceDiagram
 | `rules/checker.py` | Output checker |
 | `drugs/db.py`, `data/drugs.csv` | Brand → generic database (57 rows, all `verified=false`) |
 | `kemon_achen/service.py` | Enrolment with OTP consent, dispense record, reminders, missed-dose and symptom escalation, USSD menus, vitals, weekly summary |
-| `review/service.py` | Doctor approve / edit / escalate |
+| `review/service.py` | Doctor approve / edit / escalate; the ৳10 review fee (CaaS OTP charge, `PAY <OTP>`, settlement) |
 | `referral/directory.py`, `data/facilities.json` | Nearest facility by union (SAMPLE DATA) |
-| `applink/client.py` | `ApplinkClient` interface: `MockApplink` (outbox) and `LiveApplink` (skeleton) |
+| `applink/client.py` | `ApplinkClient` interface: `MockApplink` (outbox) and `LiveApplink` (published Applink contracts) |
 | `audit.py` | Audit log: every message in and out, rule fired, LLM call (prompt version, model, latency, fallback), doctor action |
 | `clock.py` | Demo clock, so the demo can fast-forward a day |
 
@@ -108,7 +109,7 @@ The scheduler (APScheduler) runs `kemon_achen.tick()` every minute; `POST /demo/
 
 ## Data
 
-SQLite through SQLAlchemy 2 (`DATABASE_URL`; Postgres-ready). Tables: `village_doctors, patients, family_contacts, doctors, cases, case_messages, extractions, verdicts, rule_hits, review_actions, prescriptions, prescription_items, schedules, checkins, vitals, alerts, consents, subscriptions (mock), facilities, audit_log`, plus `outbox` (mock Applink) and `ussd_sessions`.
+SQLite through SQLAlchemy 2 (`DATABASE_URL`; Postgres-ready). Tables: `charges, village_doctors, patients, family_contacts, doctors, cases, case_messages, extractions, verdicts, rule_hits, review_actions, prescriptions, prescription_items, schedules, checkins, vitals, alerts, consents, subscriptions (mock), facilities, audit_log`, plus `outbox` (mock Applink) and `ussd_sessions`.
 
 There are no migrations yet: `create_all` at start, and the demo database is rebuilt and reseeded when the models change (`npm run seed` does it by hand). Live mode may receive **masked** subscriber numbers; the code stores numbers as given.
 

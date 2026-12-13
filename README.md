@@ -44,7 +44,7 @@ Installing uv: Windows `powershell -c "irm https://astral.sh/uv/install.ps1 | ie
 | `npm run dev` | Runs backend and web together |
 | `npm run dev:backend:reload` | Backend alone with auto-reload, for backend work (run `npm run dev:web` beside it) |
 | `npm run seed` | Rebuilds the demo database |
-| `npm test` | Backend tests (pytest, 117 tests, no network) |
+| `npm test` | Backend tests (pytest, no network) |
 | `npm run build` | Production build of the web app |
 
 ## Run the demo
@@ -57,7 +57,7 @@ The six scenarios and a two-minute video script are in [docs/DEMO.md](docs/DEMO.
 
 ## Live AI and live Applink
 
-Everything works with no keys: mock Applink and the offline AI fallback. To use a live LLM, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or `LLM_PROVIDER=openai` / `gemini` with its key), then restart; the dashboard badge changes from "AI: fallback" to "AI: live". Verdicts do not change: the rules decide them either way. Live Applink (`APPLINK_MODE=live`) is a skeleton until the field names are checked: see [docs/APPLINK.md](docs/APPLINK.md).
+Everything works with no keys: mock Applink and the offline AI fallback. To use a live LLM, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or `LLM_PROVIDER=openai` / `gemini` with its key), then restart; the dashboard badge changes from "AI: fallback" to "AI: live". Verdicts do not change: the rules decide them either way. Live Applink (`APPLINK_MODE=live`) follows Applink's published API contracts but has not yet run against the real platform: see [docs/APPLINK.md](docs/APPLINK.md).
 
 > Demo only. Every clinical rule, dose and guideline citation is a placeholder that a qualified doctor must verify against Bangladesh national guidelines and WHO IMCI before any real use.
 

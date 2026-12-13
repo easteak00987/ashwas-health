@@ -1,0 +1,79 @@
+"""Applink contract details: addressing, the two-step CaaS review fee, and the notification webhooks."""
+import pytest
+from fastapi.testclient import TestClient
+
+from app.applink.client import phone_from, to_tel
+from app.db.models import Charge
+from app.db.session import session
+from app.main import app
+
+VD = "01710000001"
+
+
+@pytest.fixture
+def api(fresh_db):
+    with TestClient(app) as c:
+        yield c
+
+
+def sms(api, phone, text):
+    assert api.post("/applink/sms/receive", json={"sourceAddress": to_tel(phone), "message": text}).json()["statusCode"] == "S1000"
+
+
+def approved_case(api):
+    sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
+    case = api.get("/cases").json()[0]
+    api.post(f"/cases/{case['id']}/approve", json={"doctor_id": api.get("/doctors").json()[0]["id"]})
+    return case
+
+
+def charge():
+    with session() as s:
+        c = s.query(Charge).one()
+        return c.status, c.external_trx_id, c.amount
+
+
+def test_addressing_round_trip():
+    assert to_tel("01710000001") == "tel:8801710000001"
+    assert phone_from(to_tel("01710000001")) == "01710000001"
+    assert to_tel("tel:abc123masked") == "tel:abc123masked" and phone_from("tel:abc123masked") == "abc123masked"
+
+
+def test_review_fee_needs_the_otp(api):
+    approved_case(api)
+    assert charge()[0] == "otp_sent"  # approving only starts the charge
+    msgs = api.get("/outbox", params={"phone": VD}).json()
+    otp = next(m for m in msgs if m["channel"] == "otp")["text"].split()[2].rstrip(":")
+    assert any("PAY <OTP>" in m["text"] for m in msgs)
+    wrong = "0000" if otp != "0000" else "1111"
+    sms(api, VD, f"PAY {wrong}")
+    assert charge()[0] == "otp_sent" and "mile nai" in api.get("/outbox", params={"phone": VD}).json()[-1]["text"]
+    sms(api, VD, f"PAY {otp}")
+    assert charge()[0] == "settled"
+    sms(api, VD, f"PAY {otp}")  # nothing left to pay, and no second charge
+    assert "baki nei" in api.get("/outbox", params={"phone": VD}).json()[-1]["text"]
+
+
+@pytest.mark.parametrize("paid, expected", [("10.00", "settled"), ("5.00", "failed")])
+def test_charging_notification_settles_once(api, paid, expected):
+    approved_case(api)
+    trx = charge()[1]
+    body = {"externalTrxId": trx, "statusCode": "S1000", "paidAmount": paid, "statusDetail": "done"}
+    api.post("/applink/caas/charging-notification", json=body)
+    assert charge()[0] == expected  # paying less than the fee is never treated as paid
+    api.post("/applink/caas/charging-notification", json={**body, "statusCode": "E1308"})
+    assert charge()[0] == expected  # a later or duplicate notification does not change it
+
+
+def test_duplicate_mo_sms_is_handled_once(api):
+    body = {"sourceAddress": to_tel(VD), "message": "purush 35 jor 2 din dibo napa 500 + ace 500", "requestId": "r-1"}
+    api.post("/applink/sms/receive", json=body)
+    api.post("/applink/sms/receive", json=body)
+    assert len(api.get("/cases").json()) == 1
+
+
+def test_subscription_notification_updates_mirror_without_logging_password(api):
+    r = api.post("/applink/subscription/notify", json={"subscriberId": to_tel(VD), "status": "UNREGISTERED.",
+                                                     "frequency": "monthly", "password": "secret-xyz"})
+    assert r.json()["statusCode"] == "S1000"
+    assert "secret-xyz" not in str(api.get("/audit", params={"limit": 50}).json())

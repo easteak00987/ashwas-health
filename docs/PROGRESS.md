@@ -7,7 +7,7 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - **Works end to end:** all six demo scenarios (GREEN, AMBER wrong antibiotic + doctor approval, RED referral + family alert, duplicate medicine, new hypertension → Kemon Achen with OTP consent, reminders, check-ins, alerts and weekly summary, Bangla script) in the phone simulator `/phone`; the Ashwas Doctor dashboard `/doctor` (queue, case detail, approve / edit / escalate, Kemon Achen patients, signals, audit); the family view `/family`; the hospital referral page `/r/<code>`; the landing page `/`.
 - **Safety design held throughout:** rules decide every verdict and dose, the output checker vets AI-written text, doctors approve AMBER. Every clinical number is a demo placeholder (notice in rules files, docs and the dashboard footer).
 - **Checks:** 118 backend tests (rules, doses, duplicates, output checker, fallback extractor, 34 vignettes with every RED caught, end-to-end scenarios 1–5); `next build` passes; pages checked in a browser at desktop and phone widths; landing reduced-motion checked.
-- **For the team first:** read "Needs the team" (LLM key, Applink credentials and the `TODO(applink-docs)` list, a doctor to verify every clinical rule, DGDA check of the drug list, sources for landing figures) and "Known issues".
+- **For the team first:** read "Needs the team" (LLM key, Applink credentials and the go-live list in docs/APPLINK.md, a doctor to verify every clinical rule, DGDA check of the drug list, sources for landing figures) and "Known issues".
 - **Stretch:** done: signals chart (dashboard Signals tab), 3D phone on the landing page (pointer-tilt phone). Not done: live LLM provider switch in the dashboard (the provider is chosen in `.env`; the badge shows which is live), Bangla-script replies toggle (waiting on Applink's answer about Bangla Unicode SMS).
 
 ## Done
@@ -32,6 +32,8 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - M10 Docs: README (setup on Windows / macOS / Linux, commands, demo steps, live AI), `docs/ARCHITECTURE.md` (Mermaid diagrams, module map, clinical notice), `docs/APPLINK.md` (every API used, mock vs live, the `TODO(applink-docs)` list, open questions for Applink, deployment notes), `docs/DEMO.md` (six scenarios, two-minute video script).
 
 - M11 Stretch (part): signals: anonymised case counts per symptom, this week vs the 4 weeks before and by union (`GET /signals`, dashboard Signals tab). The landing page's pointer-tilt phone covers the "3D phone" item without React Three Fiber.
+
+- Live Applink client brought in line with hSenid's published Applink contracts (Applink skill, catalog v1.0.0): correct request bodies and `tel:880…` addressing, subscription status through `getSubscriberChargingInfo`, the ৳10 review fee as a two-step CaaS charge (`charges` table, `PAY <OTP>` from the village doctor, settled by the charging notification), new webhooks `/applink/subscription/notify` and `/applink/caas/charging-notification` (replacing `/applink/notify`), `applicationId` check and `requestId` de-duplication. Checked against the skill's validating mock Applink: 21 requests, none rejected; success, failure and unexpected-shape responses all handled. Scenarios 2 and 5 include the PAY step. 129 tests.
 
 ## Next
 - Live LLM provider switch in the dashboard and a Bangla-script replies toggle (stretch, not started).
@@ -79,12 +81,16 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 
 - `muted` text is #5F6863 instead of #6B746F: the original only reaches 4.3:1 on `paper`, below the 4.5:1 the design system itself requires.
 
+- The ৳10 review fee uses Applink CaaS as published: a one-time charge needs an OTP from the payer, so the village doctor replies `PAY <OTP>`. The fee is requested after the approved reply is sent; the reply is never held back for payment. Whether a per-case OTP is acceptable, or reviews should be covered by the subscription instead, is an open question for Applink and the team.
+- The mock settles a charge as soon as the OTP is right; live mode waits for Applink's charging notification, which is the only thing that marks a fee paid.
+
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.
 - A qualified doctor must verify every clinical number and statement in `backend/data/rules/*.yaml` against Bangladesh national guidelines and WHO IMCI. All are demo placeholders.
 - Verify `backend/data/drugs.csv` (brands, strengths, companies) against the DGDA registered-drug list; every row is `verified=false`.
 - Real facility names and phone numbers for `backend/data/facilities.json`.
 
+- Before going live on Applink: work through "Still to do before going live" in docs/APPLINK.md (STOP / UNSUB handling, OTP rate limiting, persistent callback de-duplication, a first manual call with the real credentials).
 - Add sources for the landing page figures (495,000 village doctors; 145,000 formal health workers; about 7 physicians per 10,000 people). They come from the project brief.
 
 ## Blocked

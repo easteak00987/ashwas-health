@@ -1,4 +1,5 @@
 """REST API for the web app (doctor dashboard, phone simulator, family view) and Applink webhooks."""
+import hmac
 import json
 from datetime import timedelta
 
@@ -14,7 +15,8 @@ from app.config import DATA_DIR
 from app.applink.client import phone_from
 from app.conversation.sms import handle_sms
 from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, Doctor, Facility, FamilyContact, Outbox,
-                           Patient, Prescription, ReviewAction, RuleHitRow, Schedule, VillageDoctor, Vital)
+                           Patient, Prescription, ReviewAction, RuleHitRow, Schedule, Subscription, VillageDoctor,
+                           Vital)
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
 from app.review import service as review
@@ -33,38 +35,77 @@ async def _body(request: Request) -> dict:
         return dict(await request.form())
 
 
+_seen: set[str] = set()  # shortcut: in-memory dedupe of Applink requestIds; use a table once retries matter across restarts
+
+
+def _inbound(b: dict) -> bool:
+    """Checks an Applink callback. False means a duplicate delivery: acknowledge it and do nothing."""
+    if config.APPLINK_MODE == "live" and b.get("applicationId") != config.APPLINK_APP_ID:
+        raise HTTPException(403, "unknown applicationId")
+    rid = str(b.get("requestId") or "")
+    if rid and rid in _seen:
+        return False
+    if rid:
+        _seen.add(rid)
+    return True
+
+
+ACK = {"statusCode": "S1000", "statusDetail": "Success"}
+
+
 @router.post("/applink/sms/receive")
 async def sms_receive(request: Request, s: Session = DB):
-    """Applink MO SMS. TODO(applink-docs): confirm field names; the simulator sends {from, text}."""
+    """Applink MO SMS {sourceAddress, message, requestId, ...}. The simulator sends {from, text}."""
     b = await _body(request)
     phone = phone_from(str(b.get("sourceAddress") or b.get("from") or ""))
     text = str(b.get("message") or b.get("text") or "")
     if not phone or not text:
         raise HTTPException(400, "need sourceAddress/from and message/text")
-    handle_sms(s, phone, text)
-    return {"statusCode": "S1000", "statusDetail": "Success"}
+    if _inbound(b):
+        handle_sms(s, phone, text)
+    return ACK
 
 
 @router.post("/applink/ussd/receive")
 async def ussd_receive(request: Request, s: Session = DB):
-    """Applink MO USSD. TODO(applink-docs): confirm field names; the simulator sends {sessionId, from, text}."""
+    """Applink MO USSD {sessionId, ussdOperation mo-init|mo-cont, sourceAddress, message, requestId}.
+    The reply screen goes out through /ussd/send with the same sessionId."""
     b = await _body(request)
     phone = phone_from(str(b.get("sourceAddress") or b.get("from") or ""))
     session_id = str(b.get("sessionId") or "")
     if not phone or not session_id:
         raise HTTPException(400, "need sourceAddress/from and sessionId")
-    kemon_achen.handle_ussd(s, session_id, phone, str(b.get("message") or b.get("text") or ""))
-    s.commit()
-    return {"statusCode": "S1000", "statusDetail": "Success"}
+    if _inbound(b):
+        kemon_achen.handle_ussd(s, session_id, phone, str(b.get("message") or b.get("text") or ""))
+        s.commit()
+    return ACK
 
 
-@router.post("/applink/notify")
-async def applink_notify(request: Request, s: Session = DB):
-    """Subscription and charging notifications from Applink: logged for now. TODO(applink-docs)."""
+@router.post("/applink/subscription/notify")
+async def subscription_notify(request: Request, s: Session = DB):
+    """Applink subscriber notification. It carries our password: compared in constant time, never logged."""
     b = await _body(request)
-    audit.log(s, "system", f"applink notification: {str(b)[:200]}", {"body": b})
+    if config.APPLINK_MODE == "live" and not hmac.compare_digest(str(b.pop("password", "")), config.APPLINK_PASSWORD or ""):
+        raise HTTPException(403, "bad password")
+    b.pop("password", None)
+    _inbound(b)
+    phone, status = phone_from(str(b.get("subscriberId", ""))), str(b.get("status", "")).rstrip(".")
+    sub = s.scalar(select(Subscription).where(Subscription.phone == phone))
+    if sub:
+        sub.status = "active" if status in ("REGISTERED", "TRIAL") else "inactive"
+    audit.log(s, "system", f"subscription {status} for {phone}", {"frequency": b.get("frequency")})
     s.commit()
-    return {"statusCode": "S1000"}
+    return ACK
+
+
+@router.post("/applink/caas/charging-notification")
+async def charging_notification(request: Request, s: Session = DB):
+    """Applink charging notification: settles a review-fee charge (deduped by externalTrxId + status)."""
+    b = await _body(request)
+    _inbound(b)
+    review.settle(s, b)
+    s.commit()
+    return ACK
 
 
 # ---------------------------------------------------------------- status and simulator
@@ -301,6 +342,8 @@ def signals(s: Session = DB):
     unions: dict[str, dict[str, int]] = {}
     for created, extraction, union in rows:
         w = (created.date() - start).days // 7
+        if not 0 <= w < 5:  # the demo clock can move; ignore cases outside the 5-week window
+            continue
         for name in {sym.get("name") for sym in (extraction or {}).get("symptoms", []) if sym.get("name")}:
             counts.setdefault(name, [0] * 5)[w] += 1
             if w == 4:

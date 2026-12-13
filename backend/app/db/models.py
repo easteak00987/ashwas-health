@@ -219,6 +219,22 @@ class Subscription(Base):
     created_at: Mapped[datetime] = created()
 
 
+class Charge(Base):
+    """One CaaS charge. externalTrxId is saved before Applink is called, so a retry never starts a second charge."""
+    __tablename__ = "charges"
+    id: Mapped[int] = pk()
+    case_id: Mapped[int | None] = fk("cases")
+    phone: Mapped[str] = mapped_column(String(64))
+    amount: Mapped[str] = mapped_column(String(12))  # Applink sends and takes amounts as strings, e.g. "10.00"
+    external_trx_id: Mapped[str] = mapped_column(String(40), unique=True)
+    reference: Mapped[str] = mapped_column(String(64), default="")  # requestCorrelator from /caas/direct/debit
+    # started | otp_sent | verified | settled | failed
+    status: Mapped[str] = mapped_column(String(12), default="started")
+    detail: Mapped[str] = mapped_column(String(200), default="")
+    internal_trx_id: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = created()
+
+
 class Facility(Base):
     __tablename__ = "facilities"
     id: Mapped[str] = mapped_column(String(16), primary_key=True)

@@ -1,9 +1,9 @@
 """Applink adapter. Mock mode (default) writes to the outbox the phone simulator reads.
 
-Live mode is a skeleton: every request field marked TODO(applink-docs) must be checked against the
-official schema at https://dev.applink.com.bd before use (see docs/APPLINK.md).
-Known facts: success statusCode "S1000"; SMS encoding 0 = text, 240 = Flash, 245 = binary; USSD is
-ASCII only; the server IP must be allow-listed (else E1303); subscriber numbers may arrive masked.
+Live mode follows Applink's published contracts (hSenid's Applink skill, catalog v1.0.0): every request
+value is a string, success is statusCode "S1000" in an HTTP 200 body (except CaaS OTP generation: "P1003"),
+addresses are "tel:880...", USSD screens are ASCII (encoding 440), the server IP must be allow-listed
+(E1303), and subscriber ids may arrive masked: keep them as given.
 """
 import random
 from typing import Protocol
@@ -12,10 +12,10 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app import audit, config
-from app.db.models import CaseMessage, Outbox, Subscription
+from app.db.models import CaseMessage, Charge, Outbox, Subscription
 
-SUCCESS = "S1000"
-ENC_TEXT, ENC_FLASH = "0", "240"
+SUCCESS, PENDING = "S1000", "P1003"
+ENC_TEXT, ENC_FLASH, ENC_USSD = "0", "240", "440"
 
 
 class ApplinkClient(Protocol):
@@ -24,7 +24,8 @@ class ApplinkClient(Protocol):
     def request_otp(self, to: str) -> str: ...
     def verify_otp(self, ref: str, code: str) -> bool: ...
     def subscription_status(self, to: str) -> str: ...
-    def caas_charge(self, to: str, amount: float, reason: str = "") -> bool: ...
+    def caas_start(self, to: str, amount: str, trx_id: str) -> str: ...
+    def caas_verify(self, ref: str, otp: str, to: str) -> bool: ...
 
 
 def ascii_only(text: str) -> str:
@@ -72,9 +73,30 @@ class MockApplink:
         sub = self.s.query(Subscription).filter_by(phone=to).first()
         return "REGISTERED" if sub and sub.status == "active" else "UNREGISTERED"
 
-    def caas_charge(self, to, amount, reason=""):
-        audit.log(self.s, "system", f"CaaS charge BDT {amount:g} to {to} ({reason})", {"mock": True})
+    def caas_start(self, to, amount, trx_id):
+        """Like Applink: reserve the charge and send the subscriber an OTP; nothing is paid yet."""
+        ref, code = f"caas-{random.randint(10**8, 10**9)}", f"{random.randint(1000, 9999)}"
+        _mock_otps[ref] = (to, code)
+        self.s.add(Outbox(to=to, text=f"Applink OTP {code}: Ashwas Tk {amount} charge.", channel="otp"))
+        audit.log(self.s, "system", f"CaaS charge started: BDT {amount} to {to}", {"trx": trx_id, "mock": True})
+        return ref
+
+    def caas_verify(self, ref, otp, to):
+        if _mock_otps.get(ref, ("", None))[1] != otp.strip():
+            return False
+        # stands in for Applink's charging notification, which settles the charge in live mode
+        charge = self.s.query(Charge).filter_by(reference=ref).first()
+        if charge:
+            charge.status, charge.detail = "settled", "mock: paid in full"
+        audit.log(self.s, "system", f"CaaS charge paid by {to}", {"mock": True})
         return True
+
+
+def to_tel(phone: str) -> str:
+    """'01710000001' -> 'tel:8801710000001'. Masked or already tel: ids pass through unchanged."""
+    if phone.startswith("tel:"):
+        return phone
+    return f"tel:88{phone}" if len(phone) == 11 and phone.startswith("01") else f"tel:{phone}"
 
 
 class LiveApplink:
@@ -84,47 +106,58 @@ class LiveApplink:
         self.s = s
         self.base = config.APPLINK_BASE_URL.rstrip("/")
 
-    def _post(self, path: str, body: dict) -> dict:
-        body = {"applicationId": config.APPLINK_APP_ID, "password": config.APPLINK_PASSWORD, **body}  # TODO(applink-docs)
-        r = httpx.post(f"{self.base}{path}", json=body, timeout=15)
-        data = r.json()
-        audit.log(self.s, "system", f"applink {path} -> {data.get('statusCode')}", {"status": data.get("statusCode")})
+    def _post(self, path: str, body: dict, ok: str = SUCCESS) -> dict:
+        body = {"applicationId": config.APPLINK_APP_ID, "password": config.APPLINK_PASSWORD, **body}
+        try:
+            data = httpx.post(f"{self.base}{path}", json=body, timeout=15).json()
+        except (httpx.HTTPError, ValueError) as e:
+            data = {"statusCode": "TRANSPORT", "statusDetail": type(e).__name__}
+        code = str(data.get("statusCode", ""))
+        # never log the body: it can hold the password, an OTP or a reference number
+        audit.log(self.s, "system", f"applink {path} -> {code} {data.get('statusDetail', '')}"[:200],
+                  {"status": code, "requestId": data.get("requestId", ""), "ok": code == ok})
         return data
 
     def send_sms(self, to, text, flash=False, case_id=None):
-        data = self._post("/sms/send", {  # TODO(applink-docs): path and field names
-            "destinationAddresses": [f"tel:{to}"], "message": text,
-            "encoding": ENC_FLASH if flash else ENC_TEXT,
-        })
+        data = self._post("/sms/send", {"version": "1.0", "destinationAddresses": [to_tel(to)], "message": text,
+                                        "encoding": ENC_FLASH if flash else ENC_TEXT})
         if case_id:
             self.s.add(CaseMessage(case_id=case_id, direction="out", text=text))
-        return data.get("statusCode") == SUCCESS
+        entries = data.get("destinationResponses") or [{}]
+        return data.get("statusCode") == SUCCESS and all(e.get("statusCode", SUCCESS) == SUCCESS for e in entries)
 
     def ussd_send(self, session_id, to, text, op):
         if op == "mt-init" and not config.APPLINK_USSD_PUSH_ENABLED:
             raise RuntimeError("push USSD (mt-init) is not provisioned")
-        data = self._post("/ussd/send", {  # TODO(applink-docs)
-            "sessionId": session_id, "destinationAddress": f"tel:{to}",
-            "message": ascii_only(text), "ussdOperation": op,
-        })
+        data = self._post("/ussd/send", {"version": "1.0", "message": ascii_only(text), "sessionId": session_id,
+                                         "ussdOperation": op, "destinationAddress": to_tel(to), "encoding": ENC_USSD})
         return data.get("statusCode") == SUCCESS
 
     def request_otp(self, to):
-        data = self._post("/otp/request", {"subscriberId": f"tel:{to}"})  # TODO(applink-docs)
-        return data.get("referenceNo", "")
+        data = self._post("/otp/request", {"subscriberId": to_tel(to)})
+        return str(data.get("referenceNo", "")) if data.get("statusCode") == SUCCESS else ""
 
     def verify_otp(self, ref, code):
-        data = self._post("/otp/verify", {"referenceNo": ref, "otp": code})  # TODO(applink-docs)
-        return data.get("statusCode") == SUCCESS
+        return bool(ref) and self._post("/otp/verify", {"referenceNo": ref, "otp": code.strip()}).get("statusCode") == SUCCESS
 
     def subscription_status(self, to):
-        data = self._post("/subscription/getStatus", {"subscriberId": f"tel:{to}"})  # TODO(applink-docs)
-        return data.get("subscriptionStatus", "UNKNOWN")
+        """REGISTERED / TRIAL are usable; INITIAL, REG_PENDING, UNREGISTERED are not. Applink has no getStatus."""
+        data = self._post("/subscription/getSubscriberChargingInfo", {"subscriberIds": [to_tel(to)]})
+        entry = (data.get("destinationResponses") or [{}])[0]
+        return str(entry.get("subscriptionStatus", "UNKNOWN")).rstrip(".")  # samples end with a dot
 
-    def caas_charge(self, to, amount, reason=""):
-        data = self._post("/caas/direct/debit", {  # TODO(applink-docs)
-            "subscriberId": f"tel:{to}", "amount": f"{amount:g}", "externalTrxId": reason[:40],
-        })
+    def caas_start(self, to, amount, trx_id):
+        """Reserves the charge and makes Applink send the subscriber an OTP. P1003 = OTP sent, nothing paid yet."""
+        data = self._post("/caas/direct/debit", {"externalTrxId": trx_id, "amount": amount,
+                                                 "paymentInstrumentName": "Mobile Account",
+                                                 "subscriberId": to_tel(to), "Currency": "BDT"}, ok=PENDING)
+        if data.get("statusCode") != PENDING or data.get("externalTrxId", trx_id) != trx_id:
+            return ""
+        return str(data.get("requestCorrelator", ""))
+
+    def caas_verify(self, ref, otp, to):
+        """Moves the money. Settled only by the charging notification (POST /applink/caas/charging-notification)."""
+        data = self._post("/caas/otp/verify", {"referenceNo": ref, "otp": otp.strip(), "sourceAddress": to_tel(to)})
         return data.get("statusCode") == SUCCESS
 
 

@@ -20,26 +20,26 @@
   message_key: refer_now
   source: "WHO IMCI general danger signs (demo)"
 - id: RED_CHILD_UNABLE_TO_DRINK
-  description: Child unable to drink or breastfeed
-  condition: {all: [{fact: is_child, is: true}, {fact: danger_signs, has: unable_to_drink}]}
+  description: Child unable to drink or breastfeed (age unknown counts as a child, so a referral is never delayed)
+  condition: {all: [{not: {fact: is_child, is: false}}, {fact: danger_signs, has: unable_to_drink}]}
   verdict: RED
   message_key: refer_now
   source: "WHO IMCI general danger signs (demo)"
 - id: RED_CHILD_VOMITS_EVERYTHING
-  description: Child vomits everything
-  condition: {all: [{fact: is_child, is: true}, {fact: danger_signs, has: vomits_everything}]}
+  description: Child vomits everything (age unknown counts as a child, so a referral is never delayed)
+  condition: {all: [{not: {fact: is_child, is: false}}, {fact: danger_signs, has: vomits_everything}]}
   verdict: RED
   message_key: refer_now
   source: "WHO IMCI general danger signs (demo)"
 - id: RED_CHILD_CHEST_INDRAWING
-  description: Child with chest indrawing (severe pneumonia sign)
-  condition: {all: [{fact: is_child, is: true}, {fact: danger_signs, has: chest_indrawing}]}
+  description: Child with chest indrawing (severe pneumonia sign; age unknown counts as a child)
+  condition: {all: [{not: {fact: is_child, is: false}}, {fact: danger_signs, has: chest_indrawing}]}
   verdict: RED
   message_key: refer_now
   source: "WHO IMCI cough or difficult breathing (demo)"
 - id: RED_ADULT_CHEST_PAIN
-  description: Adult chest pain
-  condition: {all: [{fact: is_child, is: false}, {fact: danger_signs, has: chest_pain}]}
+  description: Adult chest pain (age unknown counts as an adult, so a referral is never delayed)
+  condition: {all: [{not: {fact: is_child, is: true}}, {fact: danger_signs, has: chest_pain}]}
   verdict: RED
   message_key: refer_now
   source: "Adult emergency triage: possible heart attack (demo)"
@@ -73,6 +73,18 @@
   source: "WHO HEARTS: hypertensive emergency (demo)"
 
 # ---------- AMBER: an MBBS doctor reviews ----------
+- id: AMBER_CHILD_CHEST_PAIN
+  description: Chest pain in a child (not a red flag on its own, but a doctor should check)
+  condition: {all: [{fact: is_child, is: true}, {fact: danger_signs, has: chest_pain}]}
+  verdict: AMBER
+  message_key: unsure
+  source: "Ashwas safety policy (demo)"
+- id: AMBER_ADULT_NOT_EATING_OR_VOMITING
+  description: Adult unable to eat or drink, or vomiting everything (dehydration risk)
+  condition: {all: [{fact: is_child, is: false}, {any: [{fact: danger_signs, has: unable_to_drink}, {fact: danger_signs, has: vomits_everything}]}]}
+  verdict: AMBER
+  message_key: unsure
+  source: "Ashwas safety policy (demo)"
 - id: AMBER_PNEUMONIA_WRONG_ANTIBIOTIC
   description: Child with fast breathing (pneumonia sign); guideline first-line is amoxicillin, another antibiotic was planned
   condition: {all: [{fact: fast_breathing, is: true}, {fact: antibiotic_planned, is: true}, {fact: amoxicillin_planned, is: false}]}
