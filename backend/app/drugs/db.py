@@ -20,6 +20,9 @@ class Drug:
     company: str
     aware_class: str
     verified: bool
+    source: str = ""  # where the brand -> generic mapping was checked (DGDA), empty if not yet
+    checked: str = ""
+    dar_no: str = ""  # DGDA registration number
 
     @property
     def mg_per_unit(self) -> float | None:

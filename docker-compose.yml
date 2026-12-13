@@ -42,6 +42,8 @@ services:
         BACKEND_URL: http://api:8000
         NEXT_PUBLIC_USSD_CODE: ${NEXT_PUBLIC_USSD_CODE:-}
         NEXT_PUBLIC_SANDBOX_URL: ${NEXT_PUBLIC_SANDBOX_URL:-}
+        SITE_URL: ${SITE_URL:-}
+        CONTACT_EMAIL: ${CONTACT_EMAIL:-}
     depends_on: [api]
     ports: ["3000:3000"]
 

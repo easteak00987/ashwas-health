@@ -1,5 +1,32 @@
 # Progress
 
+## Production pass (2026-12-13)
+
+Five phases from the production brief, plus real referral and drug data. Each phase was committed and pushed with tests, the TypeScript check and `next build` passing, and all six sandbox scenarios run end to end afterwards (same message counts every time: 2, 6, 3, 1, 19, 2). Backend tests: 147 before, 179 now.
+
+**What changed**
+1. **Accounts and route locks** (`Phase 1`). Doctors, admins and family members sign in with a 6-digit SMS code; doctors sign up with their BMDC number and wait for an admin. Every patient-data route checks the role; family members see only their own relative. Applink webhooks are checked (application id, password where Applink sends it, IP allow-list). Referral links use a 128-bit token, expire after 72 hours, show no phone numbers and are rate limited. CORS, rate limits, security headers, body limits, generic errors, masked logs; the AI never sees phone numbers or names; no database wipe outside the sandbox.
+2. **Sandbox split** (`Phase 2`). `APP_ENV=production|sandbox`. Demo wording is gone; the sandbox lives at `/try` (`/phone` redirects). Production refuses to start without live Applink, a database, a facility list and clinical sign-off (or the explicit `ALLOW_UNSIGNED_RULES`).
+3. **Deploy stack** (`Phase 3`). Postgres + Alembic migrations, one worker for reminders with idempotent sends, Dockerfiles and compose, JSON logs with request ids, `/status` checks the database, `docs/DEPLOY.md`.
+4. **Website finishing** (`Phase 4 polish`). Titles, descriptions, share image and icons from the hero, `robots.txt`/`sitemap.xml` (public pages only), `noindex` on the dashboard, family view, admin and referral pages; `/privacy`, `/terms`, `/contact` linked in the footer; a 404 whose pulse flattens into "404" and comes back when you reach for the homepage link; a calm error page. Fixed: sideways scroll on /doctor and /admin at 360–390 px, a missing focus ring on the phone input, verdict-badge contrast, scroll areas not reachable by keyboard, keypad labels, `lang="bn"` on Bangla text, slashed zero on all monospace codes, "(demo)" in guideline citations. A real `STOP` reply now ends Kemon Achen, so the privacy page's promise is true.
+5. **Motion** (`Phase 5 motion`). Public pages crossfade (220 ms) on navigation, the dashboard does not; landing headings rise in on scroll and the hero texture drifts slower than the page (CSS scroll-driven, off the main thread, off with reduced motion); buttons press; the approve toast draws a tick; a new AMBER case glows amber briefly and is announced to screen readers. One motion scale in `globals.css` (`--dur-fast/base/slow`, `--ease-out-soft`). The optional hero SMS loop was not built. There are no copy buttons on the site, so there was no "copied" tick to add.
+6. **Real data** (`Real data`). Referral hospitals for Rajshahi district from the DGHS registry; 2,840 DGDA-registered brands added to the drug list; sources in `docs/DATA_SOURCES.md`.
+
+**Checks run**
+- axe (serious and critical) on every page at 360 px: none left. No sideways scroll at 360 px on any page.
+- Lighthouse mobile, landing: performance 78 → 85, accessibility, best practices and SEO 100. **The 90 target is not met**: measured LCP in a real browser is 0.37 s, but Lighthouse's simulated slow-4G LCP is 4.1 s, charged to React hydrating the landing effects. Loading GSAP after first paint made it worse (74), so that change was reverted. Recorded in the launch checklist.
+- Scrolling the landing page with 4× CPU throttling: 99 fps average, worst frame 30 ms.
+- Reduced motion: scroll reveals, parallax and page crossfades are all off.
+
+**Screenshots** (`docs/screenshots/before` and `docs/screenshots/after`; landing, /doctor, /family at 390 and 1440 px). "Before" was taken after Phases 1–3, which changed wording and sign-in but not the look; "after" is the final state. Visible differences: /doctor at 390 px no longer scrolls sideways (its tabs wrap), "(demo)" is gone from citations, and the landing footer has an About column (Privacy, Terms, Contact). The rest of the look is unchanged on purpose.
+
+**Words left after the demo/sample/placeholder/mock/simulator/fake/dummy search**
+- `/demo/*` API paths called by `web/app/try/page.tsx`: sandbox-only routes, never shown to users and absent in production.
+- Backend docstrings and comments, and the env var name `DEMO_TIME_ACCELERATION` in a sandbox-only error message.
+- `applink: mock` on the sandbox `/status` and `{"mock": true}` in sandbox audit details: true statements about the sandbox.
+
+**What is left for people** (details in `docs/LAUNCH_CHECKLIST.md`): clinical sign-off of every rule and dose; lawyer review of the privacy and terms pages; confirm the pilot area and call each hospital to confirm its phone (Rajshahi Sadar Hospital has none listed); the first admin account; Applink's IP list and approval; a server, domain, Postgres with backups; one real Docker build and one migration run on Postgres; the 14 unconfirmed drug rows; any real photos.
+
 ## Summary (overnight build, 2026-12-13)
 
 All ten milestones are done and pushed; stretch goals partly done (see below). From a fresh clone, `npm install && npm run setup && npm run dev` gives the full demo at http://localhost:3000 with no keys: mock Applink and the offline AI fallback.
@@ -50,6 +77,19 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - Team tasks under "Needs the team".
 
 ## Decisions
+- **Production pass, 2026-12-13:**
+  - Sign-in is a 6-digit code sent as an ordinary SMS through Applink (Applink's OTP API is for subscription consent). No email/password fallback.
+  - Admins can see cases but only approved doctors can approve or escalate.
+  - Webhooks: Applink signs nothing and sends the password only on the subscription notification, so SMS/USSD webhooks check the application id plus the IP allow-list; the charging notification is matched by our random transaction id.
+  - Referral pages use a separate 128-bit token; the short case code stays for SMS conversation.
+  - The USSD code is a frontend setting only (`NEXT_PUBLIC_USSD_CODE`): the backend never uses it.
+  - Names a village doctor types in free text cannot be reliably removed before an AI call; phone numbers are.
+  - Pilot area for the referral list: Rajshahi district, taken from the example in the data request because no area was given.
+  - The default referral (unknown union) is Rajshahi Medical College Hospital: the district's tertiary hospital, and it has a listed phone; Rajshahi Sadar Hospital has none.
+  - All registered DGDA brands that pass the safety filters were added, not a hand-picked "common" set: DGDA gives no usage data, and picking from memory would not be an official source.
+  - Site URL and contact email are build-time settings (`SITE_URL`, `CONTACT_EMAIL`); no new public variables.
+  - Landing Lighthouse stays at 85; restructuring the landing effects to reach 90 risked the look the brief said to keep.
+  - Preview servers ran on ports 3001/8001 because 3000/8000 were held by processes started outside this session.
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
 - Next.js 16 (App Router, Turbopack). Tailwind v4 tokens live in `web/app/globals.css` (`@theme`), not a `tailwind.config` file, because Tailwind v4 is CSS-configured.
 - The web app proxies `/api/*` to the backend via a Next rewrite, so no CORS setup is needed.
@@ -104,17 +144,17 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.
 - A qualified doctor must verify every clinical number and statement in `backend/data/rules/*.yaml` against Bangladesh national guidelines and WHO IMCI. All are demo placeholders.
-- Verify `backend/data/drugs.csv` (brands, strengths, companies) against the DGDA registered-drug list; every row is `verified=false`.
-- Real facility names and phone numbers for `backend/data/facilities.json`.
+- 14 rows of `backend/data/drugs.csv` are still `verified=false` (see docs/DATA_SOURCES.md).
+- Call to confirm the phones in `backend/data/facilities.json` (Rajshahi district, from the DGHS registry).
 
 - Before going live on Applink: work through "Still to do before going live" in docs/APPLINK.md (STOP / UNSUB handling, OTP rate limiting, persistent callback de-duplication, a first manual call with the real credentials).
 - SP account `ashwas` registered at user.applink.com.bd by the team lead (phone verified by OTP); profile completion and approval pending. Approval emails (`docs/APPLINK_EMAILS.local.md` on the lead's machine, `docs/APPLINK_EMAILS.md` in the repo) still need: the SMS keyword, and Banglalink test numbers (only the lead's number is Banglalink). Server IP and domain come later. After approval, put the applicationId and API key in `.env` and follow `docs/GO_LIVE.md`.
-- Real doctor authentication before any real patient data: the dashboard login is a demo picker.
 - Add sources for the landing page figures (495,000 village doctors; 145,000 formal health workers; about 7 physicians per 10,000 people). They come from the project brief.
 
 ## Blocked
 
 ## Known issues
 - A doctor's edited reply is sent as written, and the stored plan stays the rule-engine plan. Since the 2026-12-13 review, Kemon Achen is not offered for an edited case and `KA` is refused for it, so reminders can never follow a plan the doctor changed. Proper fix later: let the doctor edit the plan items in the dashboard.
-- No database migrations: a model change rebuilds the demo database (fine for the demo, not for real data).
+- `/demo/reset` drops and recreates the sandbox tables; a `/try` page polling at that moment gets one 500. Sandbox only; harmless but noisy if two people press "Start over" together.
+- The in-memory rate limiter counts per process; with several API workers the limits are per worker.
 - The Bangladesh outline on the landing page is approximate (illustration only).

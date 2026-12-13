@@ -9,7 +9,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const hind = Hind_Siliguri({ variable: "--font-hind-siliguri", subsets: ["bengali"], weight: ["400", "600"], preload: false });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"], preload: false });
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE = process.env.SITE_URL || "http://localhost:3000";
 const DESCRIPTION =
   "Doctor er ashwas, poribarer ashwas. Guideline checks for village doctors and daily check-ins for families, by SMS and USSD on any phone.";
 

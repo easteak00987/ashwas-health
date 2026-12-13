@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/LegalPage";
 
 export const metadata: Metadata = { title: "Contact", description: "How to reach the Ashwas team." };
 
-const EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
+const EMAIL = process.env.CONTACT_EMAIL || "";
 
 export default function ContactPage() {
   return (

@@ -15,7 +15,7 @@ from app.ai import writer
 from app.applink.client import client
 from app.db.models import (ReviewAction, Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
                            Schedule, Subscription, UssdSession, Vital, VillageDoctor)
-from app.referral.directory import nearest
+from app.referral.directory import label as facility_label, nearest
 from app.rules import engine
 from app.rules.engine import PlanItem
 
@@ -281,8 +281,8 @@ def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
     if category in DANGER:
         facility = nearest(vd_union(s, p))
         alert(s, p, "RED", f"Ashwas RED: {p.name} jananen {SYMPTOM_WORDS[category]}. Ekhoni hospital e nin: "
-                           f"{facility['name']} {facility['phone']}. Ambulance 999.")
-        return f"Ekhoni hospital e jan: {facility['name']} {facility['phone']}. Ambulance 999. Poribar ke janano holo."
+                           f"{facility_label(facility)}. Ambulance 999.")
+        return f"Ekhoni hospital e jan: {facility_label(facility)}. Ambulance 999. Poribar ke janano holo."
     alert(s, p, "AMBER", f"Kemon Achen: {p.name} jananen {SYMPTOM_WORDS.get(category, 'kharap lagche')}. "
                          f"Gramer daktar khoj niben.")
     return "Dhonnobad. Apnar poribar o gramer daktar ke janano holo. Beshi kharap lagle 999."
@@ -382,8 +382,8 @@ def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None 
     audit.log(s, "rule", f"{label} for {p.name}: {result.verdict}", {"hits": [h.id for h in result.hits]})
     if result.verdict == "RED":
         facility = nearest(vd_union(s, p))
-        alert(s, p, "RED", f"Ashwas RED: {p.name} er {label}. Ekhoni hospital e nin: {facility['name']} "
-                           f"{facility['phone']}. Ambulance 999.")
+        alert(s, p, "RED", f"Ashwas RED: {p.name} er {label}. Ekhoni hospital e nin: {facility_label(facility)}. "
+                           f"Ambulance 999.")
         return f"{label}: bipod. Ekhoni hospital e jan: {facility['name']}. Ambulance 999."
     if result.verdict == "AMBER":
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {label} beshi. Gramer daktar dekhben.", vd_only=True)

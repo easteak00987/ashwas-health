@@ -13,7 +13,7 @@ from app.ai.extract import extract
 from app.ai.schema import Extraction
 from app.applink.client import client
 from app.db.models import Alert, Case, CaseMessage, ExtractionRow, RuleHitRow, VerdictRow, VillageDoctor
-from app.referral.directory import nearest
+from app.referral.directory import label, nearest
 from app.rules import engine
 from app.rules.engine import PlanItem
 
@@ -135,7 +135,7 @@ def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x
     s.add(Alert(case_id=case.id, level="RED", to_phone="dashboard", text=f"RED case {case.code}: {case.ai_summary[:200]}"))
     if case.family_phone:
         family_text = (f"Ashwas: {vd.name} (gramer daktar) rogike ekhoni hospital e pathacchen: "
-                       f"{facility['name']} {facility['phone']}. Ambulance 999. Ref {case.code}.")
+                       f"{label(facility)}. Ambulance 999. Ref {case.code}.")
         api.send_sms(case.family_phone, family_text, case_id=case.id)
         s.add(Alert(case_id=case.id, level="RED", to_phone=case.family_phone, text=family_text))
     audit.log(s, "alert", f"RED referral to {facility['name']}", {"facility": facility["id"],
