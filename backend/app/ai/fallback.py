@@ -38,7 +38,7 @@ SYMPTOMS = {
     "dizziness": ["matha ghora", "matha ghurano", "matha ghure", "dizzy", "dizziness"],
     "body_ache": ["gaye betha", "gaa betha", "body pain", "body ache"],
     "sore_throat": ["gola betha", "sore throat"],
-    "runny_nose": ["sordi", "cold"],
+    "runny_nose": ["sordi", "cold", "nak diye pani", "hachi"],
     "abdominal_pain": ["pet betha", "pet batha", "abdominal pain", "stomach pain"],
     "burning_urination": ["proshab e jala", "proshabe jala", "burning urine"],
     "bloody_stool": ["rokto paykhana", "paykhanay rokto", "blood in stool", "amasha"],

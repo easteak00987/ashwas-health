@@ -35,10 +35,10 @@ def extract(text: str) -> tuple[Extraction, ExtractInfo]:
     rules_view = fallback.extract(text)
     if not llm.available():
         return rules_view, ExtractInfo(source="fallback")
-    system = (prompt("extract_v1.txt")
+    system = (prompt("extract_v2.txt")
               .replace("{symptoms}", ", ".join(SYMPTOMS))
               .replace("{danger_signs}", ", ".join(DANGER_SIGNS)))
-    info = ExtractInfo(source="llm", model=llm.model(), prompt_version="extract_v1+library1")
+    info = ExtractInfo(source="llm", model=llm.model(), prompt_version="extract_v2+library1")
     shots = examples(text)
     info.examples = [s["id"] for s in shots]
     system += "\nAbbreviated examples (age in years, weight kg, breathing per minute). Return full schema:\n" + json.dumps(shots, ensure_ascii=False)
@@ -61,6 +61,9 @@ def merge(ai: Extraction, rules_view: Extraction, info: ExtractInfo) -> Extracti
         info.ai_disagrees = True
         ai.danger_signs_reported = sorted(ai_signs | rule_signs)  # never drop a danger sign
     ai.danger_signs_reported = [d for d in ai.danger_signs_reported if d in DANGER_SIGNS]
+    ai.other_problems += [s.name.replace("_", " ") for s in ai.symptoms if s.name not in SYMPTOMS]  # keep, don't drop
+    ai.other_problems = [p[:80] for p in ai.other_problems if p.strip()][:5]
+    ai.concern = (ai.concern or "").strip()[:200] or None
     ai.symptoms = [s for s in ai.symptoms if s.name in SYMPTOMS]
     ai.missing_fields = required_missing(ai)
     return ai

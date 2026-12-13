@@ -283,6 +283,9 @@ def compute_facts(x: Extraction, resolved: list[ResolvedDrug], ai_disagrees: boo
         "dose_issue_count": len(issues), "dose_issues": issues,
         "confidence": x.confidence,
         "ai_disagrees": ai_disagrees,
+        # Unknown is not the same as fine: nothing recognised, or something the rules don't cover.
+        "unrecognised": not (symptoms or danger) or bool(x.other_problems),
+        "ai_concern": bool(x.concern),
         "missing_count": len(required_missing(x)),
     }
 

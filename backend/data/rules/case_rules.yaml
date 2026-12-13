@@ -202,6 +202,20 @@
   verdict: AMBER
   message_key: unsure
   source: "Ashwas safety policy"
+- id: AMBER_UNRECOGNISED
+  source_passage: null
+  description: The problem is not one the rules know (no recognised symptom, or a complaint outside the rules), so a doctor checks instead of answering GREEN
+  condition: {fact: unrecognised, is: true}
+  verdict: AMBER
+  message_key: unsure
+  source: "Ashwas safety policy: unknown is not the same as safe"
+- id: AMBER_AI_CONCERN
+  source_passage: null
+  description: The AI flagged a possible problem the rules may miss (it can only raise a case to AMBER, never lower one)
+  condition: {fact: ai_concern, is: true}
+  verdict: AMBER
+  message_key: needs_doctor
+  source: "Ashwas safety policy: AI as a raise-only safety net"
 - id: AMBER_NOT_IMPROVING
   source_passage: null
   description: Patient not improving at follow-up

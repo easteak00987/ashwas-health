@@ -1,5 +1,16 @@
 # Progress
 
+## Unknown cases and the AI safety net (2026-12-14)
+
+Problem found: when a case matched no rule, the engine answered GREEN. Complaints outside the 19 known symptoms (red eye, leg swelling, weight loss) were dropped before the rules saw them, so "not recognised" looked like "fine".
+
+Fixed with two layers, both of which can only make Ashwas more careful:
+- **AMBER_UNRECOGNISED** (works without AI): no recognised symptom or danger sign, or a complaint outside the rules, sends the case to the MBBS doctor.
+- **AMBER_AI_CONCERN** (live AI only): the reading step (prompt `extract_v2.txt`) may add a one-line concern, for example "abdominal pain for 10 days". That raises GREEN to AMBER, and the doctor sees the reason in the summary. It can never lower a verdict, and it never appears in the SMS.
+- Complaints outside the symptom list are kept as `other_problems` and shown to the doctor.
+
+Checked: 230 tests (8 new); the 162-message library still catches every RED with no GREEN raised; live gpt-6-luna flagged all four unknown test cases and left the normal fever case GREEN. Both rules need the doctor's sign-off like every other rule.
+
 ## Applink portal (2026-12-14)
 
 - Service provider account approved, with SMS, USSD, CaaS, Subscription and Downloadable enabled.

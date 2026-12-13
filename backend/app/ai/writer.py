@@ -27,6 +27,7 @@ REASONS = {
     "pregnancy": "Gorbhoboti: doctor dekhben",
     "young_infant": "Khub choto shishu: doctor dekhben",
     "unsure": "Tottho puro bujha jayni: doctor dekhben",
+    "needs_doctor": "Doctor ekbar dekhe nishchit korben",
     "not_improving": "Unnoti nei: doctor dekhben",
 }
 
@@ -109,6 +110,10 @@ def doctor_summary(x: Extraction, result: Result, village_doctor: str = "") -> s
         f"Village doctor{' ' + village_doctor if village_doctor else ''} planned: {planned}.",
         f"Rules: {'; '.join(h.description for h in result.hits) or 'none fired'}.",
     ]
+    if x.other_problems:
+        lines.append(f"Not covered by the rules: {', '.join(x.other_problems)}.")
+    if x.concern:
+        lines.append(f"AI concern (for the doctor to judge): {x.concern}")
     if result.plan:
         lines.append(f"Suggested plan: {plan_text(result)}.")
     reference = citation(x, result)

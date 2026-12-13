@@ -48,6 +48,8 @@ class Extraction(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     language: Literal["banglish", "bangla", "english", "mixed"] = "banglish"
     confidence: float = 0.0
+    other_problems: list[str] = Field(default_factory=list)  # complaints outside SYMPTOMS, so they are not lost
+    concern: str | None = None  # AI's reason to want a doctor; can only raise a verdict, never lower it
 
     def age_in_years(self) -> float | None:
         p = self.patient
