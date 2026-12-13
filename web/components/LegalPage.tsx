@@ -14,9 +14,9 @@ export function LegalPage({ title, updated, children }: { title: string; updated
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-[760px] flex-1 px-5 py-12">
-        <h1 className="font-display text-4xl font-bold tracking-[-0.02em]">{title}</h1>
+        <h1 className="font-display text-[32px] font-bold tracking-[-0.02em]">{title}</h1>
         <p className="mt-2 text-sm text-muted">Last updated {updated}</p>
-        <div className="legal mt-8 grid gap-4 text-[17px] leading-relaxed [overflow-wrap:anywhere]">{children}</div>
+        <div className="legal mt-8 grid gap-4 text-lg leading-relaxed [overflow-wrap:anywhere]">{children}</div>
       </main>
       <footer className="border-t border-line px-5 py-6 text-center text-sm text-muted">
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5 gap-y-2">

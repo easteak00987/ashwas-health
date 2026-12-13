@@ -37,7 +37,7 @@ export function BeforeAfter() {
       {/* after: the structured case */}
       <div className="absolute inset-0 grid content-center p-6 sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">What Ashwas reads</p>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-muted">What Ashwas reads</p>
           <VerdictBadge verdict="AMBER" />
         </div>
         <dl className="mt-3 grid gap-x-10 sm:grid-cols-2">
@@ -55,7 +55,7 @@ export function BeforeAfter() {
       <div className="absolute inset-0 z-10 bg-ink" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         <div className="dither-dark absolute inset-0" aria-hidden />
         <div className="relative grid h-full max-w-3xl content-center gap-4 p-6 sm:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">SMS from a village doctor</p>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent">SMS from a village doctor</p>
           <p className="font-mono text-xl leading-relaxed text-paper sm:text-2xl">{RAW}</p>
           <p lang="bn" className="font-bangla text-lg text-paper/70">মেয়ে ৪ বছর ১৫ কেজি জ্বর ২ দিন ১০১ দিবো নাপা সিরাপ ৭ মিলি ৩ বার</p>
           <p className="text-sm text-paper/60">Banglish or Bangla, typed on any phone.</p>
@@ -85,7 +85,7 @@ export function BeforeAfter() {
         style={{ left: `${pos}%` }}
       >
         <span className="w-0.5 bg-accent" />
-        <span className="absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-accent text-ink shadow-lg">
+        <span className="absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-accent text-ink shadow-[0_8px_20px_-6px_color-mix(in_srgb,var(--color-accent)_40%,var(--color-night))]">
           <ChevronsLeftRight className="size-5" aria-hidden />
         </span>
       </div>

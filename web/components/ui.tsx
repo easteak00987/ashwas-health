@@ -14,7 +14,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
     <button
       type="button"
       onClick={() => navigator.clipboard.writeText(value).then(() => { setDone(true); setTimeout(() => setDone(false), 2000); })}
-      className="no-print inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-xs text-muted hover:bg-primary-soft hover:text-ink"
+      className="no-print inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-[13px] text-muted hover:bg-primary-soft hover:text-ink"
       aria-label={done ? "Copied" : label}
     >
       {done ? <Check className="size-3.5 text-primary" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}

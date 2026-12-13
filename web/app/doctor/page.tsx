@@ -83,7 +83,7 @@ export default function DoctorPage() {
       <>
         <AppHeader />
         <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-          <h1 className="font-display text-3xl font-bold tracking-tight">Ashwas Doctor</h1>
+          <h1 className="font-display text-[32px] font-bold tracking-tight">Ashwas Doctor</h1>
           <p className="mt-3 text-muted">
             {doctor.role === "family"
               ? "This account is for the family view. The review queue is for registered MBBS doctors."
@@ -114,7 +114,7 @@ export default function DoctorPage() {
         <div className="no-print flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
           {status && !status.rules_signed_off && (
-            <span className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1 text-xs text-muted">Rules awaiting clinical sign-off</span>
+            <span className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1 text-[13px] text-muted">Rules awaiting clinical sign-off</span>
           )}
           <div role="tablist" aria-label="Dashboard" className="flex flex-wrap gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
             {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
@@ -126,12 +126,12 @@ export default function DoctorPage() {
           <div className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-right leading-tight">
               <span className="block font-medium">{doctor.name}</span>
-              {doctor.bmdc && <span className="code text-xs text-muted">BMDC {doctor.bmdc}</span>}
+              {doctor.bmdc && <span className="code text-[13px] text-muted">BMDC {doctor.bmdc}</span>}
             </span>
             <button
               onClick={signOut}
               aria-label="Sign out"
-              className="grid size-11 place-items-center rounded-[10px] text-muted hover:bg-primary-soft hover:text-ink"
+              className="-mr-3.5 grid size-11 place-items-center rounded-[10px] text-muted hover:bg-primary-soft hover:text-ink"
             >
               <LogOut className="size-4" />
             </button>
@@ -185,12 +185,12 @@ export default function DoctorPage() {
                           className={`${fresh.has(c.id) ? "fresh-case " : ""}w-full rounded-[14px] border border-line bg-white p-3 text-left hover:border-primary/50 aria-[current=true]:border-primary aria-[current=true]:ring-1 aria-[current=true]:ring-primary`}
                         >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {c.verdict && <VerdictBadge verdict={c.verdict} size="sm" label={STATUS_LABEL[c.status] ?? c.status} />}
-                            <span className="ml-auto font-mono text-[11px] text-muted">{c.code} · {c.status === "amber_pending" ? `Waiting ${waited(c.created_at)}` : ago(c.created_at)}</span>
+                            {c.verdict && <span className="whitespace-nowrap"><VerdictBadge verdict={c.verdict} size="sm" label={STATUS_LABEL[c.status] ?? c.status} /></span>}
+                            <span className="ml-auto font-mono text-[13px] text-muted">{c.code} · {c.status === "amber_pending" ? `Waiting ${waited(c.created_at)}` : ago(c.created_at)}</span>
                           </div>
                           <p className="mt-1.5 font-medium">{patientLine(c.patient)}</p>
                           <p className="truncate text-sm text-muted">{[...c.danger_signs, ...c.symptoms].map(pretty).join(", ") || c.raw_text}</p>
-                          <p className="text-xs text-muted">{c.village_doctor}, {c.union}</p>
+                          <p className="text-[13px] text-muted">{c.village_doctor}, {c.union}</p>
                         </button>
                       </motion.li>
                     ))}
@@ -215,7 +215,7 @@ export default function DoctorPage() {
       <div className="pointer-events-none fixed bottom-5 right-5 z-50 grid gap-2" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => (
-            <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="flex items-center gap-2 rounded-[12px] bg-ink px-4 py-3 text-sm text-paper shadow-lg">
+            <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="flex items-center gap-2 rounded-[12px] bg-ink px-4 py-3 text-sm text-paper shadow-[0_10px_24px_-8px_rgb(12_18_16/0.45)]">
               {t.ok && (
                 <svg viewBox="0 0 24 24" className="tick size-4 shrink-0 text-accent" aria-hidden>
                   <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -250,17 +250,17 @@ function AuditTable() {
       </div>
       <div tabIndex={0} className="relative overflow-x-auto rounded-[16px] border border-line bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+          <thead className="border-b border-line text-[13px] uppercase tracking-wide text-muted">
             <tr><th className="px-3 py-2 font-medium">Time</th><th className="px-3 py-2 font-medium">Kind</th><th className="px-3 py-2 font-medium">Actor</th><th className="px-3 py-2 font-medium">What happened</th><th className="px-3 py-2 font-medium">Case</th></tr>
           </thead>
           <tbody>
             {shown.map((r) => (
               <tr key={r.id} className="border-b border-line/60 last:border-0">
-                <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted">{r.at.replace("T", " ")}</td>
-                <td className="px-3 py-2 font-mono text-xs uppercase">{r.kind}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-mono text-[13px] text-muted">{r.at.replace("T", " ")}</td>
+                <td className="px-3 py-2 font-mono text-[13px] uppercase">{r.kind}</td>
                 <td className="whitespace-nowrap px-3 py-2">{r.actor}</td>
                 <td className="px-3 py-2">{r.summary}</td>
-                <td className="px-3 py-2 font-mono text-xs text-muted">{r.case_id ?? ""}</td>
+                <td className="px-3 py-2 font-mono text-[13px] text-muted">{r.case_id ?? ""}</td>
               </tr>
             ))}
             {rows && !shown.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">No entries yet.</td></tr>}
@@ -284,7 +284,7 @@ function KemonAchenList() {
       <p className="mb-3 text-sm text-muted">Patients on daily reminders after a final plan. Alerts go to the family and the village doctor by SMS.</p>
       <div tabIndex={0} className="relative overflow-x-auto rounded-[16px] border border-line bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+          <thead className="border-b border-line text-[13px] uppercase tracking-wide text-muted">
             <tr><th className="px-3 py-2 font-medium">Patient</th><th className="px-3 py-2 font-medium">Village doctor</th><th className="px-3 py-2 font-medium">Doses (7 days)</th><th className="px-3 py-2 font-medium">Last check-in</th><th className="px-3 py-2 font-medium">Latest alert</th></tr>
           </thead>
           <tbody>
@@ -292,16 +292,16 @@ function KemonAchenList() {
               <tr key={p.id} className="border-b border-line/60 align-top last:border-0">
                 <td className="px-3 py-2.5">
                   <span className="block font-medium">{p.name}{p.age_years ? `, ${p.age_years} y` : ""}</span>
-                  <span className="font-mono text-xs text-muted">{p.phone}{p.enrolled ? "" : " · consent pending"}</span>
+                  <span className="font-mono text-[13px] text-muted">{p.phone}{p.enrolled ? "" : " · consent pending"}</span>
                 </td>
                 <td className="px-3 py-2.5">{p.village_doctor ?? "—"}</td>
                 <td className="px-3 py-2.5 font-mono">{p.due ? `${p.taken}/${p.due}` : "—"}</td>
-                <td className="px-3 py-2.5">{p.last_checkin ? <>{CHECKIN_LABEL[p.last_checkin.category] ?? p.last_checkin.category} <span className="text-xs text-muted">· {ago(p.last_checkin.at)}</span></> : "—"}</td>
+                <td className="px-3 py-2.5">{p.last_checkin ? <>{CHECKIN_LABEL[p.last_checkin.category] ?? p.last_checkin.category} <span className="text-[13px] text-muted">· {ago(p.last_checkin.at)}</span></> : "—"}</td>
                 <td className="max-w-sm px-3 py-2.5">
                   {p.last_alert ? (
                     <span className="grid justify-items-start gap-1">
                       <VerdictBadge verdict={p.last_alert.level} size="sm" label={p.last_alert.level === "RED" ? "Refer now" : "Check in"} />
-                      <span className="text-xs">{p.last_alert.text}</span>
+                      <span className="text-[13px]">{p.last_alert.text}</span>
                     </span>
                   ) : "—"}
                 </td>

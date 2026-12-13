@@ -42,7 +42,7 @@ export function Signals() {
             <li key={data.weeks[i]} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
               <span className="font-mono text-sm tabular-nums">{n}</span>
               <span className={`w-full max-w-16 rounded-t-[6px] ${i === 4 ? "bg-primary" : "bg-primary-soft"}`} style={{ height: `${(n / max) * 100}%`, minHeight: 2 }} />
-              <span className="text-xs text-muted">{weekLabel(data.weeks[i], i)}</span>
+              <span className="text-[13px] text-muted">{weekLabel(data.weeks[i], i)}</span>
             </li>
           ))}
         </ol>
@@ -55,7 +55,7 @@ export function Signals() {
           ))}
           {!Object.keys(s.unions).length && <li className="text-muted">None this week.</li>}
         </ul>
-        <p className="mt-4 text-xs text-muted">Anonymous counts by union. No patient details.</p>
+        <p className="mt-4 text-[13px] text-muted">Anonymous counts by union. No patient details.</p>
       </div>
     </section>
   );

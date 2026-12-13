@@ -20,7 +20,7 @@ export default function TryPage() {
     <>
       <AppHeader />
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-5 py-16">
-        <h1 className="font-display text-3xl font-bold tracking-tight">Try Ashwas</h1>
+        <h1 className="font-display text-[32px] font-bold tracking-tight">Try Ashwas</h1>
         <p className="mt-3 text-muted">
           Send a case from a button phone and see what Ashwas replies. The try-it version runs separately from the live service, so nothing you
           send reaches a real patient.
@@ -176,8 +176,8 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
         <div className="relative mx-auto max-w-[1240px] px-5 py-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="font-display text-3xl font-bold tracking-tight">
-                Try it <em className="font-serif text-[1.1em] font-normal">on any phone.</em>
+              <h1 className="font-display text-[32px] font-bold tracking-tight">
+                Try it <em className="font-serif font-normal">on any phone.</em>
               </h1>
               <p className="mt-1 max-w-2xl text-muted">
                 Send a case from a button phone and see what Ashwas replies. This is a sandbox: nothing here reaches a real patient. Type an SMS,
@@ -223,10 +223,10 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
               <ol className="mt-4 grid gap-1.5 text-sm">
                 {scenario.steps.map((s, i) => (
                   <li key={i} className={`flex gap-3 rounded-lg px-2 py-1.5 ${i === stepIdx ? "bg-primary-soft" : i < stepIdx ? "text-muted" : ""}`}>
-                    <span className="w-5 shrink-0 font-mono text-xs leading-5 text-muted">{i + 1}</span>
+                    <span className="w-5 shrink-0 font-mono text-[13px] leading-5 text-muted">{i + 1}</span>
                     <span>
                       {s.sms && (
-                        <code className={`mr-2 rounded bg-ink px-1.5 py-0.5 text-[12px] text-paper ${/[ঀ-৿]/.test(s.sms) ? "font-bangla" : "font-mono"}`}>
+                        <code className={`mr-2 rounded bg-ink px-1.5 py-0.5 text-[13px] text-paper ${/[ঀ-৿]/.test(s.sms) ? "font-bangla" : "font-mono"}`}>
                           {file?.phones[s.who!].label}: {s.sms}
                         </code>
                       )}

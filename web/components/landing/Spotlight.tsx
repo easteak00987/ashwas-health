@@ -23,7 +23,7 @@ export function Spotlight() {
         className="relative h-[300px] cursor-crosshair overflow-hidden rounded-[20px] border border-line bg-white sm:h-[260px]"
       >
         <div className="absolute inset-0 grid content-center p-6 sm:p-10">
-          <p className="font-mono text-xl leading-relaxed text-ink/80 sm:text-3xl">
+          <p className="font-mono text-xl leading-relaxed text-ink/80 sm:text-[32px]">
             mohila 68 matha ghora matha betha BP 170/100 dibo amlodipine 5mg
           </p>
         </div>
@@ -31,7 +31,7 @@ export function Spotlight() {
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 font-mono text-sm sm:grid-cols-3 sm:text-base">
             {[["sex", "female"], ["age", "68 years"], ["symptoms", "dizziness, headache"], ["BP", "170 / 100"], ["planned", "amlodipine 5 mg"], ["new long-term drug", "yes → doctor review"]].map(([k, v]) => (
               <div key={k}>
-                <dt className="text-xs uppercase tracking-wider text-accent">{k}</dt>
+                <dt className="text-[13px] uppercase tracking-wider text-accent">{k}</dt>
                 <dd>{v}</dd>
               </div>
             ))}

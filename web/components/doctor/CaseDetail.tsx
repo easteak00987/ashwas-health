@@ -15,7 +15,7 @@ const VITAL_LABEL: Record<string, string> = {
 function Section({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="border-t border-line py-4">
-      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+      <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-[0.12em] text-muted">
         {icon}
         {title}
       </h3>
@@ -75,7 +75,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
     <article className="print-sheet rounded-[16px] border border-line bg-white px-5 pb-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)]" aria-labelledby="case-title">
       <header className="flex flex-wrap items-start gap-3 py-4">
         <div className="min-w-[14rem] flex-1">
-          <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-muted">Case {c.code} <CopyButton value={c.code} label={`Copy case code ${c.code}`} /> · from {c.village_doctor}, {c.union}</p>
+          <p className="flex flex-wrap items-center gap-x-1 font-mono text-[13px] text-muted">Case {c.code} <CopyButton value={c.code} label={`Copy case code ${c.code}`} /> · from {c.village_doctor}, {c.union}</p>
           <h2 id="case-title" className="mt-0.5 font-display text-2xl font-semibold tracking-tight">{patientLine(c.patient)}</h2>
         </div>
         {c.verdict && <VerdictBadge verdict={c.verdict} label={pending ? "Needs your review" : c.status === "approved" ? "Approved" : undefined} />}
@@ -96,20 +96,20 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
           <span key={s} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[13px]">{pretty(s)}</span>
         ))}
         {vitals.map(([k, v]) => (
-          <span key={k} className="rounded-full border border-line px-2.5 py-0.5 font-mono text-[12px]">
+          <span key={k} className="rounded-full border border-line px-2.5 py-0.5 font-mono text-[13px]">
             {VITAL_LABEL[k] ?? k} {v}
           </span>
         ))}
       </div>
 
       <Section title="Village doctor's message">
-        <div className="max-w-md rounded-xl bg-[#e7ecdf] p-2"><SmsBubble text={c.raw_text} /></div>
+        <div className="max-w-md rounded-xl bg-line/50 p-2"><SmsBubble text={c.raw_text} /></div>
       </Section>
 
       <Section title="AI summary" icon={<span className="rounded bg-ink px-1 font-mono text-[10px] text-paper">AI</span>}>
         <p className="whitespace-pre-line text-[15px] leading-relaxed">{c.ai_summary}</p>
         {c.extraction && (
-          <p className="mt-1 text-xs text-muted">Reading confidence {Math.round(c.extraction.confidence * 100)}% · language {c.extraction.language}</p>
+          <p className="mt-1 text-[13px] text-muted">Reading confidence {Math.round(c.extraction.confidence * 100)}% · language {c.extraction.language}</p>
         )}
       </Section>
 
@@ -136,7 +136,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
                 <VerdictBadge verdict={h.verdict} size="sm" label={h.id.replace(/^(RED|AMBER)_/, "").replaceAll("_", " ").toLowerCase()} />
               </div>
               <p className="text-[15px]">{h.description}</p>
-              <p className="text-xs text-muted">Guideline: {h.source}</p>
+              <p className="text-[13px] text-muted">Guideline: {h.source}</p>
             </li>
           ))}
         </ul>
@@ -170,7 +170,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
             rows={4}
             className="w-full rounded-[10px] border border-line bg-paper p-3 font-mono text-[13px] leading-relaxed focus:border-primary"
           />
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-[13px] text-muted">
             {draft.length} characters · {smsParts(draft)} SMS {edited && "· edited: your words are sent as written"}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -196,7 +196,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
       ) : (
         c.final_reply && (
           <Section title="Reply sent">
-            <div className="max-w-md rounded-xl bg-[#e7ecdf] p-2"><SmsBubble text={c.final_reply} /></div>
+            <div className="max-w-md rounded-xl bg-line/50 p-2"><SmsBubble text={c.final_reply} /></div>
           </Section>
         )
       )}
@@ -205,8 +205,8 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
         <ol className="grid gap-1.5 text-sm">
           {[...audit].reverse().map((a) => (
             <li key={a.id} className="grid grid-cols-[5.5rem_4.5rem_minmax(0,1fr)] gap-2 [overflow-wrap:anywhere]">
-              <span className="font-mono text-xs text-muted">{a.at.slice(5, 16).replace("T", " ")}</span>
-              <span className="font-mono text-xs uppercase text-muted">{a.kind}</span>
+              <span className="font-mono text-[13px] text-muted">{a.at.slice(5, 16).replace("T", " ")}</span>
+              <span className="font-mono text-[13px] uppercase text-muted">{a.kind}</span>
               <span className={a.kind === "doctor" ? "font-medium" : ""}>{a.summary}</span>
             </li>
           ))}

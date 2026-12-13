@@ -21,7 +21,7 @@ export function AppHeader({ waiting }: { waiting?: number }) {
         <Link href="/" className="font-display text-lg font-bold tracking-tight">
           Ashwas<span lang="bn" className="ml-1.5 font-bangla text-sm font-normal text-muted">আশ্বাস</span>
         </Link>
-        <nav aria-label="App" className="flex gap-1 text-sm">
+        <nav aria-label="App" className="-ml-3 flex gap-1 text-sm">
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -38,7 +38,7 @@ export function AppHeader({ waiting }: { waiting?: number }) {
             AMBER: {waiting} waiting for review
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2 font-mono text-[11px]">
+        <div className="ml-auto flex items-center gap-2 font-mono text-[13px]">
           {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red">Ashwas is not reachable right now</span>}
           {status && (
             <>

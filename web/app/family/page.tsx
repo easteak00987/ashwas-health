@@ -81,7 +81,7 @@ export default function FamilyPage() {
     <>
       <AppHeader />
       <main id="main" className="mx-auto w-full max-w-[880px] flex-1 px-5 py-8">
-        {me && <p className="mb-4 flex justify-end"><button onClick={signOut} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button></p>}
+        {me && <p className="mb-4 flex justify-end"><button onClick={signOut} className="-mr-3 min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button></p>}
         {error && <p role="alert" className="mb-4 text-sm text-verdict-red">Cannot reach Ashwas: {error}</p>}
         {patients === null ? (
           <Loading label="Loading Kemon Achen">
@@ -91,7 +91,7 @@ export default function FamilyPage() {
           </Loading>
         ) : !patients.length || !data ? (
           <div className="mx-auto max-w-md py-16 text-center">
-            <h1 className="font-display text-3xl font-bold tracking-tight">Kemon Achen</h1>
+            <h1 className="font-display text-[32px] font-bold tracking-tight">Kemon Achen</h1>
             <p className="mt-3 text-muted">
               Nobody linked to your number is on Kemon Achen yet. It starts when the village doctor enrols your relative and they agree by SMS.
               {status?.env === "sandbox" && <> To see it work, play scenario 5 in <Link href="/try" className="text-primary underline">Try it</Link>.</>}
@@ -142,8 +142,8 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
       <section className="relative overflow-hidden rounded-[20px] bg-ink px-6 py-7 text-paper">
         <div className="dither-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
         <div className="relative">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Kemon Achen · family view</p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-tight">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-accent">Kemon Achen · family view</p>
+          <h1 className="mt-2 font-display text-[32px] font-bold tracking-tight">
             Kemon achen, <em className="font-serif font-normal">{patient.name}?</em>
           </h1>
           <p className="mt-3 text-lg text-paper/80">
@@ -169,7 +169,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
         <ol className="mt-4 grid grid-cols-7 gap-1.5 text-center">
           {data.week.map((d) => (
             <li key={d.date} className={`rounded-xl px-1 py-2 ${d.date === today ? "bg-primary-soft" : ""}`}>
-              <span className="block text-xs font-medium text-muted">{day(d.date)}</span>
+              <span className="block text-[13px] font-medium text-muted">{day(d.date)}</span>
               <span className="mt-2 flex min-h-8 flex-col items-center gap-1.5">
                 {d.doses.map((dose) => {
                   const st = DOSE[dose.status];
@@ -184,7 +184,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
             </li>
           ))}
         </ol>
-        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-label="Legend">
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-muted" aria-label="Legend">
           {(["taken", "missed", "sent", "upcoming"] as DoseStatus[]).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
               <span className={`size-3.5 rounded-full ${DOSE[k].cls}`} aria-hidden /> {DOSE[k].label}
@@ -201,8 +201,8 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           </div>
           {data.summary ? (
             <>
-              <div className="mt-3 rounded-xl bg-[#e7ecdf] p-2"><SmsBubble text={data.summary.text} /></div>
-              <p className="mt-1 text-xs text-muted">Sent by SMS {when(data.summary.at)}</p>
+              <div className="mt-3 rounded-xl bg-line/50 p-2"><SmsBubble text={data.summary.text} /></div>
+              <p className="mt-1 text-[13px] text-muted">Sent by SMS {when(data.summary.at)}</p>
             </>
           ) : (
             <p className="mt-3 text-muted">The summary comes by SMS every Friday evening.</p>
@@ -220,7 +220,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
                 <li key={a.at + a.text} className="grid gap-1">
                   <span className="flex items-center gap-2">
                     <VerdictBadge verdict={a.level} size="sm" label={a.level === "RED" ? "Go to hospital" : "Check in"} />
-                    <span className="text-xs text-muted">{when(a.at)}</span>
+                    <span className="text-[13px] text-muted">{when(a.at)}</span>
                   </span>
                   <p className="text-sm">{a.text}</p>
                 </li>
@@ -238,7 +238,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
               {data.checkins.slice(0, 6).map((c) => (
                 <li key={c.at + c.answer} className="flex items-baseline justify-between gap-3 py-2">
                   <span>{CHECKIN_LABEL[c.category] ?? c.category}</span>
-                  <span className="shrink-0 text-xs text-muted">{when(c.at)}</span>
+                  <span className="shrink-0 text-[13px] text-muted">{when(c.at)}</span>
                 </li>
               ))}
             </ul>
@@ -256,7 +256,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
                   <span className="font-mono text-sm">{r.kind === "bp" ? `BP ${r.value1}/${r.value2}` : `Sugar ${r.value1} mmol/L`}</span>
                   <span className="flex items-center gap-2">
                     {r.verdict !== "GREEN" && <VerdictBadge verdict={r.verdict} size="sm" label={r.verdict === "RED" ? "Danger" : "High"} />}
-                    <span className="text-xs text-muted">{when(r.at)}</span>
+                    <span className="text-[13px] text-muted">{when(r.at)}</span>
                   </span>
                 </li>
               ))}
@@ -264,7 +264,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           ) : (
             <p className="mt-3 text-sm text-muted">{patient.name} can enter BP or sugar from any phone by USSD.</p>
           )}
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Medicines</h3>
+          <h3 className="mt-5 text-[13px] font-semibold uppercase tracking-[0.12em] text-muted">Medicines</h3>
           <ul className="mt-2 grid gap-1 font-mono text-[13px]">
             {data.medicines.map((m) => <li key={m}>{m}</li>)}
             {!data.medicines.length && <li className="font-sans text-sm text-muted">Waiting for the village doctor to confirm what was given.</li>}

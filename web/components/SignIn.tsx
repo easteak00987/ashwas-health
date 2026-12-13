@@ -99,7 +99,7 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
 
   return (
     <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-      <h1 className="font-display text-3xl font-bold tracking-tight">{mode === "signup" ? "Ask for a doctor account" : title}</h1>
+      <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? "Ask for a doctor account" : title}</h1>
       <p className="mt-2 text-muted">{mode === "signup" ? "An admin checks your BMDC registration before you can review cases." : intro}</p>
       {!sent ? (
         <form onSubmit={requestCode} className="mt-6 grid gap-4">

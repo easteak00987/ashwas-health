@@ -29,10 +29,10 @@ export function TiltPhone() {
     >
       <motion.div
         style={{ rotateX: reduced ? 0 : rotX, rotateY: reduced ? -8 : rotY, transformStyle: "preserve-3d" }}
-        className="w-[240px] rounded-[40px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-3.5 pb-6 shadow-[0_40px_60px_-30px_rgb(0_0_0/0.7)]"
+        className="w-[240px] rounded-[40px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-3.5 pb-6 shadow-[0_40px_60px_-30px_rgb(12_18_16/0.7)]"
         aria-hidden
       >
-        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-black/40" />
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-night/40" />
         <div className="relative h-[230px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]" style={{ transform: "translateZ(18px)" }}>
           <div className="dither absolute inset-0 opacity-70" />
           <div className="relative p-3 font-mono text-[13px] leading-relaxed text-ink">

@@ -47,7 +47,7 @@ export default function AdminPage() {
       <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas admin</h1>
-          <button onClick={() => signOut().then(() => router.refresh())} className="ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
+          <button onClick={() => signOut().then(() => router.refresh())} className="-mr-3 ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-verdict-red">{error}</p>}
 
@@ -56,15 +56,15 @@ export default function AdminPage() {
           <p className="mt-1 text-sm text-muted">Check each BMDC number on the BMDC register before approving. Approved doctors can review and approve AMBER cases.</p>
           <div tabIndex={0} className="mt-3 relative overflow-x-auto rounded-[16px] border border-line bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+              <thead className="border-b border-line text-[13px] uppercase tracking-wide text-muted">
                 <tr><th className={th}>Name</th><th className={th}>BMDC</th><th className={th}>Mobile</th><th className={th}>Status</th><th className={th}><span className="sr-only">Actions</span></th></tr>
               </thead>
               <tbody>
                 {(doctors ?? []).map((d) => (
                   <tr key={d.id} className="border-b border-line/60 last:border-0">
                     <td className="px-3 py-2.5 font-medium">{d.name}</td>
-                    <td className="code px-3 py-2.5 text-xs">{d.bmdc}</td>
-                    <td className="code px-3 py-2.5 text-xs">{d.phone}</td>
+                    <td className="code px-3 py-2.5 text-[13px]">{d.bmdc}</td>
+                    <td className="code px-3 py-2.5 text-[13px]">{d.phone}</td>
                     <td className="px-3 py-2.5">{STATUS[d.status]}</td>
                     <td className="px-3 py-2.5">
                       <span className="flex flex-wrap justify-end gap-2">
@@ -91,7 +91,7 @@ export default function AdminPage() {
             {patients?.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-white px-4 py-3">
                 <span className="font-medium">{p.name || "Patient"}</span>
-                <span className="code text-xs text-muted">{p.phone}</span>
+                <span className="code text-[13px] text-muted">{p.phone}</span>
                 <span className="ml-auto">
                   <ConfirmButton label="Delete data" question={`Delete all Kemon Achen data for ${p.name || "this patient"}? This cannot be undone.`} confirmLabel="Yes, delete" onConfirm={() => run(`/admin/patients/${p.id}/delete`)} />
                 </span>
@@ -105,14 +105,14 @@ export default function AdminPage() {
           <h2 id="audit-h" className="font-display text-lg font-semibold">Audit log</h2>
           <div tabIndex={0} className="mt-3 relative overflow-x-auto rounded-[16px] border border-line bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+              <thead className="border-b border-line text-[13px] uppercase tracking-wide text-muted">
                 <tr><th className={th}>Time</th><th className={th}>Kind</th><th className={th}>Actor</th><th className={th}>What happened</th></tr>
               </thead>
               <tbody>
                 {(audit ?? []).map((r) => (
                   <tr key={r.id} className="border-b border-line/60 last:border-0">
-                    <td className="code whitespace-nowrap px-3 py-2 text-xs text-muted">{r.at.replace("T", " ")}</td>
-                    <td className="px-3 py-2 font-mono text-xs uppercase">{r.kind}</td>
+                    <td className="code whitespace-nowrap px-3 py-2 text-[13px] text-muted">{r.at.replace("T", " ")}</td>
+                    <td className="px-3 py-2 font-mono text-[13px] uppercase">{r.kind}</td>
                     <td className="whitespace-nowrap px-3 py-2">{r.actor}</td>
                     <td className="px-3 py-2 [overflow-wrap:anywhere]">{r.summary}</td>
                   </tr>

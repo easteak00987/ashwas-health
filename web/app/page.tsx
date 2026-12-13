@@ -55,7 +55,7 @@ const FAQ: [string, React.ReactNode][] = [
 ];
 
 function Eyebrow({ children, dark }: { children: React.ReactNode; dark?: boolean }) {
-  return <p className={`text-xs font-semibold uppercase tracking-[0.16em] ${dark ? "text-accent" : "text-primary"}`}>{children}</p>;
+  return <p className={`text-[13px] font-semibold uppercase tracking-[0.16em] ${dark ? "text-accent" : "text-primary"}`}>{children}</p>;
 }
 
 export default function Home() {
@@ -65,7 +65,7 @@ export default function Home() {
       <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>
-      <header className="absolute inset-x-0 top-0 z-30">
+      <header data-dark className="absolute inset-x-0 top-0 z-30">
         <nav aria-label="Main" className="mx-auto flex max-w-[1180px] items-center gap-6 px-5 py-5 text-sm text-paper/80">
           <Link href="/" className="font-display text-lg font-bold tracking-tight text-paper">
             Ashwas<span lang="bn" className="ml-1.5 font-bangla text-sm font-normal text-paper/60">আশ্বাস</span>
@@ -82,7 +82,7 @@ export default function Home() {
         <section className="relative overflow-hidden bg-night text-paper">
           <div className="dither-dark parallax pointer-events-none absolute inset-x-0 -top-[18svh] bottom-0" aria-hidden />
           <div className="relative mx-auto grid min-h-svh max-w-[1180px] content-center gap-8 px-5 pb-16 pt-28">
-            <div className="text-[34px] sm:text-[56px] lg:text-[64px]">
+            <div className="text-[32px] sm:text-[48px] lg:text-[72px]">
               <SplitFlap text="KEMON ACHEN?" />
             </div>
             <h1 className="max-w-4xl font-display text-[44px] font-bold leading-[1.02] tracking-[-0.02em] sm:text-[72px]">
@@ -229,7 +229,7 @@ export default function Home() {
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {PEOPLE.map((p, i) => (
               <li key={p.who} className="flex flex-col rounded-[16px] border border-line bg-white p-5">
-                <span className="font-mono text-xs text-muted">0{i + 1}</span>
+                <span className="font-mono text-[13px] text-muted">0{i + 1}</span>
                 <h3 className="mt-2 font-display text-xl font-semibold">{p.who}</h3>
                 <p className="mt-2 flex-1 text-[15px] leading-relaxed">{p.get}</p>
                 <p className="mt-4 border-t border-line pt-3 text-sm text-muted">{p.pays}</p>
@@ -276,7 +276,7 @@ export default function Home() {
                   {q}
                   <Plus className="size-5 shrink-0 text-primary transition-transform duration-[var(--dur-base)] group-open:rotate-45" aria-hidden />
                 </summary>
-                <p className="pb-5 text-[17px] leading-relaxed text-muted">{a}</p>
+                <p className="pb-5 text-lg leading-relaxed text-muted">{a}</p>
               </details>
             ))}
           </div>
@@ -294,13 +294,13 @@ export default function Home() {
             <p className="mt-4 text-sm">An AppQuest 2.0 entry. Theme 2: Human Potential, Health &amp; Society.</p>
           </div>
           <nav aria-label="Product" className="grid content-start gap-2 text-sm">
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/50">Product</span>
+            <span className="text-[13px] font-semibold uppercase tracking-[0.16em] text-paper/50">Product</span>
             <Link href="/try" className="hover:text-paper">Try Ashwas</Link>
             <Link href="/doctor" className="hover:text-paper">Ashwas Doctor</Link>
             <Link href="/family" className="hover:text-paper">Family view</Link>
           </nav>
           <nav aria-label="About" className="grid content-start gap-2 text-sm">
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/50">About</span>
+            <span className="text-[13px] font-semibold uppercase tracking-[0.16em] text-paper/50">About</span>
             <Link href="/privacy" className="hover:text-paper">Privacy</Link>
             <Link href="/terms" className="hover:text-paper">Terms</Link>
             <Link href="/contact" className="hover:text-paper">Contact</Link>

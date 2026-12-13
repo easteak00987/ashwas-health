@@ -46,13 +46,24 @@ body {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+/* Green on near-black is hard to see: dark surfaces get the lime ring. */
+:is(.bg-night, .bg-ink, [data-dark]) :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+/* Buttons never break their label; the row around them wraps instead. */
+button {
+  white-space: nowrap;
+}
 
 /* Codes, phone numbers, BMDC numbers: mono with a slashed zero so 0 and O never mix. */
 .code {
   font-family: var(--font-mono);
 }
 .code,
-.font-mono {
+.font-mono,
+code,
+kbd {
   font-variant-numeric: slashed-zero;
 }
 
@@ -132,13 +143,26 @@ body {
 }
 
 /* A new AMBER case arrives in the queue: a short amber glow that fades. */
+/* The amber glow sits on a layer behind the text and only its opacity animates. */
 .fresh-case {
+  position: relative;
+  isolation: isolate;
+}
+.fresh-case::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-verdict-amber) 45%, transparent);
+  background: color-mix(in srgb, var(--color-verdict-amber) 10%, white);
+  opacity: 0;
   animation: fresh 2.4s var(--ease-out-soft);
 }
 @keyframes fresh {
   from {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-verdict-amber) 45%, transparent);
-    background: color-mix(in srgb, var(--color-verdict-amber) 10%, white);
+    opacity: 1;
   }
 }
 

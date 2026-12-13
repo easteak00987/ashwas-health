@@ -20,7 +20,7 @@ export default function NotFound() {
             <path d={LINE} pathLength={1} className="ecg-line" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             <path d={TAIL} pathLength={1} className="ecg-tail" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <h1 className="mt-8 font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl">
+          <h1 className="mt-8 font-display text-[32px] font-bold tracking-[-0.02em] sm:text-5xl">
             This page <em className="font-serif font-normal">isn&apos;t here.</em>
           </h1>
           <p className="mx-auto mt-4 max-w-md text-paper/75">The link may be old, or the address mistyped. Referral links stop working after 72 hours.</p>

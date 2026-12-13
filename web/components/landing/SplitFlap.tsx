@@ -35,7 +35,7 @@ export function SplitFlap({ text }: { text: string }) {
             <span
               key={i}
               aria-hidden
-              className="relative grid h-[1.45em] w-[1.05em] place-items-center overflow-hidden rounded-[6px] bg-[#1b2723] font-mono font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_2px_0_rgb(0_0_0/0.4)]"
+              className="relative grid h-[1.45em] w-[1.05em] place-items-center overflow-hidden rounded-[6px] bg-[#1b2723] font-mono font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_2px_0_rgb(12_18_16/0.4)]"
             >
               <motion.span
                 key={shown[i]}
@@ -46,7 +46,7 @@ export function SplitFlap({ text }: { text: string }) {
               >
                 {shown[i]}
               </motion.span>
-              <span className="absolute inset-x-0 top-1/2 h-px bg-black/50" />
+              <span className="absolute inset-x-0 top-1/2 h-px bg-night/50" />
             </span>
           ))}
         </span>

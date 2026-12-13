@@ -47,17 +47,17 @@ export function ButtonPhone({
   return (
     <figure className="flex flex-col items-center gap-3">
       <figcaption className="text-center">
-        <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-muted">{label}</span>
+        <span className="block text-[13px] font-semibold uppercase tracking-[0.14em] text-muted">{label}</span>
         <span className="block font-display text-lg font-semibold">{name}</span>
-        <span className="font-mono text-xs text-muted">{number}</span>
+        <span className="font-mono text-[13px] text-muted">{number}</span>
       </figcaption>
 
-      <div
+      <div data-dark
         className={`relative w-[288px] rounded-[44px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-4 pb-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_24px_48px_-24px_rgb(12_18_16/0.55)] transition-[box-shadow] duration-300 ${
           highlight ? "ring-2 ring-accent ring-offset-4 ring-offset-paper" : ""
         }`}
       >
-        <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-black/40" aria-hidden />
+        <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-night/40" aria-hidden />
         {/* screen */}
         <div className="relative overflow-hidden rounded-[14px] border-4 border-[#0a110e] bg-[#dfe6d3]">
           <div className="dither absolute inset-0 opacity-70" aria-hidden />

@@ -81,7 +81,7 @@ export function ScrollStory() {
       <ol className="mx-auto grid max-w-3xl gap-6 px-5">
         {STEPS.map((s, i) => (
           <li key={s.title} className="grid gap-1">
-            <span className="font-mono text-xs text-muted">0{i + 1}</span>
+            <span className="font-mono text-[13px] text-muted">0{i + 1}</span>
             <h3 className="font-display text-2xl font-semibold">{s.title}</h3>
             <p className="text-muted">{s.body}</p>
           </li>
@@ -99,14 +99,14 @@ export function ScrollStory() {
           </div>
           {STEPS.map((s, i) => (
             <li key={s.title} aria-current={i === step ? "step" : undefined} className={`transition-opacity duration-300 ${i === step ? "opacity-100" : "opacity-35"} ${i === step ? "" : "max-md:hidden"}`}>
-              <span className="font-mono text-xs text-muted">0{i + 1}</span>
-              <h3 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">{s.title}</h3>
+              <span className="font-mono text-[13px] text-muted">0{i + 1}</span>
+              <h3 className="font-display text-2xl font-semibold tracking-tight md:text-[32px]">{s.title}</h3>
               <p className={`mt-1 max-w-md text-muted ${i === step ? "" : "md:hidden"}`}>{s.body}</p>
             </li>
           ))}
         </ol>
         <div className="mx-auto w-[260px] rounded-[40px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-3.5 pb-10 shadow-[0_24px_48px_-24px_rgb(12_18_16/0.55)]" aria-hidden>
-          <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-black/40" />
+          <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-night/40" />
           <div className="relative h-[330px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]">
             <div className="dither absolute inset-0 opacity-70" />
             <div className="relative h-full"><Screen step={step} /></div>

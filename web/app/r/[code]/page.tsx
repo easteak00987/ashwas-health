@@ -45,7 +45,7 @@ export default function ReferralPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="flex flex-wrap items-center gap-x-1 font-mono text-sm text-muted">Ref {r.code} <CopyButton value={r.code} label={`Copy referral code ${r.code}`} /> · {r.created_at.replace("T", " ").slice(0, 16)}</p>
-                <h1 className="mt-1 font-display text-3xl font-semibold">{patientLine(r.patient)}</h1>
+                <h1 className="mt-1 font-display text-[32px] font-semibold">{patientLine(r.patient)}</h1>
               </div>
               {r.verdict && <VerdictBadge verdict={r.verdict} />}
             </div>

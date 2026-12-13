@@ -12,7 +12,7 @@ export function VerdictBadge({ verdict, label, size = "md" }: { verdict: Verdict
   const s = STYLE[verdict];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold uppercase tracking-wide ${size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-[13px]"}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold uppercase tracking-wide ${size === "sm" ? "px-2 py-0.5 text-[13px]" : "px-2.5 py-1 text-[13px]"}`}
       style={{ background: `color-mix(in srgb, ${s.color} 12%, transparent)`, color: `color-mix(in srgb, ${s.color} 50%, var(--color-ink))` }}
     >
       <s.Icon aria-hidden className={size === "sm" ? "size-3" : "size-3.5"} style={{ color: s.color }} />
