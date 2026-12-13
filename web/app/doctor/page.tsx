@@ -1,0 +1,221 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { Inbox, LogOut } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AppHeader } from "@/components/AppHeader";
+import { DemoNotice } from "@/components/DemoNotice";
+import { VerdictBadge } from "@/components/VerdictBadge";
+import { CaseDetail } from "@/components/doctor/CaseDetail";
+import { api, type AuditRow, type CaseRow, type Doctor } from "@/lib/api";
+import { ago, patientLine, pretty } from "@/lib/format";
+
+type Tab = "queue" | "audit";
+const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", approved: "Approved", green: "Sent", red: "Referred" };
+
+export default function DoctorPage() {
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [doctor, setDoctor] = useState<Doctor | null>(null);
+  const [tab, setTab] = useState<Tab>("queue");
+  const [cases, setCases] = useState<CaseRow[] | null>(null);
+  const [filter, setFilter] = useState<"review" | "all">("review");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<Doctor[]>("/doctors").then((ds) => {
+      setDoctors(ds);
+      const saved = Number(localStorage.getItem("ashwas-doctor"));
+      setDoctor(ds.find((d) => d.id === saved) ?? null);
+    }, (e) => setError(String(e)));
+  }, []);
+
+  const load = useCallback(() => {
+    api<CaseRow[]>("/cases").then((cs) => {
+      setCases(cs);
+      setError("");
+    }, (e) => setError(String(e)));
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const toast = (text: string) => {
+    const id = Date.now();
+    setToasts((t) => [...t, { id, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+  };
+
+  if (!doctor) {
+    return (
+      <>
+        <AppHeader />
+        <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
+          <h1 className="font-display text-3xl font-bold tracking-tight">Ashwas Doctor</h1>
+          <p className="mt-2 text-muted">Sign in as a demo MBBS doctor to review AMBER cases. Every action is recorded with your name and BMDC number.</p>
+          {error && <p role="alert" className="mt-4 text-sm text-verdict-red">{error}</p>}
+          <ul className="mt-6 grid gap-3">
+            {doctors.map((d) => (
+              <li key={d.id}>
+                <button
+                  onClick={() => {
+                    localStorage.setItem("ashwas-doctor", String(d.id));
+                    setDoctor(d);
+                  }}
+                  className="w-full rounded-[16px] border border-line bg-white p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)] hover:border-primary"
+                >
+                  <span className="block font-medium">{d.name}</span>
+                  <span className="font-mono text-xs text-muted">BMDC {d.bmdc}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </main>
+        <DemoNotice />
+      </>
+    );
+  }
+
+  const shown = (cases ?? []).filter((c) => filter === "all" || c.status === "amber_pending");
+  const pendingCount = (cases ?? []).filter((c) => c.status === "amber_pending").length;
+  const activeId = selected ?? shown[0]?.id ?? null;
+
+  return (
+    <>
+      <AppHeader />
+      <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
+          <div role="tablist" aria-label="Dashboard" className="flex gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
+            {(["queue", "audit"] as Tab[]).map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
+                {t === "queue" ? `Review queue${pendingCount ? ` (${pendingCount})` : ""}` : "Audit log"}
+              </button>
+            ))}
+          </div>
+          <div className="ml-auto flex items-center gap-2 text-sm">
+            <span className="text-right leading-tight">
+              <span className="block font-medium">{doctor.name}</span>
+              <span className="font-mono text-xs text-muted">BMDC {doctor.bmdc}</span>
+            </span>
+            <button
+              onClick={() => {
+                localStorage.removeItem("ashwas-doctor");
+                setDoctor(null);
+              }}
+              aria-label="Switch doctor"
+              className="grid size-11 place-items-center rounded-[10px] text-muted hover:bg-primary-soft hover:text-ink"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </div>
+        </div>
+        {error && <p role="alert" className="mt-3 text-sm text-verdict-red">Cannot reach the backend: {error}</p>}
+
+        {tab === "queue" ? (
+          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(300px,380px)_1fr]">
+            <section aria-label="Cases">
+              <div className="mb-2 flex gap-1 text-sm">
+                {(["review", "all"] as const).map((f) => (
+                  <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className="rounded-full border border-line px-3 py-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">
+                    {f === "review" ? "Needs review" : "All cases"}
+                  </button>
+                ))}
+              </div>
+              {cases === null ? (
+                <div className="h-40 animate-pulse rounded-[16px] bg-white/60" />
+              ) : shown.length === 0 ? (
+                <div className="grid place-items-center gap-2 rounded-[16px] border border-dashed border-line p-10 text-center text-muted">
+                  <Inbox className="size-6" aria-hidden />
+                  <p>{filter === "review" ? "Nothing waiting for review." : "No cases yet."}</p>
+                  <p className="text-sm">Send a case from the <a href="/phone" className="text-primary underline">phone simulator</a>.</p>
+                </div>
+              ) : (
+                <motion.ul layout className="grid gap-2">
+                  <AnimatePresence initial={false}>
+                    {shown.map((c) => (
+                      <motion.li key={c.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                        <button
+                          onClick={() => setSelected(c.id)}
+                          aria-current={activeId === c.id ? "true" : undefined}
+                          className="w-full rounded-[14px] border border-line bg-white p-3 text-left hover:border-primary/50 aria-[current=true]:border-primary aria-[current=true]:ring-1 aria-[current=true]:ring-primary"
+                        >
+                          <div className="flex items-center gap-2">
+                            {c.verdict && <VerdictBadge verdict={c.verdict} size="sm" label={STATUS_LABEL[c.status] ?? c.status} />}
+                            <span className="ml-auto font-mono text-[11px] text-muted">{c.code} · {ago(c.created_at)}</span>
+                          </div>
+                          <p className="mt-1.5 font-medium">{patientLine(c.patient)}</p>
+                          <p className="truncate text-sm text-muted">{[...c.danger_signs, ...c.symptoms].map(pretty).join(", ") || c.raw_text}</p>
+                          <p className="text-xs text-muted">{c.village_doctor}, {c.union}</p>
+                        </button>
+                      </motion.li>
+                    ))}
+                  </AnimatePresence>
+                </motion.ul>
+              )}
+            </section>
+            <div>{activeId ? <CaseDetail id={activeId} doctor={doctor} onChanged={load} toast={toast} /> : null}</div>
+          </div>
+        ) : (
+          <AuditTable />
+        )}
+      </main>
+      <DemoNotice />
+
+      <div className="pointer-events-none fixed bottom-5 right-5 z-50 grid gap-2" aria-live="polite">
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="rounded-[12px] bg-ink px-4 py-3 text-sm text-paper shadow-lg">
+              {t.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+}
+
+function AuditTable() {
+  const [rows, setRows] = useState<AuditRow[] | null>(null);
+  const [kind, setKind] = useState("");
+  useEffect(() => {
+    api<AuditRow[]>("/audit?limit=500").then(setRows, () => setRows([]));
+  }, []);
+  const kinds = [...new Set((rows ?? []).map((r) => r.kind))].sort();
+  const shown = (rows ?? []).filter((r) => !kind || r.kind === kind);
+  return (
+    <section className="mt-5" aria-label="Audit log">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="kind">Show</label>
+        <select id="kind" value={kind} onChange={(e) => setKind(e.target.value)} className="min-h-11 rounded-[10px] border border-line bg-white px-3">
+          <option value="">everything</option>
+          {kinds.map((k) => <option key={k}>{k}</option>)}
+        </select>
+        <span className="text-muted">Every message in and out, rule fired, AI call and doctor action.</span>
+      </div>
+      <div className="overflow-x-auto rounded-[16px] border border-line bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+            <tr><th className="px-3 py-2 font-medium">Time</th><th className="px-3 py-2 font-medium">Kind</th><th className="px-3 py-2 font-medium">Actor</th><th className="px-3 py-2 font-medium">What happened</th><th className="px-3 py-2 font-medium">Case</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.id} className="border-b border-line/60 last:border-0">
+                <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted">{r.at.replace("T", " ")}</td>
+                <td className="px-3 py-2 font-mono text-xs uppercase">{r.kind}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.actor}</td>
+                <td className="px-3 py-2">{r.summary}</td>
+                <td className="px-3 py-2 font-mono text-xs text-muted">{r.case_id ?? ""}</td>
+              </tr>
+            ))}
+            {rows && !shown.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">No entries yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

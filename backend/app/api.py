@@ -16,6 +16,7 @@ from app.db.models import (AuditLog, Case, CaseMessage, Doctor, Facility, Outbox
                            VillageDoctor)
 from app.db.session import get_db
 from app.review import service as review
+from app.rules.engine import PlanItem
 
 router = APIRouter()
 DB = Depends(get_db)
@@ -118,6 +119,7 @@ def get_case(case_id: int, s: Session = DB):
     actions = s.execute(select(ReviewAction, Doctor).join(Doctor).where(ReviewAction.case_id == c.id)).all()
     facility = s.get(Facility, c.facility_id) if c.facility_id else None
     return {**case_row(c, vd), "extraction": c.extraction, "plan": c.plan, "notes": c.notes,
+            "plan_text": [PlanItem(**i).text() for i in c.plan or []],
             "ai_summary": c.ai_summary, "draft_reply": c.draft_reply, "final_reply": c.final_reply,
             "rule_hits": [{"id": h.rule_id, "verdict": h.verdict, "description": h.description, "source": h.source}
                           for h in hits],

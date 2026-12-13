@@ -44,6 +44,7 @@ def test_scenario2_amber_then_doctor_approves(api):
     detail = api.get(f"/cases/{case['id']}").json()
     assert "AMBER_PNEUMONIA_WRONG_ANTIBIOTIC" in {h["id"] for h in detail["rule_hits"]}
     assert "amoxicillin" in detail["draft_reply"].lower() and "zimax" not in detail["draft_reply"].lower()
+    assert any(t.startswith("Moxacil") for t in detail["plan_text"])
     doctor = api.get("/doctors").json()[0]
     r = api.post(f"/cases/{case['id']}/approve", json={"doctor_id": doctor["id"]})
     assert r.status_code == 200 and r.json()["status"] == "approved"

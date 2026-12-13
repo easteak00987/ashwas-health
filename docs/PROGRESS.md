@@ -11,8 +11,10 @@
 
 - M5 Phone simulator `/phone`: three button phones (village doctor, patient, family) with SMS threads, Flash SMS popup, keypad, scenario player (step / play all / reset / +1 day) driven by `backend/data/scenarios.json`. Scenarios 1-4 play end to end; scenario 2 includes the doctor's approval.
 
+- M6 Ashwas Doctor dashboard `/doctor`: demo doctor sign-in, review queue (RED → AMBER → GREEN, "Needs review" / "All cases"), case detail (patient line, danger signs, symptoms, vitals, the original SMS, AI summary, planned drugs with brand → generic, every rule fired with its guideline, the plan the rules allow, editable draft with SMS-part counter, Approve / Edit / Escalate to RED with confirmation), per-case audit trail, global audit log tab, toasts, demo clinical notice in the footer. Scenario 2 is fully demoable.
+
 ## Next
-- M6 Ashwas Doctor dashboard `/doctor`.
+- M7 Kemon Achen.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -40,6 +42,9 @@
 - `npm run dev` runs the backend without `--reload`: on Windows uvicorn's reloader also stopped the web dev server. Use `npm run dev:backend:reload` (alone) when editing backend code.
 - The backend rebuilds the demo database automatically when the data model changed since it was created (demo data only; there are no migrations yet).
 - UI components are custom, built to the project's own design system (button phone, SMS bubble, verdict badge). External component libraries were not needed for these motifs; Motion, GSAP, Lenis and lucide-react are used.
+
+- Doctor "login" is a demo picker stored in the browser (localStorage); real authentication is out of scope for the hackathon MVP.
+- The Kemon Achen patients list on the dashboard is added together with M7, where the data exists.
 
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.
