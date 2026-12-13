@@ -3,7 +3,7 @@
 Ashwas uses Applink (hSenid, with Banglalink) for every contact with phones. All of it goes through one interface, `ApplinkClient` in `backend/app/applink/client.py`, with two implementations:
 
 - **Mock (`APPLINK_MODE=mock`, default):** outgoing messages go to the `outbox` table. The phone simulator (`/phone`) reads it and posts incoming SMS and USSD to the same webhook routes Applink would call. OTP codes are shown in the simulator. Subscriptions and charges are recorded in the database and the audit log; no money moves.
-- **Live (`APPLINK_MODE=live`):** HTTP calls to `APPLINK_BASE_URL` (`https://api.applink.com.bd`) with `APPLINK_APP_ID` and `APPLINK_PASSWORD`. Request and response fields follow hSenid's published Applink contracts (the Applink skill, `hSenidMobileCPaaS/Applink-as-a-skill`, catalog v1.0.0). The client was run against that skill's validating mock Applink in its success, failure and unexpected-shape modes: 21 requests, none rejected. It has **not** run against the real platform yet (no credentials).
+- **Live (`APPLINK_MODE=live`):** HTTP calls to `APPLINK_BASE_URL` (`https://api.applink.com.bd`) with `APPLINK_APP_ID` and `APPLINK_API_KEY` (the API key Applink emails on approval; Applink's request field for it is named `password`). Request and response fields follow hSenid's published Applink contracts (the Applink skill, `hSenidMobileCPaaS/Applink-as-a-skill`, catalog v1.0.0). The client was run against that skill's validating mock Applink in its success, failure and unexpected-shape modes: 21 requests, none rejected. Automated tests run scenarios 2 and 5 through the live client against that mock (`backend/tests/test_live_applink.py`; they skip when the mock or Node.js is missing). It has **not** run against the real platform yet (no credentials). Step-by-step switch to the real platform: [GO_LIVE.md](GO_LIVE.md).
 
 ## APIs we use
 
@@ -18,8 +18,9 @@ Ashwas uses Applink (hSenid, with Banglalink) for every contact with phones. All
 | CaaS (charging) | ৳10 for each case an MBBS doctor reviews: `/caas/direct/debit` sends the village doctor an OTP (`P1003`), the doctor replies `PAY <OTP>`, `/caas/otp/verify` takes the money | Village doctor | `caas_start(to, amount, trx_id)`, `caas_verify(ref, otp, to)` |
 | Subscriber notification | Keeps our subscription mirror current (password checked in constant time, never logged) | | webhook `POST /applink/subscription/notify` |
 | Charging notification | The only thing that marks a review fee paid (`S1000` and `paidAmount` ≥ the fee) | | webhook `POST /applink/caas/charging-notification` |
+| Either notification | For a portal set up with one notification URL: told apart by their fields | | webhook `POST /applink/notify` |
 
-Contract details the code follows: every request value is a JSON string; success is `statusCode` `S1000` in an HTTP 200 body, except CaaS OTP generation, where `P1003` (OTP sent, nothing paid) is the expected answer; `version: "1.0"` only on SMS and USSD send; addresses are `tel:8801…` (local `01…` numbers are converted at the boundary, masked ids pass through unchanged); SMS encodings 0 (text) and 240 (Flash); USSD screens are ASCII with encoding 440; the server IP must be allow-listed (`E1303`). Each charge's `externalTrxId` is stored in the `charges` table before Applink is called, and a failed OTP is retried against the same reference, never by starting a new charge. Inbound callbacks are checked for our `applicationId` (live mode) and de-duplicated on `requestId`.
+Contract details the code follows: every request value is a JSON string; success is `statusCode` `S1000` in an HTTP 200 body, except CaaS OTP generation, where `P1003` (OTP sent, nothing paid) is the expected answer; `version: "1.0"` only on SMS and USSD send; addresses are `tel:8801…` (local `01…` numbers are converted at the boundary, masked ids pass through unchanged); SMS encodings 0 (text) and 240 (Flash); USSD screens are ASCII with encoding 440; the server IP must be allow-listed (`E1303`). Each charge's `externalTrxId` is stored in the `charges` table before Applink is called, and a failed OTP is retried against the same reference, never by starting a new charge. Inbound callbacks are checked for our `applicationId` (live mode) and de-duplicated on `requestId`. Applink delivers MO SMS with the keyword in front; set `APPLINK_SMS_KEYWORD` and it is stripped before the message is read. Patient OTP replies of 4 to 8 digits are accepted (Applink's OTPs are 6 digits).
 
 ## Mock vs live
 
@@ -64,7 +65,7 @@ The `TODO(applink-docs)` markers are resolved from the published contracts. Left
 Applink only accepts calls from an allow-listed server IP, so the backend has to run on a server with a fixed public IP:
 
 1. Run the backend behind HTTPS (for example uvicorn behind nginx or Caddy) on a VM with a static IP; give that IP to Applink.
-2. Set `APPLINK_MODE=live`, `APPLINK_APP_ID`, `APPLINK_PASSWORD` in `.env` on the server.
+2. Set `APPLINK_MODE=live`, `APPLINK_APP_ID`, `APPLINK_API_KEY` in `.env` on the server.
 3. Register the webhook URLs (`/applink/sms/receive`, `/applink/ussd/receive`, `/applink/subscription/notify`, `/applink/caas/charging-notification`) in the Applink developer portal.
 4. Use Postgres in production (`DATABASE_URL`), and add migrations before the first real data.
 5. Work through "Still to do before going live" above first.

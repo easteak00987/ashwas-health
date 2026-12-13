@@ -44,7 +44,7 @@ Installing uv: Windows `powershell -c "irm https://astral.sh/uv/install.ps1 | ie
 | `npm run dev` | Runs backend and web together |
 | `npm run dev:backend:reload` | Backend alone with auto-reload, for backend work (run `npm run dev:web` beside it) |
 | `npm run seed` | Rebuilds the demo database |
-| `npm test` | Backend tests (pytest, no network) |
+| `npm test` | Backend tests (pytest, no network). The live-Applink tests need hSenid's Applink skill installed (set `APPLINK_MOCK_DIR` if it is not in `~/.claude/skills/applink`) and skip otherwise |
 | `npm run build` | Production build of the web app |
 
 ## Run the demo
@@ -57,9 +57,42 @@ The six scenarios and a two-minute video script are in [docs/DEMO.md](docs/DEMO.
 
 ## Live AI and live Applink
 
-Everything works with no keys: mock Applink and the offline AI fallback. To use a live LLM, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or `LLM_PROVIDER=openai` / `gemini` with its key), then restart; the dashboard badge changes from "AI: fallback" to "AI: live". Verdicts do not change: the rules decide them either way. Live Applink (`APPLINK_MODE=live`) follows Applink's published API contracts but has not yet run against the real platform: see [docs/APPLINK.md](docs/APPLINK.md).
+Everything works with no keys: mock Applink and the offline AI fallback. To use a live LLM, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or `LLM_PROVIDER=openai` / `gemini` with its key), then restart; the dashboard badge changes from "AI: fallback" to "AI: live". Verdicts do not change: the rules decide them either way. Live Applink (`APPLINK_MODE=live`) follows Applink's published API contracts and is tested against hSenid's validating mock, but has not yet run against the real platform. Switching over step by step: [docs/GO_LIVE.md](docs/GO_LIVE.md); API details: [docs/APPLINK.md](docs/APPLINK.md); approval email drafts: [docs/APPLINK_EMAILS.md](docs/APPLINK_EMAILS.md).
 
 > Demo only. Every clinical rule, dose and guideline citation is a placeholder that a qualified doctor must verify against Bangladesh national guidelines and WHO IMCI before any real use.
+
+## Tools and disclosure
+
+**AI tools used to build Ashwas.** The code, tests and docs in this repository were written with **Claude Code** (Anthropic's coding agent), working under the team's direction. hSenid's **Applink skill** for AI agents (`hSenidMobileCPaaS/Applink-as-a-Skill`) was used as the reference for Applink's API contracts, and its local mock server to test our live client. The skill is proprietary to hSenid and is not included in this repository.
+
+**AI inside the running app.** Optional and off by default: with an API key in `.env`, Ashwas calls an LLM (Anthropic Claude by default; OpenAI or Gemini optional) only to read SMS text and write replies. Verdicts and doses always come from the rule engine, and MBBS doctors approve AMBER cases.
+
+**Main open-source libraries** (versions as installed):
+
+| Library | Used for | Licence |
+| --- | --- | --- |
+| FastAPI 0.168 | Backend API | MIT |
+| Uvicorn 0.56 | ASGI server | BSD-3-Clause |
+| SQLAlchemy 2.1 | Database | MIT |
+| Pydantic 2.14 | Data validation | MIT |
+| HTTPX 0.29 | HTTP client (Applink, LLM providers) | BSD-3-Clause |
+| APScheduler 3.11 | Medicine reminder scheduler | MIT |
+| PyYAML 6.0 | Rule files | MIT |
+| RapidFuzz 3.14 | Fuzzy brand-name matching | MIT |
+| python-dotenv 1.2 | `.env` loading | BSD-3-Clause |
+| anthropic 2.20 | Anthropic SDK (optional live AI) | Apache-2.0 |
+| pytest 9.2 | Tests | MIT |
+| Next.js 16.5, React 19.3 | Web app | MIT |
+| Tailwind CSS 4.3 | Styling | MIT |
+| Motion 15.0 | UI animation | MIT |
+| GSAP 3.15 | Landing page scroll animation | GSAP Standard "no charge" licence (free, not open source) |
+| Lenis 1.3 | Smooth scrolling on the landing page | MIT |
+| lucide-react 1.91 | Icons | ISC |
+| TypeScript 5.9 | Types | Apache-2.0 |
+| concurrently 9.2 | Runs backend and web together | MIT |
+| Inter, Inter Tight, Instrument Serif, Hind Siliguri, JetBrains Mono | Fonts (Google Fonts via `next/font`) | SIL Open Font License 1.1 |
+
+**Originality.** All code in this repository was written during AppQuest 2.0 for this entry; the git history starts on 2026-12-13. Clinical rules, the drug list and facility data are demo placeholders written for the hackathon, not copied from a dataset, and must be verified before any real use.
 
 ## Layout
 

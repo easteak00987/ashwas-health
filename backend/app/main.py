@@ -16,6 +16,8 @@ from app.kemon_achen import service as kemon_achen
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if schema_outdated():
+        if config.APPLINK_MODE == "live":  # real data: never wipe it
+            raise RuntimeError("database schema is out of date; migrate it before starting in live mode")
         seed()  # demo database only: rebuild it when the models changed since it was created
     init_db()
     with session() as s:

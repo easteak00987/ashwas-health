@@ -107,7 +107,8 @@ class LiveApplink:
         self.base = config.APPLINK_BASE_URL.rstrip("/")
 
     def _post(self, path: str, body: dict, ok: str = SUCCESS) -> dict:
-        body = {"applicationId": config.APPLINK_APP_ID, "password": config.APPLINK_PASSWORD, **body}
+        # Applink's wire field for the API key is named "password"
+        body = {"applicationId": config.APPLINK_APP_ID, "password": config.APPLINK_API_KEY, **body}
         try:
             data = httpx.post(f"{self.base}{path}", json=body, timeout=15).json()
         except (httpx.HTTPError, ValueError) as e:
@@ -151,8 +152,11 @@ class LiveApplink:
         data = self._post("/caas/direct/debit", {"externalTrxId": trx_id, "amount": amount,
                                                  "paymentInstrumentName": "Mobile Account",
                                                  "subscriberId": to_tel(to), "Currency": "BDT"}, ok=PENDING)
-        if data.get("statusCode") != PENDING or data.get("externalTrxId", trx_id) != trx_id:
+        if data.get("statusCode") != PENDING:
             return ""
+        if str(data.get("externalTrxId", trx_id)) != trx_id:
+            # Not fatal: settlement matches on our externalTrxId, so a mismatched charge can never be marked paid.
+            audit.log(self.s, "system", "applink caas: externalTrxId echo did not match", {"sent": trx_id})
         return str(data.get("requestCorrelator", ""))
 
     def caas_verify(self, ref, otp, to):

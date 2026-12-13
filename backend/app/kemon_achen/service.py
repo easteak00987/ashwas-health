@@ -189,7 +189,7 @@ def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
     if p:
         audit.log(s, "sms_in", f"from patient {p.name}: {text}", actor=p.name)
         pending = s.scalar(select(Consent.id).where(Consent.patient_id == p.id, Consent.status == "pending"))
-        if pending and re.fullmatch(r"\d{4}", text.strip()):
+        if pending and re.fullmatch(r"\d{4,8}", text.strip()):  # mock OTPs are 4 digits, Applink's 6
             verify_consent(s, p, text.strip())
         elif p.enrolled:
             reply = answer(s, p, text, f"sms-{phone}")

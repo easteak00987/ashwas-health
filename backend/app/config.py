@@ -19,7 +19,8 @@ LLM_MODEL = env("LLM_MODEL")
 APPLINK_MODE = env("APPLINK_MODE", "mock")
 APPLINK_BASE_URL = env("APPLINK_BASE_URL", "https://api.applink.com.bd")
 APPLINK_APP_ID = env("APPLINK_APP_ID")
-APPLINK_PASSWORD = env("APPLINK_PASSWORD")
+APPLINK_API_KEY = env("APPLINK_API_KEY")
+APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS with the keyword in front
 APPLINK_USSD_PUSH_ENABLED = env("APPLINK_USSD_PUSH_ENABLED", "false").lower() == "true"
 DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'ashwas.db').as_posix()}")
 DEMO_TIME_ACCELERATION = env("DEMO_TIME_ACCELERATION", "true").lower() == "true"

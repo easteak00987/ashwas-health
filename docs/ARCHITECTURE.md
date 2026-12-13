@@ -89,7 +89,7 @@ sequenceDiagram
 
 | Module | What it does |
 | --- | --- |
-| `api.py` | Applink webhooks (`/applink/sms/receive`, `/applink/ussd/receive`, `/applink/subscription/notify`, `/applink/caas/charging-notification`) and the REST API for the web app |
+| `api.py` | Applink webhooks (`/applink/sms/receive`, `/applink/ussd/receive`, `/applink/subscription/notify`, `/applink/caas/charging-notification`, `/applink/notify`) and the REST API for the web app |
 | `conversation/sms.py` | Routes an incoming SMS by sender: `REG`, `KA`, `DISP`, a case message, or a patient / family reply |
 | `conversation/check.py` | Ashwas Check: clarifying questions, verdict routing, RED referral |
 | `ai/llm.py` | Provider-agnostic client (Anthropic via the official SDK; OpenAI and Gemini over HTTP) |
@@ -127,4 +127,4 @@ Next.js 16 (App Router), Tailwind v4 tokens in `app/globals.css`, Motion, GSAP +
 
 ## Tests
 
-`npm test` runs pytest: every rule, dose checks, duplicates, the output checker, the fallback extractor, 34 vignettes (`tests/vignettes/cases.json`) with a test that every RED case is caught, and end-to-end runs of scenarios 1–5 through the mock Applink. Tests never call an LLM or Applink.
+`npm test` runs pytest: every rule, dose checks, duplicates, the output checker, the fallback extractor, 39 vignettes (`tests/vignettes/cases.json`) with a test that every RED case is caught, and end-to-end runs of scenarios 1–5 through the mock Applink, plus scenarios 2 and 5 through the live Applink client against hSenid's validating mock (`tests/test_live_applink.py`). Tests never call an LLM or the real Applink.

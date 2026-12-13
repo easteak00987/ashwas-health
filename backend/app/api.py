@@ -58,7 +58,10 @@ async def sms_receive(request: Request, s: Session = DB):
     """Applink MO SMS {sourceAddress, message, requestId, ...}. The simulator sends {from, text}."""
     b = await _body(request)
     phone = phone_from(str(b.get("sourceAddress") or b.get("from") or ""))
-    text = str(b.get("message") or b.get("text") or "")
+    text = " ".join(str(b.get("message") or b.get("text") or "").split())  # trim and collapse whitespace
+    kw = config.APPLINK_SMS_KEYWORD.strip()
+    if kw and text.lower().startswith(kw.lower() + " "):
+        text = text[len(kw) + 1:]
     if not phone or not text:
         raise HTTPException(400, "need sourceAddress/from and message/text")
     if _inbound(b):
@@ -81,29 +84,49 @@ async def ussd_receive(request: Request, s: Session = DB):
     return ACK
 
 
-@router.post("/applink/subscription/notify")
-async def subscription_notify(request: Request, s: Session = DB):
-    """Applink subscriber notification. It carries our password: compared in constant time, never logged."""
-    b = await _body(request)
-    if config.APPLINK_MODE == "live" and not hmac.compare_digest(str(b.pop("password", "")), config.APPLINK_PASSWORD or ""):
-        raise HTTPException(403, "bad password")
-    b.pop("password", None)
+def _subscription_change(s: Session, b: dict) -> None:
+    """Applink subscriber notification. It carries our API key as "password": checked in constant time, never logged."""
+    key = str(b.pop("password", ""))
+    if config.APPLINK_MODE == "live" and not hmac.compare_digest(key, config.APPLINK_API_KEY or ""):
+        raise HTTPException(403, "bad credentials")
     _inbound(b)
     phone, status = phone_from(str(b.get("subscriberId", ""))), str(b.get("status", "")).rstrip(".")
     sub = s.scalar(select(Subscription).where(Subscription.phone == phone))
     if sub:
         sub.status = "active" if status in ("REGISTERED", "TRIAL") else "inactive"
     audit.log(s, "system", f"subscription {status} for {phone}", {"frequency": b.get("frequency")})
+
+
+def _charge_outcome(s: Session, b: dict) -> None:
+    """Applink charging notification: settles a review-fee charge (deduped by externalTrxId + status)."""
+    _inbound(b)
+    review.settle(s, b)
+
+
+@router.post("/applink/subscription/notify")
+async def subscription_notify(request: Request, s: Session = DB):
+    _subscription_change(s, await _body(request))
     s.commit()
     return ACK
 
 
 @router.post("/applink/caas/charging-notification")
 async def charging_notification(request: Request, s: Session = DB):
-    """Applink charging notification: settles a review-fee charge (deduped by externalTrxId + status)."""
+    _charge_outcome(s, await _body(request))
+    s.commit()
+    return ACK
+
+
+@router.post("/applink/notify")
+async def applink_notify(request: Request, s: Session = DB):
+    """One URL for both notifications, told apart by their published fields, for portals set up with a single URL."""
     b = await _body(request)
-    _inbound(b)
-    review.settle(s, b)
+    if "externalTrxId" in b:
+        _charge_outcome(s, b)
+    elif "subscriberId" in b and "status" in b:
+        _subscription_change(s, b)
+    else:
+        raise HTTPException(400, "not an Applink subscription or charging notification")
     s.commit()
     return ACK
 
@@ -133,6 +156,8 @@ def scenarios():
 
 @router.post("/demo/reset")
 def demo_reset():
+    if config.APPLINK_MODE == "live":
+        raise HTTPException(403, "demo reset is disabled in live mode")
     from app.db.seed import seed
 
     seed()

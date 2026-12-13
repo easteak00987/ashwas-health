@@ -77,3 +77,31 @@ def test_subscription_notification_updates_mirror_without_logging_password(api):
                                                      "frequency": "monthly", "password": "secret-xyz"})
     assert r.json()["statusCode"] == "S1000"
     assert "secret-xyz" not in str(api.get("/audit", params={"limit": 50}).json())
+
+
+def test_single_notify_url_routes_both_kinds(api):
+    approved_case(api)
+    trx = charge()[1]
+    api.post("/applink/notify", json={"externalTrxId": trx, "statusCode": "S1000", "paidAmount": "10.00"})
+    assert charge()[0] == "settled"
+    r = api.post("/applink/notify", json={"subscriberId": to_tel(VD), "status": "REGISTERED", "password": "k"})
+    assert r.json()["statusCode"] == "S1000"
+    assert api.post("/applink/notify", json={"hello": "x"}).status_code == 400
+
+
+def test_demo_reset_is_off_in_live_mode(api, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "APPLINK_MODE", "live")
+    assert api.post("/demo/reset").status_code == 403
+
+
+def test_sms_keyword_is_stripped(api, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "APPLINK_SMS_KEYWORD", "ASHWAS")
+    sms(api, VD, "ashwas  purush 35 jor 2 din dibo napa 500 + ace 500")
+    case = api.get("/cases").json()[0]
+    assert case["verdict"] == "AMBER"
+    sms(api, "01799999999", "ASHWAS REG Karim Mia Kumarpur")
+    assert "shagotom" in api.get("/outbox", params={"phone": "01799999999"}).json()[-1]["text"]
