@@ -1,5 +1,12 @@
 # Progress
 
+## Applink portal (2026-12-14)
+
+- Service provider account approved, with SMS, USSD, CaaS, Subscription and Downloadable enabled.
+- The Ashwas app is created in the portal as a **draft** (app ID in the local `.env`): Banglalink, with the SMS, USSD, CaaS and Subscription APIs. Allowed hosts are the team lead's current home IPs, for testing only; the team lead's Banglalink number is whitelisted.
+- The draft stops at the Settings step: it needs public HTTPS URLs (SMS receiving URL, USSD URL, subscription and charging notification URLs) and an SMS sender name. Ashwas has no server yet, so these wait for the VPS in `docs/DEPLOY.md`. The allowed host IP must then be changed to the VPS IP.
+- The portal turns on **advertisements** and **number masking** for the app, and the SP can't change them. Ads could push replies past one SMS. With masking, a patient's reply arrives from a masked ID that does not match the number the village doctor enrolled, so Kemon Achen replies would not be matched. Ask Applink to turn both off for Ashwas.
+
 ## AI knowledge, evaluation and follow-ups (reviewed 2026-12-14)
 
 Added: guideline citations from the WHO IMCI chart booklet, few-shot examples from a 162-message case library, a per-case decision trace for doctors and admins, an offline RED-recall gate in CI, a case-library report (/try/ai-report, /admin/ai), doctor-ordered BP/HbA1c follow-ups (`RESULT <code> <report>`), a rising-trend alert and an unusual-cluster flag in Signals.

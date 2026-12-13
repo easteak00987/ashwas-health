@@ -56,7 +56,7 @@ The `TODO(applink-docs)` markers are resolved from the published contracts. Left
 3. Does a subscription cover the subscriber's replies (MO SMS and USSD), or is each one billed?
 4. Is a per-case CaaS charge with an OTP each time acceptable for a ৳10 review fee, or should doctor reviews be covered by the subscription instead? How do refunds work for a case a doctor could not review in time?
 5. Rate limits per app for MT SMS, Flash SMS and USSD sessions.
-6. Are numbers masked for our app? If so, how do we link a family member's number to a patient's (Kemon Achen needs both)?
+6. Are numbers masked for our app? If so, how do we link a family member's number to a patient's (Kemon Achen needs both)? (2026-12-14: the portal shows number masking and advertisements switched on for our app and locked; we need both off.)
 7. Which USSD code will we get, and can one code serve both patients and village doctors?
 8. Server IP allow-listing for the demo and production servers (`E1303`).
 
