@@ -90,7 +90,7 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - hSenid's Applink skill (and its mock server) is proprietary, so it is not copied into this repo. The live-client tests look for it in `~/.claude/skills/applink` or `APPLINK_MOCK_DIR` and skip with a clear reason when it or Node.js is missing.
 - The mock always echoes its sample `externalTrxId`, so a mismatched echo on CaaS OTP generation is now logged instead of failing the charge. It stays safe: settlement matches our own `externalTrxId`, so a mismatched charge could never be marked paid.
 - `/applink/notify` is kept as one URL for both notifications (told apart by `externalTrxId` vs `subscriberId` + `status`), next to the two specific routes, so either portal setup works.
-- Team FOUR04 (4 members), track Intra University, application name Ashwas are filled into `docs/APPLINK_EMAILS.md`. The repository is public, so members' emails and phone numbers are kept only in a local, git-ignored copy (`docs/APPLINK_EMAILS.local.md`, listed in `.git/info/exclude`).
+- Team FOUR04 (4 members), track Inter-University, application name Ashwas are filled into `docs/APPLINK_EMAILS.md`. The repository is public, so members' emails and phone numbers are kept only in a local, git-ignored copy (`docs/APPLINK_EMAILS.local.md`, listed in `.git/info/exclude`).
 - `APPLINK_APP_ID` and `APPLINK_API_KEY` come only from `.env`. The app is not approved yet, so mock stays the default; with `APPLINK_MODE=live` and an empty or `<…>` placeholder value, the backend refuses to start and names the missing value, so placeholders are never sent to Applink.
 
 ## Needs the team
@@ -100,7 +100,7 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - Real facility names and phone numbers for `backend/data/facilities.json`.
 
 - Before going live on Applink: work through "Still to do before going live" in docs/APPLINK.md (STOP / UNSUB handling, OTP rate limiting, persistent callback de-duplication, a first manual call with the real credentials).
-- SP account `ashwas` registered at user.applink.com.bd by the team lead (phone verified by OTP); profile completion and approval pending. Approval emails (`docs/APPLINK_EMAILS.local.md` on the lead's machine, `docs/APPLINK_EMAILS.md` in the repo) still need: the recipient address, the SMS keyword, and Banglalink test numbers (only the lead's number is Banglalink). Server IP and domain come later. After approval, put the applicationId and API key in `.env` and follow `docs/GO_LIVE.md`.
+- SP account `ashwas` registered at user.applink.com.bd by the team lead (phone verified by OTP); profile completion and approval pending. Approval emails (`docs/APPLINK_EMAILS.local.md` on the lead's machine, `docs/APPLINK_EMAILS.md` in the repo) still need: the SMS keyword, and Banglalink test numbers (only the lead's number is Banglalink). Server IP and domain come later. After approval, put the applicationId and API key in `.env` and follow `docs/GO_LIVE.md`.
 - Real doctor authentication before any real patient data: the dashboard login is a demo picker.
 - Add sources for the landing page figures (495,000 village doctors; 145,000 formal health workers; about 7 physicians per 10,000 people). They come from the project brief.
 

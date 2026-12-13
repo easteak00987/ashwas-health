@@ -6,7 +6,6 @@ Fill in once:
 
 | Placeholder | What to put |
 | --- | --- |
-| `[Recipient address]` | The approval address AppQuest 2.0 / Applink gave the teams |
 | `[Application ID]` | `APP_…` from the portal, if already shown |
 | `[Organisation / university]` | As entered on the SP profile |
 | `[Contact name]`, `[Contact phone]` | The team lead's name and phone number |
@@ -18,15 +17,15 @@ Fill in once:
 
 ## 1. SP account approval
 
-**To:** [Recipient address]
+**To:** support@applink.com.bd (send from the Team Lead's registered email)
 **Subject:** AppQuest 2.0 | SP account approval | FOUR04
 
 Dear Applink team,
 
-We are team **FOUR04**, taking part in **AppQuest 2.0** in the **Intra University** track. We have registered a service-provider account on the Applink developer portal and would like to request its approval.
+We are team **FOUR04**, taking part in **AppQuest 2.0** in the **Inter-University** track. We have registered a service-provider account on the Applink developer portal and would like to request its approval.
 
 - Team name: FOUR04 (4 members)
-- Track: Intra University
+- Track: Inter-University
 - SP username: ashwas
 - Organisation / university: [Organisation / university]
 - Project title: **Ashwas**
@@ -45,15 +44,15 @@ Team FOUR04, AppQuest 2.0
 
 ## 2. App approval
 
-**To:** [Recipient address]
+**To:** support@applink.com.bd (send from the Team Lead's registered email)
 **Subject:** AppQuest 2.0 | App approval | FOUR04
 
 Dear Applink team,
 
-Team **FOUR04** (AppQuest 2.0, **Intra University** track) requests approval of our application **Ashwas** for the project **Ashwas**. We would like to start in Limited Production with our test numbers.
+Team **FOUR04** (AppQuest 2.0, **Inter-University** track) requests approval of our application **Ashwas** for the project **Ashwas**. We would like to start in Limited Production with our test numbers.
 
 - Team name: FOUR04
-- Track: Intra University
+- Track: Inter-University
 - SP username: ashwas
 - Application name: Ashwas
 - Application ID: [Application ID]
