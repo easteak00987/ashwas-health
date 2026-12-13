@@ -49,7 +49,7 @@ export default function AdminPage() {
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas admin</h1>
           <button onClick={() => signOut().then(() => router.refresh())} className="-mr-3 ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
         </div>
-        {error && <p role="alert" className="mt-3 text-sm text-verdict-red">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-verdict-red-strong">{error}</p>}
 
         <section aria-labelledby="doc-h" className="mt-6">
           <h2 id="doc-h" className="font-display text-lg font-semibold">Doctors</h2>

@@ -130,7 +130,7 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
           </div>
         </form>
       )}
-      {error && <p role="alert" className="mt-4 text-sm text-verdict-red">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-verdict-red-strong">{error}</p>}
       {allowSignup && !sent && (
         <p className="mt-8 text-sm text-muted">
           {mode === "signin" ? "New MBBS doctor? " : "Already have an account? "}

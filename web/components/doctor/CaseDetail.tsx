@@ -64,7 +64,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
     }
   }
 
-  if (error && !c) return <p role="alert" className="p-6 text-sm text-verdict-red">{error}</p>;
+  if (error && !c) return <p role="alert" className="p-6 text-sm text-verdict-red-strong">{error}</p>;
   if (!c) return <Loading label="Loading case"><CardSkeleton lines={6} className="p-5" /></Loading>;
 
   const pending = c.status === "amber_pending";
@@ -88,7 +88,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
 
       <div className="flex flex-wrap gap-1.5 pb-4">
         {c.danger_signs.map((d) => (
-          <span key={d} className="inline-flex items-center gap-1 rounded-full border border-verdict-red/40 px-2.5 py-0.5 text-[13px] text-verdict-red">
+          <span key={d} className="inline-flex items-center gap-1 rounded-full border border-verdict-red/40 px-2.5 py-0.5 text-[13px] text-verdict-red-strong">
             <AlertTriangle className="size-3" aria-hidden /> {pretty(d)}
           </span>
         ))}
@@ -188,10 +188,10 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
               confirmLabel="Yes, escalate"
               busy={busy}
               onConfirm={() => act("escalate")}
-              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-verdict-red/50 px-3 text-sm text-verdict-red"
+              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-verdict-red/50 px-3 text-sm text-verdict-red-strong"
             />
           </div>
-          {error && <p role="alert" className="mt-2 text-sm text-verdict-red">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-sm text-verdict-red-strong">{error}</p>}
         </Section>
       ) : (
         c.final_reply && (

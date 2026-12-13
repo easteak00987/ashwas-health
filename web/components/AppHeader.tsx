@@ -39,7 +39,7 @@ export function AppHeader({ waiting }: { waiting?: number }) {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2 font-mono text-[13px]">
-          {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red">Ashwas is not reachable right now</span>}
+          {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red-strong">Ashwas is not reachable right now</span>}
           {status && (
             <>
               <span

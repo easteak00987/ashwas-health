@@ -1,7 +1,6 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { loadGsap } from "./gsap";
 import { Check } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { VerdictBadge } from "@/components/VerdictBadge";
@@ -21,20 +20,28 @@ export function DashboardReveal() {
 
   useEffect(() => {
     if (reduced) return;
-    gsap.registerPlugin(ScrollTrigger);
     const el = card.current;
-    const tween = gsap.fromTo(
-      el,
-      { clipPath: "inset(14% 26% 14% 26% round 28px)" },
-      {
-        clipPath: "inset(0% 0% 0% 0% round 20px)", ease: "none",
-        scrollTrigger: { trigger: el, start: "top 85%", end: "top 15%", scrub: true },
-      },
-    );
+    let dead = false;
+    let undo = () => {};
+    loadGsap().then(({ gsap }) => {
+      if (dead) return;
+      const tween = gsap.fromTo(
+        el,
+        { clipPath: "inset(14% 26% 14% 26% round 28px)" },
+        {
+          clipPath: "inset(0% 0% 0% 0% round 20px)", ease: "none",
+          scrollTrigger: { trigger: el, start: "top 85%", end: "top 15%", scrub: true },
+        },
+      );
+      undo = () => {
+        tween.scrollTrigger?.kill();
+        tween.kill();
+        gsap.set(el, { clearProps: "clipPath" }); // the reduced-motion flag can arrive after the first run
+      };
+    });
     return () => {
-      tween.scrollTrigger?.kill();
-      tween.kill();
-      gsap.set(el, { clearProps: "clipPath" }); // the reduced-motion flag can arrive after the first run
+      dead = true;
+      undo();
     };
   }, [reduced]);
 

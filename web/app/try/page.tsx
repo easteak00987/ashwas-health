@@ -236,7 +236,7 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
                 ))}
               </ol>
             )}
-            {error && <p role="alert" className="mt-3 text-sm text-verdict-red">{error}</p>}
+            {error && <p role="alert" className="mt-3 text-sm text-verdict-red-strong">{error}</p>}
           </section>
 
           <div className="mt-10 grid justify-items-center gap-10 md:grid-cols-2 xl:grid-cols-3">

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { post, type Me } from "@/lib/api";
 
 const btn = "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-4 text-sm";
-export const BUTTON = { primary: `${btn} bg-primary font-medium text-paper disabled:opacity-50`, quiet: `${btn} border border-line hover:border-primary disabled:opacity-50`, danger: `${btn} bg-verdict-red font-medium text-white disabled:opacity-50` };
+export const BUTTON = { primary: `${btn} bg-primary font-medium text-paper disabled:opacity-50`, quiet: `${btn} border border-line hover:border-primary disabled:opacity-50`, danger: `${btn} bg-verdict-red-strong font-medium text-white disabled:opacity-50` };
 
 /** Copies a code or link and shows a "Copied" tick for two seconds. */
 export function CopyButton({ value, label }: { value: string; label: string }) {
@@ -122,7 +122,7 @@ export function AccountPanel({ me, onChanged, onGone }: { me: Me; onChanged: () 
             <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} className={`${field} tracking-[0.3em]`} />
           </label>
         )}
-        {error && <p id="acct-err" role="alert" className="text-sm text-verdict-red">{error}</p>}
+        {error && <p id="acct-err" role="alert" className="text-sm text-verdict-red-strong">{error}</p>}
         {done && <p role="status" className="text-sm text-primary">{done}</p>}
         <div className="flex flex-wrap gap-2">
           <button disabled={busy} className={BUTTON.quiet}>{sent ? "Confirm new number" : "Send a code to the new number"}</button>

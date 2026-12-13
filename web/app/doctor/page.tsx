@@ -137,7 +137,7 @@ export default function DoctorPage() {
             </button>
           </div>
         </div>
-        {error && <p role="alert" className="mt-3 text-sm text-verdict-red">Cannot reach the backend: {error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-verdict-red-strong">Cannot reach the backend: {error}</p>}
 
         {tab === "queue" ? (
           <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">

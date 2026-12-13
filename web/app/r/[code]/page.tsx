@@ -33,7 +33,7 @@ export default function ReferralPage() {
             </button>
           )}
         </div>
-        <a href="tel:999" className="no-print mt-5 flex min-h-14 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] bg-verdict-red px-5 text-lg font-semibold text-white shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--color-verdict-red)_70%,black)]">
+        <a href="tel:999" className="no-print mt-5 flex min-h-14 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] bg-verdict-red-strong px-5 text-lg font-semibold text-white shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--color-verdict-red)_70%,black)]">
           <Phone className="size-5" aria-hidden /> Emergency? Call 999
         </a>
         {error ? (

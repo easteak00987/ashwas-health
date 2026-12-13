@@ -12,6 +12,7 @@
   --color-verdict-green: #1f9d55;
   --color-verdict-amber: #e8a317;
   --color-verdict-red: #d64545;
+  --color-verdict-red-strong: color-mix(in srgb, var(--color-verdict-red) 85%, black); /* red text and filled buttons: AA on white and paper */
 
   --font-display: var(--font-inter-tight), system-ui, sans-serif;
   --font-serif: var(--font-instrument-serif), Georgia, serif;

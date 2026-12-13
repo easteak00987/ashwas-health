@@ -82,7 +82,7 @@ export default function FamilyPage() {
       <AppHeader />
       <main id="main" className="mx-auto w-full max-w-[880px] flex-1 px-5 py-8">
         {me && <p className="mb-4 flex justify-end"><button onClick={signOut} className="-mr-3 min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button></p>}
-        {error && <p role="alert" className="mb-4 text-sm text-verdict-red">Cannot reach Ashwas: {error}</p>}
+        {error && <p role="alert" className="mb-4 text-sm text-verdict-red-strong">Cannot reach Ashwas: {error}</p>}
         {patients === null ? (
           <Loading label="Loading Kemon Achen">
             <div className="h-44 animate-pulse rounded-[20px] bg-ink/90" />
@@ -125,7 +125,7 @@ function Leave({ me, data, onStopped, onChanged }: { me: Me; data: KaPatient; on
             onConfirm={() => post(`/kemon/patients/${data.patient.id}/stop`).then(onStopped, (e) => setError(String(e).replace(/^Error: \d+: /, "")))}
           />
         </div>
-        {error && <p role="alert" className="mt-2 text-sm text-verdict-red">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-sm text-verdict-red-strong">{error}</p>}
       </section>
       <AccountPanel me={me} onChanged={onChanged} onGone={onChanged} />
     </div>

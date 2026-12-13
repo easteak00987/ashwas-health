@@ -1,7 +1,6 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { loadGsap } from "./gsap";
 import { useEffect, useRef, useState } from "react";
 import { SmsBubble } from "@/components/SmsBubble";
 import { VerdictBadge } from "@/components/VerdictBadge";
@@ -62,18 +61,26 @@ export function ScrollStory() {
 
   useEffect(() => {
     if (reduced) return;
-    gsap.registerPlugin(ScrollTrigger);
-    const st = ScrollTrigger.create({
-      trigger: root.current,
-      start: "top top",
-      end: "bottom bottom",
-      scrub: true,
-      onUpdate: (self) => {
-        setStep(Math.min(STEPS.length - 1, Math.floor(self.progress * STEPS.length)));
-        if (bar.current) bar.current.style.transform = `scaleY(${self.progress})`;
-      },
+    let dead = false;
+    let undo = () => {};
+    loadGsap().then(({ ScrollTrigger }) => {
+      if (dead) return;
+      const st = ScrollTrigger.create({
+        trigger: root.current,
+        start: "top top",
+        end: "bottom bottom",
+        scrub: true,
+        onUpdate: (self) => {
+          setStep(Math.min(STEPS.length - 1, Math.floor(self.progress * STEPS.length)));
+          if (bar.current) bar.current.style.transform = `scaleY(${self.progress})`;
+        },
+      });
+      undo = () => st.kill();
     });
-    return () => st.kill();
+    return () => {
+      dead = true;
+      undo();
+    };
   }, [reduced]);
 
   if (reduced) {
@@ -91,7 +98,7 @@ export function ScrollStory() {
   }
 
   return (
-    <div ref={root} className="relative" style={{ height: `${STEPS.length * 90}vh` }}>
+    <div ref={root} className="relative" style={{ height: `${STEPS.length * 90}svh` }}>
       <div className="sticky top-0 mx-auto grid h-svh max-w-[1180px] items-center gap-8 px-5 md:grid-cols-[1fr_auto]">
         <ol className="relative grid gap-5 pl-6">
           <div className="absolute inset-y-1 left-0 w-0.5 bg-line" aria-hidden>
