@@ -46,6 +46,9 @@ body {
 /* Codes, phone numbers, BMDC numbers: mono with a slashed zero so 0 and O never mix. */
 .code {
   font-family: var(--font-mono);
+}
+.code,
+.font-mono {
   font-variant-numeric: slashed-zero;
 }
 
@@ -67,5 +70,44 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.legal h2 {
+  margin-top: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.legal ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+.legal a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 404: the pulse draws in, and comes back when the way home is hovered, focused or tapped. */
+.ecg-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ecg-draw 2.6s var(--ease-out-soft) 0.2s forwards;
+}
+.ecg-tail {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s var(--ease-out-soft);
+}
+.ecg:has(a:hover, a:focus-visible, a:active) .ecg-tail {
+  stroke-dashoffset: 0;
+}
+@keyframes ecg-draw {
+  to {
+    stroke-dashoffset: 0;
   }
 }

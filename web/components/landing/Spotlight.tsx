@@ -38,7 +38,7 @@ export function Spotlight() {
           </dl>
         </div>
       </div>
-      <button onClick={() => setAll((a) => !a)} aria-pressed={all} className="inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-[10px] border border-line px-4 text-sm hover:border-primary">
+      <button onClick={() => setAll((a) => !a)} aria-pressed={all} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 justify-self-start rounded-[10px] border border-line px-4 text-sm hover:border-primary">
         <Eye className="size-4" aria-hidden /> {all ? "Show the SMS" : "Show what Ashwas reads"}
       </button>
     </div>

@@ -101,9 +101,9 @@ export default function DoctorPage() {
           {status && !status.rules_signed_off && (
             <span className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1 text-xs text-muted">Rules awaiting clinical sign-off</span>
           )}
-          <div role="tablist" aria-label="Dashboard" className="flex gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
+          <div role="tablist" aria-label="Dashboard" className="flex flex-wrap gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
             {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="whitespace-nowrap rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
                 {TAB_LABEL[t]}{t === "queue" && pendingCount ? ` (${pendingCount})` : ""}
               </button>
             ))}
@@ -125,11 +125,11 @@ export default function DoctorPage() {
         {error && <p role="alert" className="mt-3 text-sm text-verdict-red">Cannot reach the backend: {error}</p>}
 
         {tab === "queue" ? (
-          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(300px,380px)_1fr]">
+          <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
             <section aria-label="Cases">
               <div className="mb-2 flex gap-1 text-sm">
                 {(["review", "all"] as const).map((f) => (
-                  <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className="rounded-full border border-line px-3 py-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">
+                  <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className="whitespace-nowrap rounded-full border border-line px-3 py-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">
                     {f === "review" ? "Needs review" : "All cases"}
                   </button>
                 ))}
@@ -209,7 +209,7 @@ function AuditTable() {
         </select>
         <span className="text-muted">Every message in and out, rule fired, AI call and doctor action.</span>
       </div>
-      <div className="overflow-x-auto rounded-[16px] border border-line bg-white">
+      <div tabIndex={0} className="relative overflow-x-auto rounded-[16px] border border-line bg-white">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
             <tr><th className="px-3 py-2 font-medium">Time</th><th className="px-3 py-2 font-medium">Kind</th><th className="px-3 py-2 font-medium">Actor</th><th className="px-3 py-2 font-medium">What happened</th><th className="px-3 py-2 font-medium">Case</th></tr>
@@ -243,7 +243,7 @@ function KemonAchenList() {
   return (
     <section className="mt-5" aria-label="Kemon Achen patients">
       <p className="mb-3 text-sm text-muted">Patients on daily reminders after a final plan. Alerts go to the family and the village doctor by SMS.</p>
-      <div className="overflow-x-auto rounded-[16px] border border-line bg-white">
+      <div tabIndex={0} className="relative overflow-x-auto rounded-[16px] border border-line bg-white">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
             <tr><th className="px-3 py-2 font-medium">Patient</th><th className="px-3 py-2 font-medium">Village doctor</th><th className="px-3 py-2 font-medium">Doses (7 days)</th><th className="px-3 py-2 font-medium">Last check-in</th><th className="px-3 py-2 font-medium">Latest alert</th></tr>

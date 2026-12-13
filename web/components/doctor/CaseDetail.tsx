@@ -173,7 +173,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
             {draft.length} characters · {smsParts(draft)} SMS {edited && "· edited: your words are sent as written"}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button onClick={() => act("approve")} disabled={busy || !draft.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 font-medium text-paper disabled:opacity-50">
+            <button onClick={() => act("approve")} disabled={busy || !draft.trim()} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 font-medium text-paper disabled:opacity-50">
               {edited ? <Send className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
               {edited ? "Approve edited reply" : "Approve and send"}
             </button>
@@ -188,7 +188,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
                 <button onClick={() => setConfirmRed(false)} className="min-h-11 rounded-[10px] px-3 text-muted">Cancel</button>
               </span>
             ) : (
-              <button onClick={() => setConfirmRed(true)} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-verdict-red/50 px-3 text-sm text-verdict-red">
+              <button onClick={() => setConfirmRed(true)} disabled={busy} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] border border-verdict-red/50 px-3 text-sm text-verdict-red">
                 <ShieldAlert className="size-4" aria-hidden /> Escalate to RED
               </button>
             )}
@@ -206,7 +206,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
       <Section title="Audit trail">
         <ol className="grid gap-1.5 text-sm">
           {[...audit].reverse().map((a) => (
-            <li key={a.id} className="grid grid-cols-[5.5rem_4.5rem_1fr] gap-2">
+            <li key={a.id} className="grid grid-cols-[5.5rem_4.5rem_minmax(0,1fr)] gap-2 [overflow-wrap:anywhere]">
               <span className="font-mono text-xs text-muted">{a.at.slice(5, 16).replace("T", " ")}</span>
               <span className="font-mono text-xs uppercase text-muted">{a.kind}</span>
               <span className={a.kind === "doctor" ? "font-medium" : ""}>{a.summary}</span>

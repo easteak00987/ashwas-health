@@ -114,3 +114,12 @@ def test_ussd_readings_and_medicines(api):
     ussd(api, "s4", PATIENT, "")
     assert "amlodipine" in ussd(api, "s4", PATIENT, "2")["text"]
     assert all(m["text"].isascii() for m in inbox(api, PATIENT) if m["channel"] == "ussd")
+
+
+def test_stop_ends_reminders(api):
+    enrol(api)
+    sms(api, SON, "STOP")
+    assert "bondho" in inbox(api, SON)[-1]["text"]
+    before = len(inbox(api, PATIENT))
+    api.post("/demo/advance", json={"hours": 48})
+    assert len(inbox(api, PATIENT)) == before

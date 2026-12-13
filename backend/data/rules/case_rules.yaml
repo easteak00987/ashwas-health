@@ -12,55 +12,55 @@
   condition: {fact: danger_signs, has: convulsions}
   verdict: RED
   message_key: refer_now
-  source: "WHO IMCI general danger signs; adult emergency triage (demo)"
+  source: "WHO IMCI general danger signs; adult emergency triage"
 - id: RED_UNCONSCIOUS_LETHARGIC
   description: Unconscious or lethargic
   condition: {any: [{fact: danger_signs, has: unconscious}, {fact: danger_signs, has: lethargic}]}
   verdict: RED
   message_key: refer_now
-  source: "WHO IMCI general danger signs (demo)"
+  source: "WHO IMCI general danger signs"
 - id: RED_CHILD_UNABLE_TO_DRINK
   description: Child unable to drink or breastfeed (age unknown counts as a child, so a referral is never delayed)
   condition: {all: [{not: {fact: is_child, is: false}}, {fact: danger_signs, has: unable_to_drink}]}
   verdict: RED
   message_key: refer_now
-  source: "WHO IMCI general danger signs (demo)"
+  source: "WHO IMCI general danger signs"
 - id: RED_CHILD_VOMITS_EVERYTHING
   description: Child vomits everything (age unknown counts as a child, so a referral is never delayed)
   condition: {all: [{not: {fact: is_child, is: false}}, {fact: danger_signs, has: vomits_everything}]}
   verdict: RED
   message_key: refer_now
-  source: "WHO IMCI general danger signs (demo)"
+  source: "WHO IMCI general danger signs"
 - id: RED_CHILD_CHEST_INDRAWING
   description: Child with chest indrawing (severe pneumonia sign; age unknown counts as a child)
   condition: {all: [{not: {fact: is_child, is: false}}, {fact: danger_signs, has: chest_indrawing}]}
   verdict: RED
   message_key: refer_now
-  source: "WHO IMCI cough or difficult breathing (demo)"
+  source: "WHO IMCI cough or difficult breathing"
 - id: RED_ADULT_CHEST_PAIN
   description: Adult chest pain (age unknown counts as an adult, so a referral is never delayed)
   condition: {all: [{not: {fact: is_child, is: true}}, {fact: danger_signs, has: chest_pain}]}
   verdict: RED
   message_key: refer_now
-  source: "Adult emergency triage: possible heart attack (demo)"
+  source: "Adult emergency triage: possible heart attack"
 - id: RED_STROKE_SIGNS
   description: Stroke signs (face droop, arm weakness, speech difficulty)
   condition: {fact: danger_signs, has: stroke_signs}
   verdict: RED
   message_key: refer_now
-  source: "FAST stroke recognition (demo)"
+  source: "FAST stroke recognition"
 - id: RED_SEVERE_BREATHLESSNESS
   description: Severe breathlessness or SpO2 below 90%
   condition: {any: [{fact: danger_signs, has: severe_breathlessness}, {fact: spo2, lt: 90}]}
   verdict: RED
   message_key: refer_now
-  source: "Adult emergency triage (demo)"
+  source: "Adult emergency triage"
 - id: RED_PREGNANCY_BLEEDING_CONVULSIONS
   description: Bleeding or convulsions in pregnancy
   condition: {all: [{fact: pregnant, is: true}, {any: [{fact: danger_signs, has: bleeding}, {fact: danger_signs, has: convulsions}]}]}
   verdict: RED
   message_key: refer_now
-  source: "WHO danger signs in pregnancy (demo)"
+  source: "WHO danger signs in pregnancy"
 - id: RED_BP_CRISIS_SYMPTOMS
   description: BP 180/120 or higher with headache, chest pain, confusion or vision change
   condition:
@@ -70,7 +70,7 @@
         is: true
   verdict: RED
   message_key: refer_now
-  source: "WHO HEARTS: hypertensive emergency (demo)"
+  source: "WHO HEARTS: hypertensive emergency"
 
 # ---------- AMBER: an MBBS doctor reviews ----------
 - id: AMBER_CHILD_CHEST_PAIN
@@ -78,49 +78,49 @@
   condition: {all: [{fact: is_child, is: true}, {fact: danger_signs, has: chest_pain}]}
   verdict: AMBER
   message_key: unsure
-  source: "Ashwas safety policy (demo)"
+  source: "Ashwas safety policy"
 - id: AMBER_ADULT_NOT_EATING_OR_VOMITING
   description: Adult unable to eat or drink, or vomiting everything (dehydration risk)
   condition: {all: [{fact: is_child, is: false}, {any: [{fact: danger_signs, has: unable_to_drink}, {fact: danger_signs, has: vomits_everything}]}]}
   verdict: AMBER
   message_key: unsure
-  source: "Ashwas safety policy (demo)"
+  source: "Ashwas safety policy"
 - id: AMBER_PNEUMONIA_WRONG_ANTIBIOTIC
   description: Child with fast breathing (pneumonia sign); guideline first-line is amoxicillin, another antibiotic was planned
   condition: {all: [{fact: fast_breathing, is: true}, {fact: antibiotic_planned, is: true}, {fact: amoxicillin_planned, is: false}]}
   verdict: AMBER
   message_key: pneumonia_amoxicillin
-  source: "WHO IMCI: fast breathing = pneumonia; give oral amoxicillin 5 days (demo)"
+  source: "WHO IMCI: fast breathing = pneumonia; give oral amoxicillin 5 days"
 - id: AMBER_PNEUMONIA_NO_ANTIBIOTIC
   description: Child with fast breathing (pneumonia sign) and no antibiotic planned
   condition: {all: [{fact: fast_breathing, is: true}, {fact: antibiotic_planned, is: false}]}
   verdict: AMBER
   message_key: pneumonia_amoxicillin
-  source: "WHO IMCI: fast breathing = pneumonia; give oral amoxicillin 5 days (demo)"
+  source: "WHO IMCI: fast breathing = pneumonia; give oral amoxicillin 5 days"
 - id: AMBER_WATCH_ANTIBIOTIC
   description: WHO AWaRe Watch or Reserve antibiotic planned
   condition: {fact: watch_antibiotic_planned, is: true}
   verdict: AMBER
   message_key: watch_antibiotic
-  source: "WHO AWaRe classification (demo)"
+  source: "WHO AWaRe classification"
 - id: AMBER_ANTIBIOTIC_NO_INDICATION
   description: Antibiotic planned without a matching indication
   condition: {all: [{fact: antibiotic_planned, is: true}, {fact: antibiotic_indicated, is: false}]}
   verdict: AMBER
   message_key: antibiotic_check
-  source: "WHO AWaRe antibiotic book: no antibiotic without indication (demo)"
+  source: "WHO AWaRe antibiotic book: no antibiotic without indication"
 - id: AMBER_NEW_CHRONIC_DRUG
   description: New long-term medicine (BP, diabetes or other chronic drug) started
   condition: {fact: chronic_count, gte: 1}
   verdict: AMBER
   message_key: new_chronic
-  source: "WHO HEARTS / PEN: diagnosis confirmed by a doctor before long-term treatment (demo)"
+  source: "WHO HEARTS / PEN: diagnosis confirmed by a doctor before long-term treatment"
 - id: AMBER_MULTIPLE_CHRONIC
   description: Two or more long-term medicines started together
   condition: {fact: chronic_count, gte: 2}
   verdict: AMBER
   message_key: new_chronic
-  source: "WHO HEARTS: start one drug, review in 4 weeks (demo)"
+  source: "WHO HEARTS: start one drug, review in 4 weeks"
 - id: AMBER_DOSE_OUT_OF_RANGE
   description: Planned dose outside the accepted range
   condition: {fact: dose_issue_count, gte: 1}
@@ -132,13 +132,13 @@
   condition: {fact: unknown_drug_count, gte: 1}
   verdict: AMBER
   message_key: unknown_drug
-  source: "Ashwas drug database (demo)"
+  source: "Ashwas drug database"
 - id: AMBER_DUPLICATE
   description: Same medicine planned twice under different brands
   condition: {fact: duplicate_count, gte: 1}
   verdict: AMBER
   message_key: duplicate
-  source: "Ashwas duplicate check (demo)"
+  source: "Ashwas duplicate check"
 - id: AMBER_INTERACTION
   description: High-risk drug interaction
   condition: {fact: interaction_count, gte: 1}
@@ -150,13 +150,13 @@
   condition: {fact: pregnant, is: true}
   verdict: AMBER
   message_key: pregnancy
-  source: "Any medicine in pregnancy is checked by a doctor (demo)"
+  source: "Any medicine in pregnancy is checked by a doctor"
 - id: AMBER_YOUNG_INFANT
   description: Infant under 2 months
   condition: {fact: age_months, lt: 2}
   verdict: AMBER
   message_key: young_infant
-  source: "WHO IMCI management of the sick young infant (demo)"
+  source: "WHO IMCI management of the sick young infant"
 - id: AMBER_LOW_CONFIDENCE
   description: AI reading of the message is unsure (confidence below 0.7)
   condition: {fact: confidence, lt: 0.7}
@@ -180,7 +180,7 @@
   condition: {fact: symptoms, has: not_improving}
   verdict: AMBER
   message_key: not_improving
-  source: "WHO IMCI follow-up: not improving = reassess (demo)"
+  source: "WHO IMCI follow-up: not improving = reassess"
 
 # Added in review: vital-sign checks on the case itself (demo placeholders, mirror vitals_rules.yaml).
 - id: RED_LOW_SUGAR
@@ -188,22 +188,22 @@
   condition: {fact: glucose_mmol, lt: 4}
   verdict: RED
   message_key: refer_now
-  source: "WHO PEN: hypoglycaemia (demo)"
+  source: "WHO PEN: hypoglycaemia"
 - id: AMBER_SEVERE_HIGH_BP
   description: BP 180/120 or higher, even without symptoms (needs a doctor even if no BP medicine is planned)
   condition: {any: [{fact: bp_sys, gte: 180}, {fact: bp_dia, gte: 120}]}
   verdict: AMBER
   message_key: unsure
-  source: "WHO HEARTS: severe hypertension (demo)"
+  source: "WHO HEARTS: severe hypertension"
 - id: AMBER_HIGH_SUGAR
   description: Blood sugar above 16.7 mmol/L in the case
   condition: {fact: glucose_mmol, gt: 16.7}
   verdict: AMBER
   message_key: unsure
-  source: "WHO PEN: very high blood sugar (demo)"
+  source: "WHO PEN: very high blood sugar"
 - id: AMBER_HIGH_FEVER
   description: Temperature 104 F (40 C) or higher
   condition: {fact: temp_f, gte: 104}
   verdict: AMBER
   message_key: unsure
-  source: "Ashwas safety policy: very high fever is checked by a doctor (demo)"
+  source: "Ashwas safety policy: very high fever is checked by a doctor"

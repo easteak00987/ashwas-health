@@ -57,7 +57,7 @@ export function BeforeAfter() {
         <div className="relative grid h-full max-w-3xl content-center gap-4 p-6 sm:p-10">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">SMS from a village doctor</p>
           <p className="font-mono text-xl leading-relaxed text-paper sm:text-2xl">{RAW}</p>
-          <p className="font-bangla text-lg text-paper/70">মেয়ে ৪ বছর ১৫ কেজি জ্বর ২ দিন ১০১ দিবো নাপা সিরাপ ৭ মিলি ৩ বার</p>
+          <p lang="bn" className="font-bangla text-lg text-paper/70">মেয়ে ৪ বছর ১৫ কেজি জ্বর ২ দিন ১০১ দিবো নাপা সিরাপ ৭ মিলি ৩ বার</p>
           <p className="text-sm text-paper/60">Banglish or Bangla, typed on any phone.</p>
         </div>
       </div>

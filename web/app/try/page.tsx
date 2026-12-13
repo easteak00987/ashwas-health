@@ -198,16 +198,16 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
                   setScenarioId(e.target.value);
                   setStepIdx(0);
                 }}
-                className="min-h-11 rounded-[10px] border border-line bg-paper px-3 text-sm"
+                className="min-h-11 min-w-0 max-w-full rounded-[10px] border border-line bg-paper px-3 text-sm"
               >
                 {file?.scenarios.map((s) => (
                   <option key={s.id} value={s.id}>{s.title}</option>
                 ))}
               </select>
-              <button onClick={next} disabled={!step || playing || !!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-sm font-medium text-paper disabled:opacity-40">
+              <button onClick={next} disabled={!step || playing || !!busy} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-sm font-medium text-paper disabled:opacity-40">
                 Next step <ChevronRight className="size-4" aria-hidden />
               </button>
-              <button onClick={playAll} disabled={done || playing || !!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40">
+              <button onClick={playAll} disabled={done || playing || !!busy} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40">
                 <Play className="size-4" aria-hidden /> Play all
               </button>
               {timeTravel && (

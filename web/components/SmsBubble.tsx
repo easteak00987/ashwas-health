@@ -4,7 +4,7 @@ export function SmsBubble({ text, out, time, flash }: { text: string; out?: bool
   return (
     <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
       <div
-        className={`relative max-w-[88%] rounded-xl px-2.5 py-1.5 text-[12.5px] leading-snug ${bangla ? "font-bangla" : "font-mono"} ${
+        lang="bn" className={`relative max-w-[88%] rounded-xl px-2.5 py-1.5 text-[12.5px] leading-snug ${bangla ? "font-bangla" : "font-mono"} ${
           out ? "rounded-br-sm bg-primary-soft text-ink" : "rounded-bl-sm bg-ink text-paper"
         }`}
       >

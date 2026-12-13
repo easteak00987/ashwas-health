@@ -69,7 +69,7 @@ export default function AdminPage() {
         <section aria-labelledby="doc-h" className="mt-6">
           <h2 id="doc-h" className="font-display text-lg font-semibold">Doctors</h2>
           <p className="mt-1 text-sm text-muted">Check each BMDC number on the BMDC register before approving. Approved doctors can review and approve AMBER cases.</p>
-          <div className="mt-3 overflow-x-auto rounded-[16px] border border-line bg-white">
+          <div tabIndex={0} className="mt-3 relative overflow-x-auto rounded-[16px] border border-line bg-white">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
                 <tr><th className={th}>Name</th><th className={th}>BMDC</th><th className={th}>Mobile</th><th className={th}>Status</th><th className={th}><span className="sr-only">Actions</span></th></tr>
@@ -97,7 +97,7 @@ export default function AdminPage() {
 
         <section aria-labelledby="audit-h" className="mt-8">
           <h2 id="audit-h" className="font-display text-lg font-semibold">Audit log</h2>
-          <div className="mt-3 overflow-x-auto rounded-[16px] border border-line bg-white">
+          <div tabIndex={0} className="mt-3 relative overflow-x-auto rounded-[16px] border border-line bg-white">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
                 <tr><th className={th}>Time</th><th className={th}>Kind</th><th className={th}>Actor</th><th className={th}>What happened</th></tr>

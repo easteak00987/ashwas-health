@@ -76,7 +76,7 @@ export function ButtonPhone({
             role="log"
             aria-label={`${label} messages`}
             aria-live="polite"
-            className="relative flex h-[330px] flex-col gap-1.5 overflow-y-auto px-2 py-2"
+            tabIndex={0} className="relative flex h-[330px] flex-col gap-1.5 overflow-y-auto px-2 py-2"
           >
             {messages.length === 0 && <p className="m-auto px-4 text-center font-mono text-xs text-ink/60">No messages yet</p>}
             {messages.map((m) => (
@@ -84,7 +84,7 @@ export function ButtonPhone({
             ))}
           </div>
           <form
-            className="relative flex items-center gap-1 border-t border-ink/15 bg-[#d3dcc4] px-2 py-1.5"
+            className="relative flex items-center gap-1 border-t border-ink/15 bg-[#d3dcc4] px-2 py-1.5 focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-primary"
             onSubmit={(e) => {
               e.preventDefault();
               send();
@@ -173,7 +173,6 @@ export function ButtonPhone({
             <button
               key={k}
               type="button"
-              aria-label={`Key ${k}`}
               onClick={() => {
                 if (ussd && !ussd.final) setUssdDraft((d) => d + k);
                 else {

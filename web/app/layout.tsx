@@ -1,19 +1,30 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Instrument_Serif, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
+// Only the two faces the hero paints first are preloaded; the rest load on use, so they do not hold back the first paint on slow networks.
 const interTight = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], weight: ["600", "700"] });
-const instrumentSerif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: "italic" });
+const instrumentSerif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: "italic", preload: false });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const hind = Hind_Siliguri({ variable: "--font-hind-siliguri", subsets: ["bengali", "latin"], weight: ["400", "600"] });
-const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"] });
+const hind = Hind_Siliguri({ variable: "--font-hind-siliguri", subsets: ["bengali"], weight: ["400", "600"], preload: false });
+const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"], preload: false });
+
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const DESCRIPTION =
+  "Doctor er ashwas, poribarer ashwas. Guideline checks for village doctors and daily check-ins for families, by SMS and USSD on any phone.";
 
 export const metadata: Metadata = {
-  title: "Ashwas: reassurance on any phone",
-  description: "Doctor er ashwas, poribarer ashwas. Guideline checks for village doctors and daily check-ins for families, by SMS and USSD.",
+  metadataBase: new URL(SITE),
+  title: { default: "Ashwas: reassurance on any phone", template: "%s · Ashwas" },
+  description: DESCRIPTION,
+  applicationName: "Ashwas",
+  openGraph: { type: "website", siteName: "Ashwas", title: "Ashwas: reassurance on any phone", description: DESCRIPTION, locale: "en_BD" },
+  twitter: { card: "summary_large_image", title: "Ashwas: reassurance on any phone", description: DESCRIPTION },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export const viewport: Viewport = { themeColor: "#0c1210" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"

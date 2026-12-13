@@ -18,7 +18,7 @@ export function AppHeader() {
     <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
         <Link href="/" className="font-display text-lg font-bold tracking-tight">
-          Ashwas<span className="ml-1.5 font-bangla text-sm font-normal text-muted">আশ্বাস</span>
+          Ashwas<span lang="bn" className="ml-1.5 font-bangla text-sm font-normal text-muted">আশ্বাস</span>
         </Link>
         <nav aria-label="App" className="flex gap-1 text-sm">
           {NAV.map((n) => (

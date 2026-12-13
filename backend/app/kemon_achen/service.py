@@ -201,8 +201,27 @@ def check_missed(s: Session, p: Patient, now: datetime) -> None:
 
 # ---------- replies from patient and family ----------
 
+STOP_WORDS = {"STOP", "BONDHO", "BANDHO"}
+
+
+def stop(s: Session, p: Patient, by: str) -> None:
+    """Patient or their family contact sent STOP: no more reminders, alerts or summaries for this patient."""
+    p.enrolled = False
+    s.execute(update(Schedule).where(Schedule.patient_id == p.id, Schedule.status == "pending").values(status="skipped"))
+    audit.log(s, "system", f"Kemon Achen stopped by {by}", {"patient_id": p.id})
+
+
 def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
     p = s.scalar(select(Patient).where(Patient.phone == phone))
+    if text.strip().upper() in STOP_WORDS:
+        stopped = [p] if p else [s.get(Patient, f.patient_id) for f in
+                                  s.scalars(select(FamilyContact).where(FamilyContact.phone == phone))]
+        stopped = [x for x in stopped if x and x.enrolled]
+        for x in stopped:
+            stop(s, x, "patient" if x is p else "family")
+        if stopped:
+            client(s).send_sms(phone, "Ashwas Kemon Achen bondho holo. Ar kono SMS jabe na. Abar chalu korte gramer daktarke bolun.")
+            return True
     if p:
         audit.log(s, "sms_in", f"from patient {p.name}: {text}", actor=p.name)
         pending = s.scalar(select(Consent.id).where(Consent.patient_id == p.id, Consent.status == "pending"))

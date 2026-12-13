@@ -11,7 +11,7 @@ import { TiltPhone } from "@/components/landing/TiltPhone";
 import { VerdictBadge } from "@/components/VerdictBadge";
 
 // Inter has no taka sign; Hind Siliguri does.
-const Tk = () => <span className="font-bangla">৳</span>;
+const Tk = () => <span lang="bn" className="font-bangla">৳</span>;
 
 const AI_DOES = [
   "Reads messy Banglish or Bangla SMS into a structured case",
@@ -58,7 +58,7 @@ export default function Home() {
       <header className="absolute inset-x-0 top-0 z-30">
         <nav aria-label="Main" className="mx-auto flex max-w-[1180px] items-center gap-6 px-5 py-5 text-sm text-paper/80">
           <Link href="/" className="font-display text-lg font-bold tracking-tight text-paper">
-            Ashwas<span className="ml-1.5 font-bangla text-sm font-normal text-paper/60">আশ্বাস</span>
+            Ashwas<span lang="bn" className="ml-1.5 font-bangla text-sm font-normal text-paper/60">আশ্বাস</span>
           </Link>
           <a href="#how" className="hover:text-paper max-sm:hidden">How it works</a>
           <a href="#ai" className="hover:text-paper max-sm:hidden">The AI</a>
@@ -83,16 +83,16 @@ export default function Home() {
               an MBBS doctor, danger signs go straight to hospital, and the family hears how their parent is doing.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <Link href="/try" className="inline-flex min-h-12 items-center gap-2 rounded-[10px] bg-accent px-5 font-semibold text-ink hover:brightness-95">
+              <Link href="/try" className="inline-flex whitespace-nowrap min-h-12 items-center gap-2 rounded-[10px] bg-accent px-5 font-semibold text-ink hover:brightness-95">
                 Try Ashwas <ArrowRight className="size-4" aria-hidden />
               </Link>
-              <Link href="/doctor" className="inline-flex min-h-12 items-center rounded-[10px] border border-paper/25 px-5 text-paper hover:border-paper/60">
+              <Link href="/doctor" className="inline-flex whitespace-nowrap min-h-12 items-center rounded-[10px] border border-paper/25 px-5 text-paper hover:border-paper/60">
                 Open Ashwas Doctor
               </Link>
             </div>
             <p className="text-paper/60">
               <em className="font-serif text-lg">Doctor er ashwas, poribarer ashwas.</em>
-              <span className="ml-2 font-bangla">ডাক্তারের আশ্বাস, পরিবারের আশ্বাস।</span>
+              <span lang="bn" className="ml-2 font-bangla">ডাক্তারের আশ্বাস, পরিবারের আশ্বাস।</span>
             </p>
           </div>
         </section>
@@ -259,7 +259,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-[1180px] gap-8 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <p className="font-display text-2xl font-bold text-paper">
-              Ashwas<span className="ml-2 font-bangla text-lg font-normal text-paper/60">আশ্বাস</span>
+              Ashwas<span lang="bn" className="ml-2 font-bangla text-lg font-normal text-paper/60">আশ্বাস</span>
             </p>
             <p className="mt-2"><em className="font-serif text-lg">Doctor er ashwas, poribarer ashwas.</em></p>
             <p className="mt-4 text-sm">An AppQuest 2.0 entry. Theme 2: Human Potential, Health &amp; Society.</p>
@@ -269,6 +269,12 @@ export default function Home() {
             <Link href="/try" className="hover:text-paper">Try Ashwas</Link>
             <Link href="/doctor" className="hover:text-paper">Ashwas Doctor</Link>
             <Link href="/family" className="hover:text-paper">Family view</Link>
+          </nav>
+          <nav aria-label="About" className="grid content-start gap-2 text-sm">
+            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/50">About</span>
+            <Link href="/privacy" className="hover:text-paper">Privacy</Link>
+            <Link href="/terms" className="hover:text-paper">Terms</Link>
+            <Link href="/contact" className="hover:text-paper">Contact</Link>
           </nav>
         </div>
       </footer>
