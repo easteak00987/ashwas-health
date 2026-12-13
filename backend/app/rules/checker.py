@@ -5,6 +5,8 @@ from app.ai.schema import Extraction
 from app.drugs import db
 from app.rules.engine import Result, fmt
 
+DOSE_NUMBER = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|ml|tabs?|tablet|caps?|capsule|bar|times|din|days?)\b", re.I)
+
 
 def case_numbers(x: Extraction) -> set[str]:
     vals = [*x.patient.model_dump(exclude={"sex", "pregnant"}).values(), *x.vitals.model_dump().values()]
@@ -25,4 +27,10 @@ def check_reply(text: str, result: Result, x: Extraction, extra: set[str] = froz
     for n in re.findall(r"\d+(?:\.\d+)?", text):
         if fmt(float(n)) not in ok_numbers:
             problems.append(f"number {n} not allowed")
+    # A number written as a dose (mg, ml, tablets, times, days) must come from the plan itself, not from
+    # the case (age, weight, temperature), so "12 ml" cannot slip through just because the child is 12 kg.
+    plan_numbers = result.allowed_numbers()
+    for n, unit in DOSE_NUMBER.findall(text):
+        if fmt(float(n)) not in plan_numbers:
+            problems.append(f"dose {n} {unit} not in the allowed plan")
     return sorted(set(problems))

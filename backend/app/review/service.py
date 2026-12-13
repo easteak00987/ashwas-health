@@ -45,7 +45,8 @@ def approve(s: Session, case_id: int, doctor_id: int, edited_text: str | None = 
     api = client(s)
     api.send_sms(vd.phone, text, case_id=case.id)
     start_fee(s, case, vd)
-    api.send_sms(vd.phone, KA_PROMPT, case_id=case.id)
+    if not edited:  # an edited reply may change the medicines, so Kemon Achen is not offered for it
+        api.send_sms(vd.phone, KA_PROMPT, case_id=case.id)
     return case
 
 

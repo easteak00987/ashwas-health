@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import audit, clock
 from app.ai import writer
 from app.applink.client import client
-from app.db.models import (Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
+from app.db.models import (ReviewAction, Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
                            Schedule, Subscription, UssdSession, Vital, VillageDoctor)
 from app.referral.directory import nearest
 from app.rules import engine
@@ -44,6 +44,13 @@ def start_enrolment(s: Session, vd: VillageDoctor, text: str) -> None:
                     .order_by(Case.id.desc()))
     if not case or not case.plan:
         api.send_sms(vd.phone, "Kemon Achen: kono final plan nei. Age case pathan, plan final hole KA pathan.")
+        return
+    if s.scalar(select(ReviewAction.id).where(ReviewAction.case_id == case.id, ReviewAction.action == "edit")):
+        # The doctor rewrote the reply, so the stored rule plan may not match what was prescribed.
+        # Reminders must never follow a plan the doctor changed; refuse instead of guessing.
+        api.send_sms(vd.phone, "Kemon Achen: doctor plan bodlechen, tai ei case e reminder chalu kora jabe na. "
+                               "Doctor er plan onujayi notun case pathan.")
+        audit.log(s, "system", "Kemon Achen refused: doctor edited the plan", {}, case.id, actor=vd.name)
         return
 
     p = s.scalar(select(Patient).where(Patient.phone == patient_phone))
@@ -213,6 +220,13 @@ def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
     """One check-in answer (SMS or USSD). Returns the text to show the patient."""
     t = text.strip()
     state = s.get(UssdSession, state_key)
+    # A reading sent by SMS ("165/100", "BP 150/95", "sugar 7.5") is recorded and checked as a reading,
+    # not read as an unclear check-in (which used to alert the family with "onno somossa").
+    if not (state and state.state == "symptom_menu"):
+        if m := re.fullmatch(r"(?:bp\s*)?(\d{2,3})\s*/\s*(\d{2,3})", t, re.I):
+            return record_vital(s, p, "bp", float(m.group(1)), float(m.group(2)))
+        if m := re.fullmatch(r"(?:sugar|suger|glucose|sug)\s*(\d{1,2}(?:\.\d)?)", t, re.I):
+            return record_vital(s, p, "sugar", float(m.group(1)))
     if state and state.state == "symptom_menu":
         s.delete(state)
         category = SYMPTOM_BY_DIGIT.get(t) or writer.interpret_checkin(t)[0]

@@ -10,6 +10,14 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - **For the team first:** read "Needs the team" (approval emails in docs/APPLINK_EMAILS.md, then docs/GO_LIVE.md; LLM key; a doctor to verify every clinical rule, DGDA check of the drug list, sources for landing figures) and "Known issues".
 - **Stretch:** done: signals chart (dashboard Signals tab), 3D phone on the landing page (pointer-tilt phone). Not done: live LLM provider switch in the dashboard (the provider is chosen in `.env`; the badge shows which is live), Bangla-script replies toggle (waiting on Applink's answer about Bangla Unicode SMS).
 
+## Code review (2026-12-13, after the overnight build)
+- Output checker: a number written as a dose (mg, ml, tab, bar, din) must come from the allowed plan, not from the case. Before, "12 ml" passed when the child weighed 12 kg.
+- Antibiotic indication: "fast breathing" now counts only when the breathing rate really is fast for the age (an operator-precedence slip let the word alone count).
+- New case rules (demo placeholders): RED_LOW_SUGAR (< 4 mmol/L), AMBER_SEVERE_HIGH_BP (>= 180/120 even without symptoms or BP medicine), AMBER_HIGH_SUGAR (> 16.7 mmol/L), AMBER_HIGH_FEVER (>= 104 F).
+- Kemon Achen refuses a case whose reply the doctor edited (see Known issues).
+- A reading the patient sends by SMS ("165/100", "BP 150/95", "sugar 7.5") is now recorded and checked by the vitals rules. Before, it was read as an unclear check-in and alerted the family with "onno somossa" (found while walking through the demo).
+- New tests in `backend/tests/test_review_fixes.py`; 144 backend tests pass, TypeScript check and `next build` pass.
+
 ## Done
 - M1 Scaffold: repo layout, FastAPI backend with `/health`, Next.js 16 app with Tailwind v4 design tokens, root scripts (`npm run dev`, `npm test`, `npm run build`), `.env.example`.
 
@@ -107,6 +115,6 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 ## Blocked
 
 ## Known issues
-- A doctor's edited reply is sent as written, but the stored plan (used for Kemon Achen reminders) stays the rule-engine plan. If a doctor changes the medicine in the text, the reminders will not follow it.
+- A doctor's edited reply is sent as written, and the stored plan stays the rule-engine plan. Since the 2026-12-13 review, Kemon Achen is not offered for an edited case and `KA` is refused for it, so reminders can never follow a plan the doctor changed. Proper fix later: let the doctor edit the plan items in the dashboard.
 - No database migrations: a model change rebuilds the demo database (fine for the demo, not for real data).
 - The Bangladesh outline on the landing page is approximate (illustration only).

@@ -256,7 +256,7 @@ def compute_facts(x: Extraction, resolved: list[ResolvedDrug], ai_disagrees: boo
     generics = [r.generic for r in resolved if r.generic]
     antibiotics = [g for g in generics if g in group("antibiotic")]
     indicated = all(
-        any(f == "fast_breathing" and fast or f in symptoms for f in doses()["indications"].get(g, []))
+        any((fast if f == "fast_breathing" else f in symptoms) for f in doses()["indications"].get(g, []))
         for g in antibiotics
     )
     seen, dups = set(), []

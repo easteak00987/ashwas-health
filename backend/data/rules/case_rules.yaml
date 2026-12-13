@@ -181,3 +181,29 @@
   verdict: AMBER
   message_key: not_improving
   source: "WHO IMCI follow-up: not improving = reassess (demo)"
+
+# Added in review: vital-sign checks on the case itself (demo placeholders, mirror vitals_rules.yaml).
+- id: RED_LOW_SUGAR
+  description: Blood sugar below 4 mmol/L in the case
+  condition: {fact: glucose_mmol, lt: 4}
+  verdict: RED
+  message_key: refer_now
+  source: "WHO PEN: hypoglycaemia (demo)"
+- id: AMBER_SEVERE_HIGH_BP
+  description: BP 180/120 or higher, even without symptoms (needs a doctor even if no BP medicine is planned)
+  condition: {any: [{fact: bp_sys, gte: 180}, {fact: bp_dia, gte: 120}]}
+  verdict: AMBER
+  message_key: unsure
+  source: "WHO HEARTS: severe hypertension (demo)"
+- id: AMBER_HIGH_SUGAR
+  description: Blood sugar above 16.7 mmol/L in the case
+  condition: {fact: glucose_mmol, gt: 16.7}
+  verdict: AMBER
+  message_key: unsure
+  source: "WHO PEN: very high blood sugar (demo)"
+- id: AMBER_HIGH_FEVER
+  description: Temperature 104 F (40 C) or higher
+  condition: {fact: temp_f, gte: 104}
+  verdict: AMBER
+  message_key: unsure
+  source: "Ashwas safety policy: very high fever is checked by a doctor (demo)"
