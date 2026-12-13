@@ -48,21 +48,47 @@ def provider() -> str:
     return next((p for p, var in KEY_VARS.items() if os.getenv(var, "").strip()), "")
 
 
+def allowed(p: str) -> bool:
+    """Free-tier Gemini may train on what it is sent, so it only ever sees the sandbox."""
+    return bool(p) and not (p == "gemini" and config.GEMINI_FREE and not config.SANDBOX)
+
+
+def providers() -> list[str]:
+    """The provider to use, then LLM_FALLBACK when its key is set: the fallback answers once the first hits its daily limit."""
+    chain = [provider(), config.LLM_FALLBACK]
+    return [p for i, p in enumerate(chain) if p and p not in chain[:i] and _key(p) and allowed(p)]
+
+
 def available() -> bool:
-    return bool(provider()) and not (provider() == "gemini" and config.GEMINI_FREE and not config.SANDBOX)
+    return bool(providers())
 
 
-def model() -> str:
-    return (config.LLM_MODEL if provider() == config.LLM_PROVIDER else "") or DEFAULT_MODELS.get(provider(), "")
+def model(p: str | None = None) -> str:
+    p = p or provider()
+    return (config.LLM_MODEL if p == config.LLM_PROVIDER else "") or DEFAULT_MODELS.get(p, "")
 
 
 def _key(p: str) -> str:
-    return os.getenv(KEY_VARS[p], "").strip()
+    return os.getenv(KEY_VARS.get(p, ""), "").strip()
+
+
+def _first(call) -> tuple:
+    """Try each provider in order; move on only when one has reached its daily limit."""
+    result = None, Meta(provider(), model(), 0, False, "NoProvider")
+    for p in providers():
+        result = call(p)
+        if result[1].ok or result[1].error != "Exhausted":
+            break
+    return result
 
 
 def complete_json(system: str, user: str, schema: type[BaseModel]) -> tuple[BaseModel | None, Meta]:
     """Structured output validated against a Pydantic model. Returns (None, meta) on any failure."""
-    p, m, t0 = provider(), model(), time.perf_counter()
+    return _first(lambda p: _json(p, system, user, schema))
+
+
+def _json(p: str, system: str, user: str, schema: type[BaseModel]) -> tuple[BaseModel | None, Meta]:
+    m, t0 = model(p), time.perf_counter()
     user = redact(user)
     try:
         if p == "anthropic":
@@ -86,7 +112,11 @@ def complete_json(system: str, user: str, schema: type[BaseModel]) -> tuple[Base
 
 
 def complete_text(system: str, user: str, max_tokens: int = 600) -> tuple[str | None, Meta]:
-    p, m, t0 = provider(), model(), time.perf_counter()
+    return _first(lambda p: _text(p, system, user, max_tokens))
+
+
+def _text(p: str, system: str, user: str, max_tokens: int) -> tuple[str | None, Meta]:
+    m, t0 = model(p), time.perf_counter()
     user = redact(user)
     try:
         if p == "anthropic":

@@ -28,6 +28,7 @@ class ExtractInfo:
     attempts: list[str] = field(default_factory=list)  # errors from failed LLM attempts
     ai_disagrees: bool = False
     examples: list[str] = field(default_factory=list)
+    provider: str = ""
 
 
 def extract(text: str) -> tuple[Extraction, ExtractInfo]:
@@ -45,6 +46,7 @@ def extract(text: str) -> tuple[Extraction, ExtractInfo]:
         out, meta = llm.complete_json(system, text, Extraction)
         info.latency_ms += meta.latency_ms
         if out is not None:
+            info.model, info.provider = meta.model, meta.provider  # the fallback provider may have answered
             return merge(out, rules_view, info), info
         info.attempts.append(meta.error)
         if meta.error in {"Exhausted", "HTTPStatusError", "ReadTimeout", "ConnectError"}:

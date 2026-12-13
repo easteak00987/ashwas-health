@@ -8,11 +8,13 @@ Checked: rule files only gained `source_passage` links (no number, verdict or co
 
 Changed in review: `passages.jsonl` cut to short quotes (the booklet is all rights reserved and the repository is public); two off-scale text sizes; skip-link target on the report page.
 
+Provider order (decided 2026-12-14): OpenAI `gpt-6-luna` answers first; when OpenAI's daily limit is reached (our `LLM_RPD_OPENAI` cap, or OpenAI's own out-of-quota reply) Gemini takes over, and OpenAI is tried again an hour later. Set with `LLM_PROVIDER=openai` and `LLM_FALLBACK=gemini`. Free-tier Gemini is never used outside the sandbox, so in production the rules-only reader takes over instead.
+
 Needs the team:
 - **WHO booklet rights.** Confirm the short quotations are acceptable, or ask WHO for permission.
 - **Gemini free tier** is used only in the sandbox (Google may use free-tier data); production needs a paid key with data terms checked.
 - **LLM_RPD / LLM_RPM** (default 20 a day, 5 a minute) cap the Gemini and OpenAI calls per process; raise them for production.
-- **Default model names** (`gemini-3.5-flash-lite`, `gpt-6-luna`) were not verified against the providers' current lists.
+- **Default model names:** `gpt-6-luna` confirmed with OpenAI on 2026-12-14; `gemini-3.5-flash-lite` not yet checked.
 - **Trend alert** is on in the sandbox only; production needs a doctor to sign off the thresholds (`TREND_SIGNED_OFF`, `TREND_BP_DELTA`, `TREND_SUGAR_DELTA`). The Signals cluster flag is always on but only marks a union in the dashboard.
 
 ## Final audit (2026-12-13)

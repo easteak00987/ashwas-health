@@ -28,6 +28,7 @@ TRUSTED_PROXIES = {ip.strip() for ip in env("TRUSTED_PROXIES", "127.0.0.1,::1").
 LLM_PROVIDER = env("LLM_PROVIDER", "gemini")
 GEMINI_FREE = env("GEMINI_FREE_TIER", "true").lower() == "true"
 LLM_MODEL = env("LLM_MODEL")
+LLM_FALLBACK = env("LLM_FALLBACK")  # second provider, used when the first one's daily limit is reached
 APPLINK_MODE = env("APPLINK_MODE", "mock")
 APPLINK_BASE_URL = env("APPLINK_BASE_URL", "https://api.applink.com.bd")
 APPLINK_APP_ID = env("APPLINK_APP_ID")

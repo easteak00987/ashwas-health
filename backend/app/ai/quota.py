@@ -8,12 +8,25 @@ import httpx
 from app import config
 
 calls = defaultdict(deque)
+paused = {}  # provider -> monotonic time it may be tried again, after it said its daily quota is gone
+PAUSE = 3600  # shortcut: retry hourly rather than reading the provider's reset time; fine while limits are daily
 cache = {}
 lock = threading.Lock()
 
 
 class Exhausted(Exception):
     pass
+
+
+def limit(name, provider, default):
+    """Per-provider override (LLM_RPD_OPENAI) before the shared value (LLM_RPD)."""
+    return int(config.env(f"{name}_{provider.upper()}") or config.env(name, default))
+
+
+def out_of_quota(error):
+    """A 429 that waiting will not fix: no credit left, or the per-day limit."""
+    body = error.response.text.lower()
+    return "insufficient_quota" in body or "per day" in body or ("quota" in body and "exceeded" in body)
 
 
 def request(provider, model, system, user, structured, schema, send):
@@ -27,18 +40,24 @@ def request(provider, model, system, user, structured, schema, send):
             now = time.monotonic()
             if config.SANDBOX and key in cache:
                 return cache[key]
+            if paused.get(provider, 0) > now:
+                raise Exhausted
             history = calls[provider]
             while history and history[0] <= now - 86400:
                 history.popleft()
-            if (len(history) >= int(config.env("LLM_RPD", "20")) or
-                    sum(t > now - 60 for t in history) >= int(config.env("LLM_RPM", "5")) or now >= deadline):
+            if (len(history) >= limit("LLM_RPD", provider, "20") or
+                    sum(t > now - 60 for t in history) >= limit("LLM_RPM", provider, "5") or now >= deadline):
                 raise Exhausted
             history.append(now)
         try:
             value = send(*args, deadline - now)
         except httpx.HTTPStatusError as error:
-            if error.response.status_code != 429 or attempt == 2:
+            if error.response.status_code != 429:
                 raise
+            if out_of_quota(error) or attempt == 2:
+                with lock:
+                    paused[provider] = time.monotonic() + PAUSE
+                raise Exhausted from None
             delay = max(2**attempt, float(error.response.headers.get("retry-after", "0")))
             if time.monotonic() + delay >= deadline:
                 raise Exhausted from None

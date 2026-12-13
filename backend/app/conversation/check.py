@@ -92,7 +92,7 @@ def process(s: Session, case: Case, vd: VillageDoctor) -> None:
 
     def save(check=None, reply=""):
         offline = fallback.extract(extraction_text(case)).model_dump()
-        detail = dict(provider=llm.provider() if info.source=="llm" else "offline",
+        detail = dict(provider=(info.provider or llm.provider()) if info.source=="llm" else "offline",
                       model=info.model, prompt=info.prompt_version, examples=info.examples,
                       extraction=case.extraction, offline=offline, attempts=info.attempts,
                       disagreement=info.ai_disagrees or any(offline[k]!=case.extraction[k] for k in
