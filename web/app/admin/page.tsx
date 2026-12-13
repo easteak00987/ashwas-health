@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { SignIn, useMe } from "@/components/SignIn";
+import { useMe } from "@/components/SignIn";
+import { useRouter } from "next/navigation";
 import { api, post, type AuditRow, type Me } from "@/lib/api";
 
 type DoctorRow = Me & { created_at: string };
 const STATUS: Record<Me["status"], string> = { pending: "Waiting", approved: "Approved", rejected: "Rejected" };
 
 export default function AdminPage() {
-  const { me, refresh, signOut } = useMe();
+  const { me, signOut } = useMe(); // the layout has already checked this is an admin, on the server
   const [doctors, setDoctors] = useState<DoctorRow[] | null>(null);
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
   const [error, setError] = useState("");
   const isAdmin = me?.role === "admin";
+  const router = useRouter();
 
   const load = useCallback(() => {
     api<DoctorRow[]>("/admin/doctors").then(setDoctors, (e) => setError(String(e)));
@@ -33,28 +35,6 @@ export default function AdminPage() {
     }
   }
 
-  if (me === undefined) return <AppHeader />;
-  if (me === null) {
-    return (
-      <>
-        <AppHeader />
-        <SignIn title="Ashwas admin" intro="Sign in with the admin mobile number." onDone={refresh} />
-      </>
-    );
-  }
-  if (!isAdmin) {
-    return (
-      <>
-        <AppHeader />
-        <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-          <h1 className="font-display text-3xl font-bold tracking-tight">Ashwas admin</h1>
-          <p className="mt-3 text-muted">This account is not an admin.</p>
-          <button onClick={signOut} className="mt-6 min-h-11 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm">Sign out</button>
-        </main>
-      </>
-    );
-  }
-
   const th = "px-3 py-2 font-medium";
   return (
     <>
@@ -62,7 +42,7 @@ export default function AdminPage() {
       <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas admin</h1>
-          <button onClick={signOut} className="ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
+          <button onClick={() => signOut().then(() => router.refresh())} className="ml-auto min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button>
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-verdict-red">{error}</p>}
 

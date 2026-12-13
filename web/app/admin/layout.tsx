@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AdminGate } from "@/components/AdminGate";
+import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -6,6 +8,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+// Checked on the server for every request: without an admin session the admin page is never sent.
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const me = await currentUser();
+  if (me?.role !== "admin" || me.status !== "approved") return <AdminGate signedIn={!!me} />;
   return children;
 }

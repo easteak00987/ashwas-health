@@ -1,6 +1,7 @@
 """REST API for the web app (doctor dashboard, phone simulator, family view) and Applink webhooks."""
 import hmac
 import json
+import logging
 import re
 from datetime import datetime, timedelta
 
@@ -25,6 +26,7 @@ from app.referral.directory import facilities
 from app.review import service as review
 from app.rules.engine import PlanItem
 
+log = logging.getLogger("ashwas.api")
 router = APIRouter()
 demo = APIRouter(prefix="/demo")  # registered only when APP_ENV=sandbox (see main.py)
 DB = Depends(get_db)
@@ -61,6 +63,7 @@ def verify_applink(request: Request, b: dict, password: bool = False, app_id: bo
     if password:
         ok = hmac.compare_digest(key, config.APPLINK_API_KEY) and ok
     if not ok:
+        log.warning("applink webhook refused", extra={"path": request.url.path, "ip": client_ip(request)})  # never the body
         raise HTTPException(401, "unauthorized")
 
 
@@ -180,11 +183,15 @@ class PhoneBody(BaseModel):
     phone: str = Field(max_length=20)
 
 
+class CodeRequest(PhoneBody):
+    turnstile: str | None = Field(None, max_length=4096)
+
+
 class CodeBody(PhoneBody):
-    code: str = Field(max_length=10)
+    code: str = Field(pattern=r"^\s*\d{6}\s*$")
 
 
-class SignupBody(PhoneBody):
+class SignupBody(CodeRequest):
     name: str = Field(min_length=3, max_length=80)
     bmdc: str = Field(min_length=3, max_length=20)
 
@@ -198,8 +205,9 @@ def _code_reply(code: str | None) -> dict:
 
 
 @router.post("/auth/code")
-def auth_code(body: PhoneBody, request: Request, s: Session = DB):
+def auth_code(body: CodeRequest, request: Request, s: Session = DB):
     auth.limit(f"code:{client_ip(request)}", 10, 600)
+    auth.check_turnstile(body.turnstile, client_ip(request))
     return _code_reply(auth.send_code(s, auth.normalize_phone(body.phone)))
 
 
@@ -207,6 +215,7 @@ def auth_code(body: PhoneBody, request: Request, s: Session = DB):
 def auth_signup(body: SignupBody, request: Request, s: Session = DB):
     """A doctor asks for an account. It stays pending until an admin checks the BMDC number."""
     auth.limit(f"code:{client_ip(request)}", 10, 600)
+    auth.check_turnstile(body.turnstile, client_ip(request))
     phone = auth.normalize_phone(body.phone)
     bmdc = body.bmdc.strip().upper()
     if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{2,19}", bmdc):
@@ -225,7 +234,7 @@ def auth_verify(body: CodeBody, request: Request, response: Response, s: Session
     user = auth.check_code(s, auth.normalize_phone(body.phone), body.code)
     if not user:
         raise HTTPException(400, "That code is wrong or has expired. Ask for a new one.")
-    auth.start_session(s, user, response)
+    auth.start_session(s, user, response, request)
     return auth.me(user)
 
 
@@ -246,7 +255,7 @@ def auth_me(user: User | None = Depends(auth.current_user)):
 
 @router.get("/admin/doctors")
 def admin_doctors(s: Session = DB, _: User = ADMIN):
-    return [{**auth.me(u), "created_at": u.created_at.isoformat(timespec="seconds")}
+    return [{**auth.me(u), "phone": auth.masked(u.phone), "created_at": u.created_at.isoformat(timespec="seconds")}
             for u in s.scalars(select(User).where(User.role == "doctor").order_by(User.id.desc()))]
 
 
@@ -262,7 +271,7 @@ def admin_decide(user_id: int, body: DecisionBody, s: Session = DB, admin: User 
     u.status = "approved" if body.approve else "rejected"
     audit.log(s, "system", f"doctor {u.name} (BMDC {u.bmdc}) {u.status}", {"user_id": u.id}, actor=admin.name or "admin")
     s.commit()
-    return auth.me(u)
+    return {**auth.me(u), "phone": auth.masked(u.phone)}
 
 
 # ---------------------------------------------------------------- sandbox only (not registered in production)
@@ -392,8 +401,8 @@ def kemon_patients(s: Session = DB, user: User = ANYONE):
         last = s.scalar(select(Checkin).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()))
         alerts = s.scalars(select(Alert).where(Alert.patient_id == p.id, Alert.level.in_(["RED", "AMBER"]))
                            .order_by(Alert.id.desc())).all()
-        out.append({"id": p.id, "name": p.name, "phone": p.phone, "enrolled": p.enrolled, "age_years": p.age_years,
-                    "village_doctor": vd.name if vd else None, "family": [f.phone for f in kemon_achen.family(s, p)],
+        out.append({"id": p.id, "name": p.name, "phone": auth.masked(p.phone), "enrolled": p.enrolled, "age_years": p.age_years,
+                    "village_doctor": vd.name if vd else None, "family": [auth.masked(f.phone) for f in kemon_achen.family(s, p)],
                     "taken": taken, "due": due,
                     "last_checkin": {"category": last.category, "at": last.created_at.isoformat(timespec="seconds")} if last else None,
                     "last_alert": {"level": alerts[0].level, "text": alerts[0].text, "at": alerts[0].created_at.isoformat(timespec="seconds")} if alerts else None})
@@ -418,15 +427,15 @@ def kemon_patient(patient_id: int, s: Session = DB, user: User = ANYONE):
     summary = kemon_achen.latest_summary(s, p)
     iso = lambda d: d.isoformat(timespec="seconds")
     return {
-        "patient": {"id": p.id, "name": p.name, "phone": p.phone, "age_years": p.age_years, "enrolled": p.enrolled},
-        "family": [{"name": f.name, "phone": f.phone} for f in kemon_achen.family(s, p)],
+        "patient": {"id": p.id, "name": p.name, "phone": auth.masked(p.phone), "age_years": p.age_years, "enrolled": p.enrolled},
+        "family": [{"name": f.name, "phone": auth.masked(f.phone)} for f in kemon_achen.family(s, p)],
         "medicines": [kemon_achen.item_label(it) for it in kemon_achen.items_of(s, rx)] if rx else [],
         "adherence": {"taken": taken, "due": due}, "week": week, "now": iso(now),
         "checkins": [{"answer": c.answer, "category": c.category, "at": iso(c.created_at)} for c in
                      s.scalars(select(Checkin).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()).limit(10))],
         "readings": [{"kind": v.kind, "value1": v.value1, "value2": v.value2, "verdict": v.verdict, "at": iso(v.created_at)} for v in
                      s.scalars(select(Vital).where(Vital.patient_id == p.id).order_by(Vital.id.desc()).limit(10))],
-        "alerts": [{"level": a.level, "text": a.text, "to": a.to_phone, "at": iso(a.created_at)} for a in
+        "alerts": [{"level": a.level, "text": a.text, "to": auth.masked(a.to_phone), "at": iso(a.created_at)} for a in
                    s.scalars(select(Alert).where(Alert.patient_id == p.id, Alert.level.in_(["RED", "AMBER"]))
                              .order_by(Alert.id.desc()).limit(10))],
         "summary": {"text": summary.text, "at": iso(summary.created_at)} if summary else None,
@@ -515,8 +524,7 @@ def audit_log(case_id: int | None = None, limit: int = 200, s: Session = DB, _: 
     q = select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 1000))
     if case_id:
         q = q.where(AuditLog.case_id == case_id)
-    return [{"id": a.id, "kind": a.kind, "actor": a.actor, "summary": a.summary, "detail": a.detail,
-             "case_id": a.case_id, "at": a.created_at.isoformat(timespec="seconds")} for a in s.scalars(q)]
+    return [{"id": a.id, "kind": a.kind, "actor": a.actor, "summary": a.summary, "case_id": a.case_id, "at": a.created_at.isoformat(timespec="seconds")} for a in s.scalars(q)]
 
 
 @router.get("/r/{token}")

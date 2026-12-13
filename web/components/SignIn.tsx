@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post, type Me } from "@/lib/api";
 
 /** The signed-in account: undefined while loading, null when signed out. */
@@ -19,6 +19,35 @@ export function useMe() {
 
 type Mode = "signin" | "signup";
 
+// Cloudflare Turnstile (invisible) on the code request, only when a site key is configured.
+const TURNSTILE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+type Turnstile = { render: (el: HTMLElement, o: { sitekey: string; callback: (t: string) => void; "expired-callback": () => void }) => string; reset: (id: string) => void };
+
+function useTurnstile() {
+  const box = useRef<HTMLDivElement>(null);
+  const [token, setToken] = useState("");
+  const widget = useRef("");
+  useEffect(() => {
+    if (!TURNSTILE_KEY || !box.current) return;
+    const el = box.current;
+    const render = () => {
+      const ts = (window as unknown as { turnstile?: Turnstile }).turnstile;
+      if (ts && !widget.current) widget.current = ts.render(el, { sitekey: TURNSTILE_KEY, callback: setToken, "expired-callback": () => setToken("") });
+    };
+    if (!document.getElementById("cf-turnstile")) {
+      const s = Object.assign(document.createElement("script"), { id: "cf-turnstile", src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true });
+      s.onload = render;
+      document.head.append(s);
+    } else render();
+  }, []);
+  const reset = () => {
+    const ts = (window as unknown as { turnstile?: Turnstile }).turnstile;
+    if (ts && widget.current) ts.reset(widget.current);
+    setToken("");
+  };
+  return { box, token, reset };
+}
+
 /** Phone number, then the 6-digit code sent by SMS. Doctors can also ask for an account here. */
 export function SignIn({ title, intro, allowSignup = false, onDone }: { title: string; intro: string; allowSignup?: boolean; onDone: () => void }) {
   const [mode, setMode] = useState<Mode>("signin");
@@ -30,6 +59,7 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
   const [sandboxCode, setSandboxCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const turnstile = useTurnstile();
 
   const message = (e: unknown) => String(e).replace(/^Error: \d+: /, "");
 
@@ -38,12 +68,14 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
     setBusy(true);
     setError("");
     try {
-      const r = await post<{ sent: boolean; sandbox_code?: string }>(mode === "signup" ? "/auth/signup" : "/auth/code", mode === "signup" ? { phone, name, bmdc } : { phone });
+      const extra = TURNSTILE_KEY ? { turnstile: turnstile.token } : {};
+      const r = await post<{ sent: boolean; sandbox_code?: string }>(mode === "signup" ? "/auth/signup" : "/auth/code", mode === "signup" ? { phone, name, bmdc, ...extra } : { phone, ...extra });
       setSent(true);
       setSandboxCode(r.sandbox_code ?? "");
       if (r.sandbox_code) setCode(r.sandbox_code);
     } catch (err) {
       setError(message(err));
+      if (TURNSTILE_KEY) turnstile.reset();
     } finally {
       setBusy(false);
     }
@@ -82,7 +114,8 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
             Mobile number
             <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className={`${field} code`} />
           </label>
-          <button disabled={busy} className={button}>{busy ? "Sending…" : "Send me a code"}</button>
+          {TURNSTILE_KEY && <div ref={turnstile.box} />}
+          <button disabled={busy || (!!TURNSTILE_KEY && !turnstile.token)} className={button}>{busy ? "Sending…" : "Send me a code"}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-6 grid gap-4">

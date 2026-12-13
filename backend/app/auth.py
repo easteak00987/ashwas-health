@@ -5,12 +5,14 @@ SMS through the Applink client: the mock outbox in the sandbox, the real network
 """
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
 
+import httpx
 from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -25,6 +27,7 @@ CODE_TTL = timedelta(minutes=5)
 MAX_TRIES = 5
 MAX_CODES_PER_HOUR = 5
 PHONE = re.compile(r"^01[3-9]\d{8}$")
+log = logging.getLogger("ashwas.auth")
 
 
 # ---------------------------------------------------------------- rate limits and client address
@@ -66,6 +69,25 @@ def normalize_phone(raw: str) -> str:
     return digits
 
 
+def masked(phone: str | None) -> str:
+    """017••••0101: enough to recognise a number on screen, not enough to call it."""
+    return f"{phone[:3]}••••{phone[-4:]}" if phone and len(phone) >= 8 else "••••"
+
+
+def check_turnstile(token: str | None, ip: str) -> None:
+    """Cloudflare Turnstile, only when TURNSTILE_SECRET_KEY is set."""
+    if not config.TURNSTILE_SECRET_KEY:
+        return
+    try:
+        r = httpx.post("https://challenges.cloudflare.com/turnstile/v0/siteverify", timeout=5,
+                       data={"secret": config.TURNSTILE_SECRET_KEY, "response": token or "", "remoteip": ip})
+        ok = r.json().get("success") is True
+    except (httpx.HTTPError, ValueError):
+        ok = False
+    if not ok:
+        raise HTTPException(400, "Please confirm you are not a robot and try again.")
+
+
 def can_sign_in(s: Session, phone: str) -> bool:
     user = s.scalar(select(User).where(User.phone == phone))
     if user:
@@ -87,6 +109,10 @@ def send_code(s: Session, phone: str) -> str | None:
                       .where(LoginCode.phone == phone, LoginCode.created_at >= hour_ago))
     if recent >= MAX_CODES_PER_HOUR:
         raise HTTPException(429, "Too many codes for this number. Try again in an hour.")
+    everyone = s.scalar(select(func.count()).select_from(LoginCode).where(LoginCode.created_at >= hour_ago))
+    if everyone >= config.OTP_GLOBAL_PER_HOUR:
+        log.error("sign-in code global limit hit", extra={"alert": "otp_global_limit", "per_hour": config.OTP_GLOBAL_PER_HOUR})
+        raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.")
     if not can_sign_in(s, phone):
         return None
     code = f"{secrets.randbelow(10**6):06d}"
@@ -119,7 +145,10 @@ def check_code(s: Session, phone: str, code: str) -> User | None:
 
 # ---------------------------------------------------------------- sessions
 
-def start_session(s: Session, user: User, response: Response) -> None:
+def start_session(s: Session, user: User, response: Response, request: Request | None = None) -> None:
+    """A new random session id on every sign-in; any session the browser already had is ended."""
+    if request is not None and (old := request.cookies.get(COOKIE)):
+        s.execute(delete(AuthSession).where(AuthSession.token_hash == _hash(old)))
     token = secrets.token_urlsafe(32)
     hours = config.SESSION_HOURS
     s.add(AuthSession(token_hash=_hash(token), user_id=user.id, expires_at=datetime.now() + timedelta(hours=hours)))

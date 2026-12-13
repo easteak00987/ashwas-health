@@ -52,7 +52,7 @@ def test_ka_needs_a_final_plan(api):
 
 def test_scenario5_kemon_achen(api):
     p = enrol(api)
-    assert p["name"] == "Rahima" and p["enrolled"] and p["family"] == [SON]
+    assert p["name"] == "Rahima" and p["enrolled"] and p["family"] == [f"{SON[:3]}••••{SON[-4:]}"]  # masked on screen
     assert any("Kemon Achen" in m["text"] for m in inbox(api, SON))  # welcome
     assert "amlodipine" in inbox(api, VD)[-1]["text"]  # prescription recorded
 

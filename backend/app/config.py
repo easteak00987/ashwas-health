@@ -41,6 +41,11 @@ RULES_VERSION = (DATA_DIR / "rules" / "VERSION").read_text(encoding="utf-8").str
 # Set true only after a registered doctor has signed off this rule-set version.
 CLINICAL_RULES_SIGNED_OFF = env("CLINICAL_RULES_SIGNED_OFF", "false").lower() == "true"
 ALLOW_UNSIGNED_RULES = env("ALLOW_UNSIGNED_RULES", "false").lower() == "true"
+# Sign-in codes are paid SMS: a cap across all numbers per hour stops bulk "SMS pumping".
+OTP_GLOBAL_PER_HOUR = int(env("OTP_GLOBAL_PER_HOUR", "300"))
+# Cloudflare Turnstile on the code request, only when set (sandbox and local use stay as they are).
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY")
+SENTRY_DSN = env("SENTRY_DSN")
 DEMO_TIME_ACCELERATION = env("DEMO_TIME_ACCELERATION", "true").lower() == "true"
 
 

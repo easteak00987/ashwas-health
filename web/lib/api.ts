@@ -52,7 +52,7 @@ export type CaseDetail = CaseRow & {
 };
 
 export type Me = { id: number; role: "admin" | "doctor" | "family"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" };
-export type AuditRow = { id: number; kind: string; actor: string; summary: string; detail: Record<string, unknown> | null; case_id: number | null; at: string };
+export type AuditRow = { id: number; kind: string; actor: string; summary: string; case_id: number | null; at: string };
 
 export type KaPatientRow = {
   id: number; name: string; phone: string; enrolled: boolean; age_years: number | null; village_doctor: string | null; family: string[];

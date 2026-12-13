@@ -68,7 +68,7 @@ def test_new_doctor_waits_for_admin_approval(anon):
     assert anon.get("/cases").status_code == 403
     with TestClient(app, base_url="https://testserver") as admin:
         sign_in(admin, SANDBOX_ADMIN)
-        doc = next(d for d in admin.get("/admin/doctors").json() if d["phone"] == "01812345678")
+        doc = next(d for d in admin.get("/admin/doctors").json() if d["name"] == "New Doctor")
         assert admin.post(f"/admin/doctors/{doc['id']}", json={"approve": True}).json()["status"] == "approved"
     assert anon.get("/cases").status_code == 200
     assert anon.get("/admin/doctors").status_code == 403

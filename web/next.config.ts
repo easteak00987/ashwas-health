@@ -3,14 +3,17 @@ import type { NextConfig } from "next";
 const backend = process.env.BACKEND_URL ?? "http://localhost:8000";
 
 const dev = process.env.NODE_ENV !== "production";
+// Cloudflare Turnstile is allowed only when its site key is set.
+const cf = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? " https://challenges.cloudflare.com" : "";
 // Next inlines small scripts and styles, so 'unsafe-inline' stays until nonces are wired in; everything else is same-origin.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${cf}`,
+  `frame-src${cf || " 'none'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self'${cf}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
