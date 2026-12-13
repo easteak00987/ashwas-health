@@ -16,7 +16,7 @@ How to move Ashwas from the built-in mock to the real Applink platform. The code
 | `applicationId` (`APP_…`) and the API key | Shown on the app / emailed to the SP account's address on approval |
 | A server with a **static public IP** and **HTTPS** | Any VM. Serverless hosts with changing IPs will fail with `E1303` |
 | A domain name pointing at the server, with a TLS certificate | e.g. Caddy or nginx + Let's Encrypt |
-| Two or three Banglalink SIMs for testing | The team's own phones: village doctor, patient, family |
+| Two or three **Banglalink** SIMs for testing | The team's own phones: village doctor, patient, family. Applink runs on Banglalink only (numbers starting 019 or 014) |
 
 ## 1. Run Ashwas on the server
 
@@ -50,8 +50,8 @@ Add that IP to the application's **allowed host addresses** in the Applink porta
 ```ini
 APPLINK_MODE=live
 APPLINK_BASE_URL=https://api.applink.com.bd
-APPLINK_APP_ID=APP_xxxxxx           # from the portal
-APPLINK_API_KEY=xxxxxxxx            # from the approval email; never commit it
+APPLINK_APP_ID=<the applicationId from the dashboard>
+APPLINK_API_KEY=<the key from the email>   # never commit it
 APPLINK_SMS_KEYWORD=ASHWAS         # the keyword set in the portal; stripped from incoming SMS
 APPLINK_USSD_PUSH_ENABLED=false     # true only if Applink confirms push USSD (mt-init) is provisioned
 
@@ -62,7 +62,7 @@ BACKEND_URL=http://127.0.0.1:8000
 ANTHROPIC_API_KEY=                  # optional; empty = offline fallback AI
 ```
 
-In live mode the backend also refuses the demo reset (`POST /demo/reset`) and refuses to start, rather than wipe the data, if the database schema is out of date.
+Until both values are real, the backend refuses to start in live mode (it says which value is missing) instead of sending placeholders to Applink; keep `APPLINK_MODE=mock` until the app is approved. In live mode the backend also refuses the demo reset (`POST /demo/reset`) and refuses to start, rather than wipe the data, if the database schema is out of date.
 
 ## 4. Set the webhook URLs in the Applink portal
 

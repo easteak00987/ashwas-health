@@ -1,16 +1,13 @@
 # Applink approval emails (drafts)
 
-Two emails for AppQuest 2.0: one to approve the team's service-provider (SP) account, one to approve the Ashwas application. Replace every `[…]` before sending. Send from the address registered on the SP account. Never put the API key or a password in an email.
+Two emails for AppQuest 2.0: one to approve the team's service-provider (SP) account, one to approve the Ashwas application. Replace every `[…]` before sending. Team members' contact details are kept out of this public repo: the team keeps a filled-in copy locally. Send from the address registered on the SP account. Never put the API key or a password in an email.
 
 Fill in once:
 
 | Placeholder | What to put |
 | --- | --- |
 | `[Recipient address]` | The approval address AppQuest 2.0 / Applink gave the teams |
-| `[Team name]` | Your AppQuest 2.0 team name |
-| `[Track]` | Suggested: Theme 2 "Human Potential, Health & Society", category 04 "Healthcare, MedTech & Longevity" (confirm it matches your registration) |
 | `[SP username]` | The username you registered at dev.applink.com.bd |
-| `[Application name]` | The application name as created in the Applink portal |
 | `[Application ID]` | `APP_…` from the portal, if already shown |
 | `[Organisation / university]` | As entered on the SP profile |
 | `[Contact name]`, `[Contact phone]` | The team lead's name and phone number |
@@ -23,18 +20,18 @@ Fill in once:
 ## 1. SP account approval
 
 **To:** [Recipient address]
-**Subject:** AppQuest 2.0 | SP account approval | [Team name]
+**Subject:** AppQuest 2.0 | SP account approval | FOUR04
 
 Dear Applink team,
 
-We are team **[Team name]**, taking part in **AppQuest 2.0** in the **[Track]** track. We have registered a service-provider account on the Applink developer portal and would like to request its approval.
+We are team **FOUR04**, taking part in **AppQuest 2.0** in the **Intra University** track. We have registered a service-provider account on the Applink developer portal and would like to request its approval.
 
-- Team name: [Team name]
-- Track: [Track]
+- Team name: FOUR04 (4 members)
+- Track: Intra University
 - SP username: [SP username]
 - Organisation / university: [Organisation / university]
 - Project title: **Ashwas**
-- Application name: [Application name]
+- Application name: Ashwas
 - Contact: [Contact name], [Contact phone]
 
 Ashwas ("reassurance") gives rural village doctors a guideline check by SMS on any phone, sends medicine reminders and check-ins to patients, and keeps their families informed. It is built on Applink's SMS, USSD, Subscription, OTP and CaaS APIs.
@@ -43,23 +40,23 @@ Please let us know if any further information or documents are needed.
 
 Kind regards,
 [Contact name]
-Team [Team name], AppQuest 2.0
+Team FOUR04, AppQuest 2.0
 
 ---
 
 ## 2. App approval
 
 **To:** [Recipient address]
-**Subject:** AppQuest 2.0 | App approval | [Team name]
+**Subject:** AppQuest 2.0 | App approval | FOUR04
 
 Dear Applink team,
 
-Team **[Team name]** (AppQuest 2.0, **[Track]** track) requests approval of our application **[Application name]** for the project **Ashwas**. We would like to start in Limited Production with our test numbers.
+Team **FOUR04** (AppQuest 2.0, **Intra University** track) requests approval of our application **Ashwas** for the project **Ashwas**. We would like to start in Limited Production with our test numbers.
 
-- Team name: [Team name]
-- Track: [Track]
+- Team name: FOUR04
+- Track: Intra University
 - SP username: [SP username]
-- Application name: [Application name]
+- Application name: Ashwas
 - Application ID: [Application ID]
 - Project title: **Ashwas**
 
@@ -91,5 +88,5 @@ Team **[Team name]** (AppQuest 2.0, **[Track]** track) requests approval of our 
 
 Kind regards,
 [Contact name]
-Team [Team name], AppQuest 2.0
+Team FOUR04, AppQuest 2.0
 [Contact phone]

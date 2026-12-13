@@ -105,3 +105,22 @@ def test_sms_keyword_is_stripped(api, monkeypatch):
     assert case["verdict"] == "AMBER"
     sms(api, "01799999999", "ASHWAS REG Karim Mia Kumarpur")
     assert "shagotom" in api.get("/outbox", params={"phone": "01799999999"}).json()[-1]["text"]
+
+
+@pytest.mark.parametrize("app_id, key, ok", [
+    ("", "", False),
+    ("<the applicationId from the dashboard>", "<the key from the email>", False),
+    ("APP_000123", "<the key from the email>", False),
+    ("APP_000123", "real-key", True),
+])
+def test_live_mode_needs_real_credentials(monkeypatch, app_id, key, ok):
+    from app import config
+
+    monkeypatch.setattr(config, "APPLINK_MODE", "live")
+    monkeypatch.setattr(config, "APPLINK_APP_ID", app_id)
+    monkeypatch.setattr(config, "APPLINK_API_KEY", key)
+    assert (config.live_config_problems() == []) is ok
+    if not ok:
+        with pytest.raises(RuntimeError, match="APPLINK_MODE=live"):
+            with TestClient(app):
+                pass
