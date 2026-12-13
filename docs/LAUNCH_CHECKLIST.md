@@ -39,4 +39,4 @@ Each item names who should do it. Nothing here can be faked in code.
 
 ## Website
 - [ ] **Image slots**: the site uses no photographs. If real photos are wanted (village doctor at work, a family reading an SMS), they must be real, with consent. Slots: landing hero background, "Who it's for" section. Owner: team.
-- [ ] **Landing Lighthouse performance is 85 on mobile** (accessibility, best practices, SEO 100). The 90 target is not met: Lighthouse's simulated slow-4G LCP charges React hydration of the landing effects; real LCP measured 0.37 s. Closing the gap needs the landing effects split out of the first bundle. Owner: developer.
+- [ ] **Landing Lighthouse mobile performance is 77–82 locally** (accessibility, best practices, SEO 100; real LCP about 0.46 s). GSAP and Lenis already load after first paint. What remains is the six font files painted in the first screen, so 90 needs a visible choice: draw the header's Bangla word as an SVG on the landing, use font-display optional for the hero fonts, or a system monospace for the split-flap. Owner: team decides, developer builds.

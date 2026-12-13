@@ -1,5 +1,86 @@
 # Progress
 
+## Final audit (2026-12-13)
+
+Every item of the final audit checked by code, a test, or a measurement at 360/390 and 1440 px. Commits: Security audit, Product features, Design rules, Launch checks.
+
+| Item | Status | What changed | File |
+|---|---|---|---|
+| A1 Every route needs a session | already fine | Test walks every route without a session; anything not on an explicit public list must answer 401/403 | backend/tests/test_security.py |
+| A2 Record-level access (IDOR) | already fine | Tests: family A cannot read or change family B's patient (URL and body ids), pending/rejected doctors, double approve → 409 | backend/tests/test_security.py |
+| A3 Admin protected on the server | fixed | /admin is now checked in a server layout before any markup or data is sent | web/app/admin/layout.tsx, web/components/AdminGate.tsx |
+| A4 No field tampering | already fine | Explicit Pydantic bodies; test sends role/status/approved/bmdc_verified/doctor_id and they are ignored | backend/tests/test_security.py |
+| A5 Trim API responses | fixed | Patient, family, alert and doctor phones masked (017••••0101); /audit no longer returns detail; audit summaries masked | backend/app/api.py |
+| A6 Inputs validated | fixed | Code must be exactly 6 digits; phone, BMDC, length and body-size checks tested; no dangerouslySetInnerHTML, no raw SQL with user input | backend/app/api.py |
+| A7 Sessions | fixed | New session id on every sign-in and the old browser session deleted (fixation); cookie flags and logout tested | backend/app/auth.py |
+| A8 OTP abuse | fixed | Global hourly code limit with an alert log line, on top of per-number and per-IP limits; optional Cloudflare Turnstile on sign-in | backend/app/auth.py, web/components/SignIn.tsx |
+| A9 Webhooks | fixed | Constant-time compares and IP allow-list already held; refusals are now logged with path and IP only | backend/app/api.py |
+| A10 Debug off in production | already fine | Test: no /docs, /openapi.json, /redoc or /demo in production; errors carry no stack trace | backend/tests/test_security.py |
+| A11 Secrets | already fine | gitleaks over all history: no leaks, nothing to rotate; NEXT_PUBLIC_ values are public by design | - |
+| A12 Dependencies | already fine | npm audit 0, pip-audit none; depcheck findings are tooling false positives (axe-core kept for the local audit script) | - |
+| A13 Logs | already fine | All log lines pass the masker; no message text or health details logged | backend/app/logs.py |
+| A14 Admin actions logged | already fine | Approve/reject/delete write who and when; test added | backend/tests/test_security.py |
+| A15 Attacker review | fixed | Written | docs/SECURITY_REVIEW.md |
+| B1 Delete my data | fixed | Family: stop reminders (confirm) and delete account; patient SMS STOP then MUCHUN deletes; admin can delete a patient's data; doctor can close account | backend/app/privacy.py, web/app/family/page.tsx, web/components/ui.tsx |
+| B2 Change phone number | fixed | Account panel confirms the new number with a code | backend/app/api.py, web/components/ui.tsx |
+| B3 Doctor onboarding | fixed | Pending screen says what happens next; SMS on approval or rejection | web/app/doctor/page.tsx, backend/app/api.py |
+| B4 Loading states | fixed | Card-shaped skeletons for queue, case, family, admin, referral | web/components/ui.tsx |
+| B5 Empty/error/success states | already fine | Every list has an empty state with a next step; errors use role=alert next to the form | - |
+| B6 Clickable phone numbers | fixed | Hospital numbers are tel: links on the referral page, doctor view and in SMS bubbles; big 'Emergency? Call 999' button | web/app/r/[code]/page.tsx, web/components/SmsBubble.tsx |
+| B7 Print view | fixed | A4 black-on-white print styles for the referral page and approved cases | web/app/globals.css |
+| B8 Copy buttons | fixed | Copy with a 'Copied' tick for case and referral codes | web/components/ui.tsx |
+| B9 Queue search and filter | fixed | Search by case code or union, filter by verdict; 'Waiting X' on pending cases | web/app/doctor/page.tsx |
+| B10 Sticky header and skip link | fixed | Header shows 'AMBER: N waiting for review'; skip-to-content link on every page | web/components/AppHeader.tsx, web/app/layout.tsx |
+| B11 FAQ | fixed | Five expandable questions, matching /privacy and /terms | web/app/page.tsx |
+| B12 Confirm only irreversible actions | fixed | Confirm on delete account, reject doctor, escalate, stop reminders; Approve is one click and says 'Approve and send to <name>' | web/components/ui.tsx |
+| B13 Last updated dates | already fine | LegalPage shows the date | web/components/LegalPage.tsx |
+| B14 Error monitoring | fixed | Sentry backend and frontend behind SENTRY_DSN / NEXT_PUBLIC_SENTRY_DSN, no PII, scrubbing before_send; tests | backend/app/logs.py, web/components/ErrorMonitor.tsx |
+| B15 Analytics | fixed | Plausible behind NEXT_PUBLIC_PLAUSIBLE_DOMAIN, public pages only | web/components/Analytics.tsx |
+| B16 CI | fixed | GitHub Actions: backend ruff + pytest, web lint, typecheck, build on push and PR; fixed the six React lint errors it would have hit | .github/workflows/ci.yml |
+| C1 Alignment | fixed | Stray insets found by measuring edges: header nav and borderless Sign-out buttons now line up with the column (see C9) | web/components/AppHeader.tsx |
+| C2 Meta and share image | already fine | Every page has its own title and description; share image renders; base URL from SITE_URL | - |
+| C3 Animations ≥ 24 fps | fixed | 4× CPU throttle while scrolling the landing: ~99 fps, worst frame 20 ms. New-case glow moved to an opacity-only layer. Reduced motion: nothing runs. Kept: the DESIGN clip-path reveal and SVG line draws (measured fine) | web/app/globals.css |
+| C4 One gray temperature | fixed | #e7ecdf SMS panels → line/50; black overlays and shadows → night | web/components/doctor/CaseDetail.tsx, landing phones |
+| C5 Buttons never wrap | fixed | button { white-space: nowrap }; checked at 360 px | web/app/globals.css |
+| C6 Eased gradients | already fine | No gradient fades to transparent (only dot textures and a hard-edged spotlight) | - |
+| C7 Slashed zero | already fine | Was on .code and .font-mono; extended to code and kbd | web/app/globals.css |
+| C8 Fade as a group | already fine | No stacked elements fade separately | - |
+| C9 Highlights stick out | fixed | Negative margins so text aligns while the highlight extends past it (nav, Sign out, sign-out icon) | web/components/AppHeader.tsx, app/admin, app/family, app/doctor |
+| C10 Status colours from the palette | fixed | No Tailwind red-/green- defaults; red text and filled red buttons use verdict-red-strong (palette red mixed with black) for AA | web/app/globals.css |
+| C11 At most five text sizes | fixed | Every size now on the DESIGN scale; app pages use ≤ 5. Landing uses the full 7-step scale (see Decisions) | 21 files |
+| C12 Focus ring visible | fixed | Lime ring on dark surfaces (landing header, dark sections, the drawn phones); green on light | web/app/globals.css |
+| C13 Nothing scrolls sideways at 360 px | fixed | Long-label verdict badges could overflow; scoped nowrap to the queue card only. All pages 0 px | web/app/doctor/page.tsx |
+| C14 Image swaps without a flash | already fine | No image swaps; the scroll story swaps DOM in one frame | - |
+| C15 No thin small text | already fine | Nothing under 400 weight below 16 px | - |
+| C16 Urgency in words | already fine | Every badge carries its word ('RED · Refer now', 'Waiting 3 min', 'No reply') | - |
+| C17 svh instead of vh | fixed | Scroll story height 90vh → 90svh; no 100vh or h-screen | web/components/landing/ScrollStory.tsx |
+| C18 Tinted shadows | fixed | Accent drag handle and dark toast use tinted shadows; 999 button already tinted | web/components/landing/BeforeAfter.tsx, web/app/doctor/page.tsx |
+| C19 Hanging quotes | already fine | The site shows no quotations | - |
+| D1 Lighthouse mobile ≥ 90 | needs a human | Local runs 77–82 (accessibility, best practices, SEO 100). GSAP and Lenis now load after first paint. The rest is the six fonts painted in the first screen; see Needs the team | web/components/landing/gsap.ts |
+| D2 Broken links | already fine | linkinator over the built site: 38 links OK; the site has no external links | - |
+| D3 Contrast and axe | fixed | axe on every page and the open case and referral views at 360 and 1440 px: 0 serious. Fixed red text and the 999 button (4.37 → about 5.7) | web/app/globals.css |
+| D4 Images | already fine | No raster images; icons and share images are generated | - |
+| D5 Mobile menu | already fine | There is no collapsing menu: the app nav wraps, the landing hides only its in-page anchors on phones | - |
+| D6 Placeholder text | already fine | None in source or rendered pages | - |
+| D7 Favicon, 404, error, sitemap, robots | already fine | All return 200 (404 for unknown paths). error.tsx exists but was not triggered | - |
+| D8 One call to action per page | already fine | Landing: Try Ashwas; /try: Next step; /doctor: Approve; admin approve is a per-row action | - |
+
+### Decisions (final audit)
+
+- **Type scale vs "five sizes".** The design system defines a 7-step scale. App pages now use at most five sizes; the landing page keeps the full scale, because cutting it would change the look the audit says to keep. Every size is on the scale.
+- **Text inside the drawn button phones** (8–12.5 px) is part of the illustration and is not on the type scale.
+- **verdict-red-strong.** The palette red (#D64545) is 4.37:1 on white. Red text and filled red buttons use it mixed 85/15 with black; badges, dots and borders keep the original red.
+- **Village doctor price.** The landing said "about ৳50 a month", a figure nobody has confirmed. It now says pricing is announced at launch. The ৳10 review fee stays because the code charges it.
+- **Stop reminders asks for confirmation.** The family cannot restart it themselves; only the village doctor can.
+- **Turnstile env names:** TURNSTILE_SECRET_KEY (backend) and NEXT_PUBLIC_TURNSTILE_SITE_KEY (web). Both off when empty.
+- **CSS inlining tried and reverted:** it lowered the Lighthouse score (bigger HTML, more blocking time).
+
+### Needs a human (final audit)
+
+- **D1 Lighthouse 90.** Reaching it needs a visible change. The options, smallest first: (1) draw the one Bangla word in the header as an SVG instead of loading Hind Siliguri (two font files) on the landing; (2) set the hero fonts to font-display optional, so slow phones keep the fallback font for that visit; (3) render the split-flap in a system monospace font. Pick one, or accept the current score.
+- Keys and settings: Turnstile keys, SENTRY_DSN, Plausible domain, SITE_URL, APPLINK_ALLOWED_IPS (see LAUNCH_CHECKLIST.md).
+- An outside penetration test before real patients.
+
 ## Production pass (2026-12-13)
 
 Five phases from the production brief, plus real referral and drug data. Each phase was committed and pushed with tests, the TypeScript check and `next build` passing, and all six sandbox scenarios run end to end afterwards (same message counts every time: 2, 6, 3, 1, 19, 2). Backend tests: 147 before, 179 now.
