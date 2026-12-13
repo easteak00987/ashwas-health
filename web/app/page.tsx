@@ -52,6 +52,9 @@ export default function Home() {
   return (
     <>
       <SmoothScroll />
+      <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Skip to content
+      </a>
       <header className="absolute inset-x-0 top-0 z-30">
         <nav aria-label="Main" className="mx-auto flex max-w-[1180px] items-center gap-6 px-5 py-5 text-sm text-paper/80">
           <Link href="/" className="font-display text-lg font-bold tracking-tight text-paper">

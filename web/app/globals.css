@@ -7,7 +7,7 @@
   --color-primary: #0f5a47;
   --color-primary-soft: #dcebe3;
   --color-accent: #c9f25c;
-  --color-muted: #6b746f;
+  --color-muted: #5f6863; /* darker than the design file (#6B746F) to reach 4.5:1 on paper and primary-soft */
   --color-line: #e2ddd1;
   --color-verdict-green: #1f9d55;
   --color-verdict-amber: #e8a317;

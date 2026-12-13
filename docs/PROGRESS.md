@@ -17,8 +17,10 @@
 
 - M8 Landing page `/`, in the design-system order: split-flap "KEMON ACHEN?" hero → before/after drag (raw SMS vs the structured case, keyboard-operable slider) → scroll-scrubbed sticky phone story (5 steps, GSAP ScrollTrigger) → clip-path grow of the dashboard → spotlight reveal + "what the AI does / never does" → particle map of Bangladesh with the impact figures → who it's for → Applink & Banglalink with the one 3D spot (pointer-tilt phone showing the USSD menu) → footer. Lenis smooth scroll on the landing page only. Every effect has a reduced-motion fallback (checked with emulated `prefers-reduced-motion: reduce`). Checked at 1366 px and 375 px with no horizontal overflow.
 
+- M9 Tests and polish: 34 vignettes in `backend/tests/vignettes/cases.json` (the 6 scenarios plus misspellings, Bangla script, missing weight / BP, pregnancy, young infant, unknown drug, overdose, 14 RED cases), each with an expected verdict, plus a test that every RED case is caught. The set found three RED phrasings the offline extractor missed ("ogyan", "buk vitore dhuke", "nisteje / jagano jacche na"); fixed. End-to-end tests for scenarios 2 and 5 run through the mock Applink. Referral lookup page `/r/<code>` for the receiving hospital. Skip link on the landing page; loading, empty and error states on every app page. 117 backend tests pass; `next build` passes.
+
 ## Next
-- M9 Tests and polish.
+- M10 Docs.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -59,6 +61,8 @@
 - Landing page effects are written in-house (Motion, GSAP, canvas, CSS masks) to match the project design system; no external component library pieces were needed. All demo content on the page (SMS, verdicts, plan, rule text) is real engine output for the seeded scenarios.
 - The Bangladesh outline in the particle map is a hand-simplified polygon (approximate, illustrative only); the lit dots are decoration, not data.
 - The landing page went out in one push instead of one push per 2–3 sections.
+
+- `muted` text is #5F6863 instead of #6B746F: the original only reaches 4.3:1 on `paper`, below the 4.5:1 the design system itself requires.
 
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.
