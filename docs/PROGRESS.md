@@ -14,7 +14,7 @@ Needs the team:
 - **WHO booklet rights.** Confirm the short quotations are acceptable, or ask WHO for permission.
 - **Gemini free tier** is used only in the sandbox (Google may use free-tier data); production needs a paid key with data terms checked.
 - **LLM_RPD / LLM_RPM** (default 20 a day, 5 a minute) cap the Gemini and OpenAI calls per process; raise them for production.
-- **Default model names:** `gpt-6-luna` confirmed with OpenAI on 2026-12-14; `gemini-3.5-flash-lite` not yet checked.
+- **Default model names:** `gpt-6-luna` (OpenAI) and `gemini-3.5-flash-lite` (Google) both confirmed with live calls on 2026-12-14.
 - **Trend alert** is on in the sandbox only; production needs a doctor to sign off the thresholds (`TREND_SIGNED_OFF`, `TREND_BP_DELTA`, `TREND_SUGAR_DELTA`). The Signals cluster flag is always on but only marks a union in the dashboard.
 
 ## Final audit (2026-12-13)
