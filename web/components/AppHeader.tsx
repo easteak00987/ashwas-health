@@ -2,23 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { api, type Status } from "@/lib/api";
+import { useStatus } from "@/lib/status";
 
 const NAV = [
   { href: "/doctor", label: "Ashwas Doctor" },
-  { href: "/phone", label: "Phone simulator" },
+  { href: "/try", label: "Try it" },
   { href: "/family", label: "Family view" },
 ];
 
 export function AppHeader() {
   const path = usePathname();
-  const [status, setStatus] = useState<Status | null>(null);
-  const [down, setDown] = useState(false);
-
-  useEffect(() => {
-    api<Status>("/status").then(setStatus, () => setDown(true));
-  }, []);
+  const { status, down } = useStatus();
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur">
@@ -39,7 +33,7 @@ export function AppHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 font-mono text-[11px]">
-          {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red">Backend offline: run npm run dev</span>}
+          {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red">Ashwas is not reachable right now</span>}
           {status && (
             <>
               <span

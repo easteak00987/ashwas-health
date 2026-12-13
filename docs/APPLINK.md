@@ -2,7 +2,7 @@
 
 Ashwas uses Applink (hSenid, with Banglalink) for every contact with phones. All of it goes through one interface, `ApplinkClient` in `backend/app/applink/client.py`, with two implementations:
 
-- **Mock (`APPLINK_MODE=mock`, default):** outgoing messages go to the `outbox` table. The phone simulator (`/phone`) reads it and posts incoming SMS and USSD to the same webhook routes Applink would call. OTP codes are shown in the simulator. Subscriptions and charges are recorded in the database and the audit log; no money moves.
+- **Mock (`APPLINK_MODE=mock`, default):** outgoing messages go to the `outbox` table. The Try it page (`/try`) reads it and posts incoming SMS and USSD to the same webhook routes Applink would call. OTP codes are shown in the simulator. Subscriptions and charges are recorded in the database and the audit log; no money moves.
 - **Live (`APPLINK_MODE=live`):** HTTP calls to `APPLINK_BASE_URL` (`https://api.applink.com.bd`) with `APPLINK_APP_ID` and `APPLINK_API_KEY` (the API key Applink emails on approval; Applink's request field for it is named `password`). Request and response fields follow hSenid's published Applink contracts (the Applink skill, `hSenidMobileCPaaS/Applink-as-a-skill`, catalog v1.0.0). The client was run against that skill's validating mock Applink in its success, failure and unexpected-shape modes: 21 requests, none rejected. Automated tests run scenarios 2 and 5 through the live client against that mock (`backend/tests/test_live_applink.py`; they skip when the mock or Node.js is missing). It has **not** run against the real platform yet (no credentials). Step-by-step switch to the real platform: [GO_LIVE.md](GO_LIVE.md).
 
 ## APIs we use
@@ -26,9 +26,9 @@ Contract details the code follows: every request value is a JSON string; success
 
 | | Mock | Live |
 | --- | --- | --- |
-| Outgoing SMS / USSD | `outbox` table, shown in `/phone` | HTTP to Applink |
-| Incoming | `/phone` posts to the webhooks | Applink posts to the webhooks |
-| OTP | Code generated locally, shown in `/phone` | Applink sends the code |
+| Outgoing SMS / USSD | `outbox` table, shown in `/try` | HTTP to Applink |
+| Incoming | `/try` posts to the webhooks | Applink posts to the webhooks |
+| OTP | Code generated locally, shown in `/try` | Applink sends the code |
 | Subscription | `subscriptions` table, auto-active | Applink subscription status |
 | CaaS | Audit log entry only | Real charge |
 | Push USSD (`mt-init`) | Refused unless `APPLINK_USSD_PUSH_ENABLED=true` | Only if provisioned |

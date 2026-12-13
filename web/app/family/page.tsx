@@ -4,8 +4,8 @@ import { Check, Minus, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { DemoNotice } from "@/components/DemoNotice";
 import { SignIn, useMe } from "@/components/SignIn";
+import { useStatus } from "@/lib/status";
 import { SmsBubble } from "@/components/SmsBubble";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { api, post, type DoseStatus, type KaPatient, type KaPatientRow } from "@/lib/api";
@@ -25,6 +25,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "
 
 export default function FamilyPage() {
   const { me, refresh, signOut } = useMe();
+  const { status } = useStatus();
   const [patients, setPatients] = useState<KaPatientRow[] | null>(null);
   const [id, setId] = useState<number | null>(null);
   const [data, setData] = useState<KaPatient | null>(null);
@@ -84,15 +85,14 @@ export default function FamilyPage() {
           <div className="mx-auto max-w-md py-16 text-center">
             <h1 className="font-display text-3xl font-bold tracking-tight">Kemon Achen</h1>
             <p className="mt-3 text-muted">
-              Nobody is enrolled yet. In the <Link href="/phone" className="text-primary underline">phone simulator</Link>, play
-              scenario 5 to enrol Rahima with her son Karim, then come back here.
+              Nobody linked to your number is on Kemon Achen yet. It starts when the village doctor enrols your relative and they agree by SMS.
+              {status?.env === "sandbox" && <> To see it work, play scenario 5 in <Link href="/try" className="text-primary underline">Try it</Link>.</>}
             </p>
           </div>
         ) : (
           <FamilyView data={data} patients={patients} onPick={setId} onSummary={sendSummary} sending={sending} />
         )}
       </main>
-      <DemoNotice />
     </>
   );
 }

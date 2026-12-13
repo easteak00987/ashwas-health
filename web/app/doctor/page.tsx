@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { Inbox, LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { DemoNotice } from "@/components/DemoNotice";
+import { RulesFooter } from "@/components/doctor/RulesFooter";
+import { useStatus } from "@/lib/status";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
 import { Signals } from "@/components/doctor/Signals";
@@ -18,6 +19,7 @@ const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", ap
 
 export default function DoctorPage() {
   const { me: doctor, refresh, signOut } = useMe();
+  const { status } = useStatus();
   const [tab, setTab] = useState<Tab>("queue");
   const [cases, setCases] = useState<CaseRow[] | null>(null);
   const [filter, setFilter] = useState<"review" | "all">("review");
@@ -96,6 +98,9 @@ export default function DoctorPage() {
       <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
+          {status && !status.rules_signed_off && (
+            <span className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1 text-xs text-muted">Rules awaiting clinical sign-off</span>
+          )}
           <div role="tablist" aria-label="Dashboard" className="flex gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
             {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
@@ -134,8 +139,8 @@ export default function DoctorPage() {
               ) : shown.length === 0 ? (
                 <div className="grid place-items-center gap-2 rounded-[16px] border border-dashed border-line p-10 text-center text-muted">
                   <Inbox className="size-6" aria-hidden />
-                  <p>{filter === "review" ? "Nothing waiting for review." : "No cases yet."}</p>
-                  <p className="text-sm">Send a case from the <a href="/phone" className="text-primary underline">phone simulator</a>.</p>
+                  <p>{filter === "review" ? "No cases waiting. New AMBER cases appear here within seconds." : "No cases yet."}</p>
+                  {status?.env === "sandbox" && <p className="text-sm">Send one from <a href="/try" className="text-primary underline">Try it</a>.</p>}
                 </div>
               ) : (
                 <motion.ul layout className="grid gap-2">
@@ -171,7 +176,7 @@ export default function DoctorPage() {
           <AuditTable />
         )}
       </main>
-      <DemoNotice />
+      <RulesFooter status={status} />
 
       <div className="pointer-events-none fixed bottom-5 right-5 z-50 grid gap-2" aria-live="polite">
         <AnimatePresence>

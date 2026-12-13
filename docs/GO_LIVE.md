@@ -106,4 +106,4 @@ Do them in this order; each one proves the step before it. Watch the dashboard's
 
 ## Going back to the mock
 
-Set `APPLINK_MODE=mock` (and `DEMO_TIME_ACCELERATION=true`) and restart. The phone simulator at `/phone` works again.
+Set `APPLINK_MODE=mock` (and `DEMO_TIME_ACCELERATION=true`) and restart. The Try it page at `/try` works again.

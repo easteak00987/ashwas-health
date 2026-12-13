@@ -151,3 +151,17 @@ def test_live_mode_needs_real_credentials(monkeypatch, app_id, key, ok):
         with pytest.raises(RuntimeError, match="APPLINK_MODE=live"):
             with TestClient(app):
                 pass
+
+
+def test_production_refuses_to_start_without_its_safeguards(monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "SANDBOX", False)
+    monkeypatch.setattr(config, "APPLINK_MODE", "mock")
+    monkeypatch.setattr(config, "CLINICAL_RULES_SIGNED_OFF", False)
+    monkeypatch.setattr(config, "ALLOW_UNSIGNED_RULES", False)
+    monkeypatch.setattr(config, "FACILITIES_FILE", "no-such-file.json")
+    problems = " ".join(config.production_problems())
+    assert "APPLINK_MODE=live" in problems and "not signed off" in problems and "facility list" in problems
+    monkeypatch.setattr(config, "ALLOW_UNSIGNED_RULES", True)
+    assert "signed off" not in " ".join(config.production_problems())

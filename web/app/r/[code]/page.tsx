@@ -2,7 +2,6 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DemoNotice } from "@/components/DemoNotice";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { api, type CaseDetail } from "@/lib/api";
 import { patientLine, pretty } from "@/lib/format";
@@ -48,7 +47,6 @@ export default function ReferralPage() {
           </article>
         )}
       </main>
-      <DemoNotice />
     </>
   );
 }

@@ -33,8 +33,32 @@ APPLINK_APP_ID = env("APPLINK_APP_ID")
 APPLINK_API_KEY = env("APPLINK_API_KEY")
 APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS with the keyword in front
 APPLINK_USSD_PUSH_ENABLED = env("APPLINK_USSD_PUSH_ENABLED", "false").lower() == "true"
-DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'ashwas.db').as_posix()}")
+# The sandbox gets its own file by default; production must name its database explicitly.
+DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'ashwas_sandbox.db').as_posix()}" if SANDBOX else "")
+# Sandbox: fictional facilities. Production: the real list (see docs/DATA_SOURCES.md).
+FACILITIES_FILE = env("FACILITIES_FILE", "facilities.sandbox.json" if SANDBOX else "facilities.json")
+RULES_VERSION = (DATA_DIR / "rules" / "VERSION").read_text(encoding="utf-8").strip()
+# Set true only after a registered doctor has signed off this rule-set version.
+CLINICAL_RULES_SIGNED_OFF = env("CLINICAL_RULES_SIGNED_OFF", "false").lower() == "true"
+ALLOW_UNSIGNED_RULES = env("ALLOW_UNSIGNED_RULES", "false").lower() == "true"
 DEMO_TIME_ACCELERATION = env("DEMO_TIME_ACCELERATION", "true").lower() == "true"
+
+
+def production_problems() -> list[str]:
+    """Why APP_ENV=production cannot start. Each one is a deliberate stop, not a default to work around."""
+    if SANDBOX:
+        return []
+    problems = []
+    if APPLINK_MODE != "live":
+        problems.append("production runs only with APPLINK_MODE=live (the mock belongs to the sandbox)")
+    if not DATABASE_URL:
+        problems.append("DATABASE_URL is not set")
+    if not CLINICAL_RULES_SIGNED_OFF and not ALLOW_UNSIGNED_RULES:
+        problems.append(f"clinical rules v{RULES_VERSION} are not signed off by a registered doctor "
+                        "(set CLINICAL_RULES_SIGNED_OFF=true after sign-off, or ALLOW_UNSIGNED_RULES=true on purpose)")
+    if not (DATA_DIR / FACILITIES_FILE).exists():
+        problems.append(f"the facility list {FACILITIES_FILE} is missing")
+    return problems
 
 
 def live_config_problems() -> list[str]:

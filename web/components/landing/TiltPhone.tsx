@@ -2,6 +2,7 @@
 
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { useReducedMotion } from "./useReducedMotion";
+import { USSD_CODE } from "@/lib/status";
 
 // The one 3D spot on the page: a button phone that tilts toward the pointer, showing the Kemon Achen USSD menu.
 export function TiltPhone() {
@@ -35,7 +36,7 @@ export function TiltPhone() {
         <div className="relative h-[230px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]" style={{ transform: "translateZ(18px)" }}>
           <div className="dither absolute inset-0 opacity-70" />
           <div className="relative p-3 font-mono text-[13px] leading-relaxed text-ink">
-            <p className="text-[10px] uppercase tracking-[0.2em] text-ink/60">USSD *213#</p>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-ink/60">USSD {USSD_CODE}</p>
             <p className="mt-2">Ashwas Kemon Achen</p>
             <p>1 Reading (BP/Sugar)</p>
             <p>2 Amar oshudh</p>

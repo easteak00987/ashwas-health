@@ -22,6 +22,8 @@ MAX_BODY = 64 * 1024  # bytes; an SMS case is a few hundred
 async def lifespan(app: FastAPI):
     if problems := config.live_config_problems():
         raise RuntimeError("APPLINK_MODE=live, but " + "; ".join(problems) + ". Use APPLINK_MODE=mock until then.")
+    if problems := config.production_problems():
+        raise RuntimeError("APP_ENV=production, but " + "; ".join(problems) + ".")
     if config.SANDBOX:
         from app.db.seed import seed
 

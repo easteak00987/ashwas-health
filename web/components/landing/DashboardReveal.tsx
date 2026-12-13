@@ -45,8 +45,7 @@ export function DashboardReveal() {
         <span className="text-muted max-sm:hidden">Kemon Achen</span>
         <span className="text-muted max-sm:hidden">Audit log</span>
         <span className="ml-auto text-right text-xs leading-tight">
-          <span className="block font-medium">Dr. Nusrat Jahan (Demo doctor)</span>
-          <span className="font-mono text-muted">BMDC A-00000-DEMO</span>
+          <span className="block font-medium">Dr. Nusrat Jahan</span>
         </span>
       </div>
       <div className="grid gap-4 bg-paper p-4 md:grid-cols-[300px_1fr]">
@@ -69,7 +68,7 @@ export function DashboardReveal() {
           </div>
           <p className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Rule that fired</p>
           <p className="mt-1">Child with fast breathing (pneumonia sign); guideline first-line is amoxicillin, another antibiotic was planned</p>
-          <p className="text-xs text-muted">Guideline: WHO IMCI: fast breathing = pneumonia; give oral amoxicillin 5 days (demo)</p>
+          <p className="text-xs text-muted">Guideline: WHO IMCI: fast breathing = pneumonia; give oral amoxicillin 5 days</p>
           <p className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Plan the rules allow</p>
           <p className="font-mono text-[13px]">Napa 7.5 ml (180 mg) 3 bar 3 din</p>
           <p className="font-mono text-[13px]">Moxacil 9.5 ml (475 mg) 2 bar 5 din</p>

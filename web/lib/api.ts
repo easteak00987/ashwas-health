@@ -22,7 +22,7 @@ export type Verdict = "GREEN" | "AMBER" | "RED";
 
 export type OutMsg = { id: number; to: string; text: string; channel: "sms" | "flash" | "ussd" | "otp"; session_id: string | null; ussd_op: string | null; at: string };
 
-export type Status = { ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; env: "production" | "sandbox"; now: string; time_acceleration: boolean };
+export type Status = { ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; env: "production" | "sandbox"; rules_version: string; rules_signed_off: boolean; now: string; time_acceleration: boolean };
 
 export type Step = { who?: "vd" | "patient" | "family"; sms?: string; ussd?: string; action?: "approve" | "advance" | "summary"; hours?: number; note: string };
 export type Scenario = { id: string; title: string; steps: Step[] };

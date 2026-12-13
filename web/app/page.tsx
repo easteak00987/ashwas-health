@@ -83,8 +83,8 @@ export default function Home() {
               an MBBS doctor, danger signs go straight to hospital, and the family hears how their parent is doing.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <Link href="/phone" className="inline-flex min-h-12 items-center gap-2 rounded-[10px] bg-accent px-5 font-semibold text-ink hover:brightness-95">
-                Try the phone demo <ArrowRight className="size-4" aria-hidden />
+              <Link href="/try" className="inline-flex min-h-12 items-center gap-2 rounded-[10px] bg-accent px-5 font-semibold text-ink hover:brightness-95">
+                Try Ashwas <ArrowRight className="size-4" aria-hidden />
               </Link>
               <Link href="/doctor" className="inline-flex min-h-12 items-center rounded-[10px] border border-paper/25 px-5 text-paper hover:border-paper/60">
                 Open Ashwas Doctor
@@ -264,16 +264,12 @@ export default function Home() {
             <p className="mt-2"><em className="font-serif text-lg">Doctor er ashwas, poribarer ashwas.</em></p>
             <p className="mt-4 text-sm">An AppQuest 2.0 entry. Theme 2: Human Potential, Health &amp; Society.</p>
           </div>
-          <nav aria-label="Demo" className="grid content-start gap-2 text-sm">
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/50">Demo</span>
-            <Link href="/phone" className="hover:text-paper">Phone simulator</Link>
+          <nav aria-label="Product" className="grid content-start gap-2 text-sm">
+            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/50">Product</span>
+            <Link href="/try" className="hover:text-paper">Try Ashwas</Link>
             <Link href="/doctor" className="hover:text-paper">Ashwas Doctor</Link>
             <Link href="/family" className="hover:text-paper">Family view</Link>
           </nav>
-          <p className="text-sm">
-            Demo only. Every clinical rule, dose and guideline citation is a placeholder that a qualified doctor must verify against Bangladesh national
-            guidelines and WHO IMCI before any real use.
-          </p>
         </div>
       </footer>
     </>

@@ -6,7 +6,9 @@ import { SmsBubble } from "./SmsBubble";
 
 export type PhoneMsg = { key: string; text: string; out: boolean; time: string; channel: string; fresh?: boolean };
 export type UssdScreen = { session: string; text: string; final: boolean };
-export const USSD_CODE = "*213#"; // demo code: Applink assigns the real one
+import { USSD_CODE } from "@/lib/status";
+
+export { USSD_CODE };
 
 const KEYS = [
   ["1", ""], ["2", "abc"], ["3", "def"],

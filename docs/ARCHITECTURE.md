@@ -52,7 +52,7 @@ flowchart LR
   WEB["web (Next.js)<br/>/ · /doctor · /phone · /family · /r/code"] -- "/api/* (rewrite)" --> API
 ```
 
-In mock mode (the default) the Applink client writes outgoing messages to an `outbox` table. The phone simulator polls `/outbox` and posts incoming SMS and USSD to the same webhook routes Applink would call.
+In mock mode (the default) the Applink client writes outgoing messages to an `outbox` table. The Try it page polls `/outbox` and posts incoming SMS and USSD to the same webhook routes Applink would call.
 
 ## Ashwas Check: one SMS case
 
@@ -121,7 +121,7 @@ Next.js 16 (App Router), Tailwind v4 tokens in `app/globals.css`, Motion, GSAP +
 | --- | --- | --- |
 | `/` | Judges, partners | Landing page |
 | `/doctor` | MBBS doctor | Review queue, case detail, Kemon Achen patients, audit log |
-| `/phone` | Demo | Three button phones with SMS, Flash SMS and USSD, and a scenario player |
+| `/try` | Demo | Three button phones with SMS, Flash SMS and USSD, and a scenario player |
 | `/family` | Son or daughter | Week strip, check-ins, readings, alerts, summary |
 | `/r/<code>` | Receiving hospital | Read-only referral summary |
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { ButtonPhone, USSD_CODE, type PhoneMsg, type UssdScreen } from "@/components/ButtonPhone";
+import { SANDBOX_URL, useStatus } from "@/lib/status";
 import { api, post, type OutMsg, type ScenarioFile, type Step } from "@/lib/api";
 
 type Who = "vd" | "patient" | "family";
@@ -12,7 +13,29 @@ const WHO: Who[] = ["vd", "patient", "family"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hhmm = (iso: string) => iso.slice(11, 16);
 
-export default function PhonePage() {
+export default function TryPage() {
+  const { status } = useStatus();
+  if (status?.env !== "production") return <Player timeTravel={status?.time_acceleration ?? false} />;
+  return (
+    <>
+      <AppHeader />
+      <main className="mx-auto w-full max-w-xl flex-1 px-5 py-16">
+        <h1 className="font-display text-3xl font-bold tracking-tight">Try Ashwas</h1>
+        <p className="mt-3 text-muted">
+          Send a case from a button phone and see what Ashwas replies. The try-it version runs separately from the live service, so nothing you
+          send reaches a real patient.
+        </p>
+        {SANDBOX_URL && (
+          <a href={`${SANDBOX_URL}/try`} className="mt-6 inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-5 font-medium text-paper">
+            Open the try-it version
+          </a>
+        )}
+      </main>
+    </>
+  );
+}
+
+function Player({ timeTravel }: { timeTravel: boolean }) {
   const [file, setFile] = useState<ScenarioFile | null>(null);
   const [msgs, setMsgs] = useState<Record<string, PhoneMsg[]>>({});
   const [ussd, setUssd] = useState<Record<string, UssdScreen | null>>({});
@@ -154,10 +177,11 @@ export default function PhonePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="font-display text-3xl font-bold tracking-tight">
-                Phone simulator <em className="font-serif text-[1.1em] font-normal">on any phone.</em>
+                Try it <em className="font-serif text-[1.1em] font-normal">on any phone.</em>
               </h1>
               <p className="mt-1 max-w-2xl text-muted">
-                Three button phones talk to Ashwas through the mock Applink. Type an SMS, or play a demo scenario step by step. AMBER cases
+                Send a case from a button phone and see what Ashwas replies. This is a sandbox: nothing here reaches a real patient. Type an SMS,
+                or play a scenario step by step. AMBER cases
                 land in <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>. Once a patient is
                 enrolled in Kemon Achen, dial <code className="font-mono text-ink">{USSD_CODE}</code> on their phone for readings and medicines.
               </p>
@@ -186,11 +210,13 @@ export default function PhonePage() {
               <button onClick={playAll} disabled={done || playing || !!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40">
                 <Play className="size-4" aria-hidden /> Play all
               </button>
-              <button onClick={() => runStep({ action: "advance", hours: 24, note: "" })} disabled={playing} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40" title="Move the demo clock forward one day">
-                <FastForward className="size-4" aria-hidden /> +1 day
-              </button>
+              {timeTravel && (
+                <button onClick={() => runStep({ action: "advance", hours: 24, note: "" })} disabled={playing} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm disabled:opacity-40" title="Move the sandbox clock forward one day">
+                  <FastForward className="size-4" aria-hidden /> +1 day
+                </button>
+              )}
               <button onClick={reset} disabled={playing} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 text-sm text-muted hover:text-ink disabled:opacity-40">
-                <RotateCcw className="size-4" aria-hidden /> Reset demo
+                <RotateCcw className="size-4" aria-hidden /> Start over
               </button>
             </div>
             {scenario && (

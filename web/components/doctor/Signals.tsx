@@ -18,7 +18,7 @@ export function Signals() {
   }, []);
 
   if (!data) return <div className="mt-5 h-64 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" />;
-  if (!data.symptoms.length) return <p className="mt-8 text-muted">No cases in the last 5 weeks yet. Play a scenario in the phone simulator.</p>;
+  if (!data.symptoms.length) return <p className="mt-8 text-muted">No cases in the last 5 weeks yet.</p>;
 
   const s = data.symptoms.find((x) => x.name === pick) ?? data.symptoms[0];
   const max = Math.max(1, ...s.counts);
@@ -55,7 +55,7 @@ export function Signals() {
           ))}
           {!Object.keys(s.unions).length && <li className="text-muted">None this week.</li>}
         </ul>
-        <p className="mt-4 text-xs text-muted">Counts of cases, no patient details. Demo data only.</p>
+        <p className="mt-4 text-xs text-muted">Anonymous counts by union. No patient details.</p>
       </div>
     </section>
   );

@@ -1,13 +1,14 @@
-"""Referral directory (SAMPLE DATA): nearest facility for a village doctor's union."""
+"""Referral directory: nearest facility for a village doctor's union, from the file config.FACILITIES_FILE names."""
 import json
 from functools import lru_cache
 
+from app import config
 from app.config import DATA_DIR
 
 
 @lru_cache
 def data() -> dict:
-    return json.loads((DATA_DIR / "facilities.json").read_text(encoding="utf-8"))
+    return json.loads((DATA_DIR / config.FACILITIES_FILE).read_text(encoding="utf-8"))
 
 
 def facilities() -> list[dict]:

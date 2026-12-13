@@ -17,10 +17,11 @@ from app.auth import client_ip, require_role
 from app.config import DATA_DIR
 from app.applink.client import phone_from
 from app.conversation.sms import handle_sms
-from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, Facility, FamilyContact, Outbox, Patient,
+from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, FamilyContact, Outbox, Patient,
                            ReviewAction, RuleHitRow, Schedule, Subscription, User, VillageDoctor, Vital)
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
+from app.referral.directory import facilities
 from app.review import service as review
 from app.rules.engine import PlanItem
 
@@ -163,7 +164,8 @@ async def applink_notify(request: Request, s: Session = DB):
 @router.get("/status")
 def status():
     return {"ai": "live" if llm.available() else "fallback", "ai_provider": llm.provider(), "ai_model": llm.model(),
-            "applink": config.APPLINK_MODE, "env": config.APP_ENV, "now": clock.now().isoformat(timespec="seconds"),
+            "applink": config.APPLINK_MODE, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
+            "rules_signed_off": config.CLINICAL_RULES_SIGNED_OFF, "now": clock.now().isoformat(timespec="seconds"),
             "time_acceleration": config.SANDBOX and config.DEMO_TIME_ACCELERATION}
 
 
@@ -465,7 +467,7 @@ def get_case(case_id: int, s: Session) -> dict:
     msgs = s.scalars(select(CaseMessage).where(CaseMessage.case_id == c.id).order_by(CaseMessage.id)).all()
     actions = s.execute(select(ReviewAction, User).join(User, User.id == ReviewAction.doctor_id)
                         .where(ReviewAction.case_id == c.id)).all()
-    facility = s.get(Facility, c.facility_id) if c.facility_id else None
+    facility = next((f for f in facilities() if f["id"] == c.facility_id), None)  # from the configured list
     return {**case_row(c, vd), "extraction": c.extraction, "plan": c.plan, "notes": c.notes,
             "plan_text": [PlanItem(**i).text() for i in c.plan or []],
             "ai_summary": c.ai_summary, "draft_reply": c.draft_reply, "final_reply": c.final_reply,
@@ -475,7 +477,7 @@ def get_case(case_id: int, s: Session) -> dict:
                          for m in msgs],
             "review": [{"action": a.action, "doctor": d.name, "bmdc": d.bmdc, "text": a.reply_text,
                         "at": a.created_at.isoformat(timespec="seconds")} for a, d in actions],
-            "facility": {"name": facility.name, "phone": facility.phone, "type": facility.type} if facility else None}
+            "facility": {k: facility[k] for k in ("name", "phone", "type")} if facility else None}
 
 
 class ReviewBody(BaseModel):
