@@ -7,7 +7,7 @@ the weekly family summary.
 import re
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import audit, clock
@@ -141,6 +141,15 @@ def maybe_start(s: Session, p: Patient) -> None:
 
 # ---------- reminders and missed doses ----------
 
+def claim(s: Session, sc: Schedule, now: datetime) -> bool:
+    """Marks a pending dose as sent, atomically. True for exactly one caller, however many ticks race."""
+    done = s.execute(update(Schedule).where(Schedule.id == sc.id, Schedule.status == "pending")
+                     .values(status="sent", sent_at=now).execution_options(synchronize_session=False)).rowcount == 1
+    if done:
+        s.refresh(sc)
+    return done
+
+
 def tick(s: Session) -> None:
     """Send due reminders, mark missed doses, raise alerts, send Friday summaries. Called every minute and on demo time jumps."""
     now = clock.now()
@@ -154,8 +163,9 @@ def tick(s: Session) -> None:
         if latest[(sc.patient_id, sc.item_id)] is not sc:
             sc.status = "skipped"  # the demo clock jumped past it: remind only the most recent dose
             continue
+        if not claim(s, sc, now):
+            continue  # another tick already sent this dose
         p, it = s.get(Patient, sc.patient_id), s.get(PrescriptionItem, sc.item_id)
-        sc.status, sc.sent_at = "sent", now
         api.send_sms(p.phone, f"Kemon achen? Oshudh: {item_label(it, dose_only=True)}. {CHECKIN_MENU}", flash=True)
 
     for sc in s.scalars(select(Schedule).where(Schedule.status == "sent", Schedule.sent_at <= now - MISSED_AFTER)).all():

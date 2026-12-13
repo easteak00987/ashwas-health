@@ -28,6 +28,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  output: "standalone",
   async redirects() {
     return [{ source: "/phone", destination: "/try", permanent: true }];
   },

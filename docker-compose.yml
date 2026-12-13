@@ -1,0 +1,49 @@
+# Production-shaped stack: postgres, api, one reminder worker, web.
+# `docker compose up --build` with a filled-in .env (see .env.example). For the sandbox, set APP_ENV=sandbox
+# and APPLINK_MODE=mock in a separate .env and a separate database: never point the sandbox at production data.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ashwas
+      POSTGRES_USER: ashwas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ashwas -d ashwas"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://ashwas:${POSTGRES_PASSWORD}@postgres:5432/ashwas
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1}
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/status')"]
+      interval: 15s
+
+  worker:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    command: ["python", "-m", "app.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://ashwas:${POSTGRES_PASSWORD}@postgres:5432/ashwas
+    depends_on: { api: { condition: service_healthy } }  # the api has run the migrations
+    deploy: { replicas: 1 }
+
+  web:
+    build:
+      context: web
+      args:
+        BACKEND_URL: http://api:8000
+        NEXT_PUBLIC_USSD_CODE: ${NEXT_PUBLIC_USSD_CODE:-}
+        NEXT_PUBLIC_SANDBOX_URL: ${NEXT_PUBLIC_SANDBOX_URL:-}
+    depends_on: [api]
+    ports: ["3000:3000"]
+
+volumes:
+  pgdata:

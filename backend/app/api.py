@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import audit, auth, clock, config
@@ -162,8 +162,13 @@ async def applink_notify(request: Request, s: Session = DB):
 # ---------------------------------------------------------------- status (public, no data)
 
 @router.get("/status")
-def status():
-    return {"ai": "live" if llm.available() else "fallback", "ai_provider": llm.provider(), "ai_model": llm.model(),
+def status(response: Response, s: Session = DB):
+    try:
+        s.execute(text("select 1"))
+        db = "ok"
+    except Exception:
+        db, response.status_code = "down", 503
+    return {"database": db, "ai": "live" if llm.available() else "fallback", "ai_provider": llm.provider(), "ai_model": llm.model(),
             "applink": config.APPLINK_MODE, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
             "rules_signed_off": config.CLINICAL_RULES_SIGNED_OFF, "now": clock.now().isoformat(timespec="seconds"),
             "time_acceleration": config.SANDBOX and config.DEMO_TIME_ACCELERATION}

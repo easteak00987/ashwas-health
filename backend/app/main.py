@@ -1,4 +1,5 @@
 import logging
+import secrets
 import sys
 from contextlib import asynccontextmanager
 
@@ -9,10 +10,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, select
 
 from app import config
+from app.logs import request_id, setup_logging
 from app.api import demo, router
 from app.db.models import Base, User
 from app.db.session import engine, init_db, session
-from app.kemon_achen import service as kemon_achen
+from app.worker import reminder_tick
 
 log = logging.getLogger("ashwas")
 MAX_BODY = 64 * 1024  # bytes; an SMS case is a few hundred
@@ -33,23 +35,17 @@ async def lifespan(app: FastAPI):
         with session() as s:
             if not s.scalar(select(User.id).limit(1)):  # fresh clone: load the sandbox data
                 seed()
-    else:
-        if schema_outdated():  # real data: never wipe it
-            raise RuntimeError("database schema is out of date; migrate it before starting")
-        init_db()
+    elif schema_outdated() or tables_missing():  # real data: never create_all, never wipe
+        raise RuntimeError("the database schema is not current: run `uv run alembic upgrade head` first")
     scheduler = None
-    if "pytest" not in sys.modules:  # tests call tick() themselves
+    # Production sends reminders from one separate worker (python -m app.worker), never from each API worker.
+    if config.SANDBOX and "pytest" not in sys.modules:  # tests call tick() themselves
         scheduler = BackgroundScheduler()
         scheduler.add_job(reminder_tick, "interval", seconds=60)
         scheduler.start()
     yield
     if scheduler:
         scheduler.shutdown(wait=False)
-
-
-def reminder_tick() -> None:
-    with session() as s:
-        kemon_achen.tick(s)
 
 
 def schema_outdated() -> bool:
@@ -62,17 +58,28 @@ def schema_outdated() -> bool:
     return False
 
 
+def tables_missing() -> bool:
+    insp = inspect(engine)
+    return any(not insp.has_table(t.name) for t in Base.metadata.sorted_tables)
+
+
 def create_app() -> FastAPI:
+    setup_logging()
     app = FastAPI(title="Ashwas backend", version="0.1.0", lifespan=lifespan,
                   docs_url="/docs" if config.SANDBOX else None, redoc_url=None, openapi_url="/openapi.json" if config.SANDBOX else None)
     app.add_middleware(CORSMiddleware, allow_origins=[config.SITE_URL], allow_credentials=True,
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
     @app.middleware("http")
-    async def body_limit(request: Request, call_next):
+    async def body_limit_and_request_id(request: Request, call_next):
+        rid = request.headers.get("x-request-id", "")[:64] or secrets.token_hex(8)
+        request_id.set(rid)
         if int(request.headers.get("content-length") or 0) > MAX_BODY:
-            return JSONResponse({"detail": "Request too large."}, status_code=413)
-        return await call_next(request)
+            response = JSONResponse({"detail": "Request too large."}, status_code=413)
+        else:
+            response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        return response
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception):
