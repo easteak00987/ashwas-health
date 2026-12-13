@@ -1,5 +1,6 @@
 """REST API for the web app (doctor dashboard, phone simulator, family view) and Applink webhooks."""
 import json
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -12,8 +13,9 @@ from app.ai import llm
 from app.config import DATA_DIR
 from app.applink.client import phone_from
 from app.conversation.sms import handle_sms
-from app.db.models import (AuditLog, Case, CaseMessage, Doctor, Facility, Outbox, ReviewAction, RuleHitRow,
-                           VillageDoctor)
+from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, Doctor, Facility, FamilyContact, Outbox,
+                           Patient, Prescription, ReviewAction, RuleHitRow, Schedule, VillageDoctor, Vital)
+from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
 from app.review import service as review
 from app.rules.engine import PlanItem
@@ -40,6 +42,19 @@ async def sms_receive(request: Request, s: Session = DB):
     if not phone or not text:
         raise HTTPException(400, "need sourceAddress/from and message/text")
     handle_sms(s, phone, text)
+    return {"statusCode": "S1000", "statusDetail": "Success"}
+
+
+@router.post("/applink/ussd/receive")
+async def ussd_receive(request: Request, s: Session = DB):
+    """Applink MO USSD. TODO(applink-docs): confirm field names; the simulator sends {sessionId, from, text}."""
+    b = await _body(request)
+    phone = phone_from(str(b.get("sourceAddress") or b.get("from") or ""))
+    session_id = str(b.get("sessionId") or "")
+    if not phone or not session_id:
+        raise HTTPException(400, "need sourceAddress/from and sessionId")
+    kemon_achen.handle_ussd(s, session_id, phone, str(b.get("message") or b.get("text") or ""))
+    s.commit()
     return {"statusCode": "S1000", "statusDetail": "Success"}
 
 
@@ -81,6 +96,98 @@ def demo_reset():
 
     seed()
     return {"ok": True}
+
+
+class AdvanceBody(BaseModel):
+    hours: float = 24
+
+
+@router.post("/demo/advance")
+def demo_advance(body: AdvanceBody, s: Session = DB):
+    """Fast-forward the demo clock and run the reminder job, so a day of Kemon Achen plays in a second."""
+    if not config.DEMO_TIME_ACCELERATION:
+        raise HTTPException(403, "DEMO_TIME_ACCELERATION is off")
+    now = clock.advance(body.hours)
+    audit.log(s, "system", f"demo clock advanced {body.hours:g} h to {now:%a %d %b %H:%M}")
+    kemon_achen.tick(s)
+    return {"now": now.isoformat(timespec="seconds")}
+
+
+# ---------------------------------------------------------------- Kemon Achen
+
+class SummaryBody(BaseModel):
+    patient_phone: str | None = None
+    patient_id: int | None = None
+
+
+@router.post("/kemon/summary")
+def kemon_summary(body: SummaryBody, s: Session = DB):
+    p = s.get(Patient, body.patient_id) if body.patient_id else s.scalar(select(Patient).where(Patient.phone == body.patient_phone))
+    if not p or not p.enrolled:
+        raise HTTPException(404, "no enrolled patient")
+    text = kemon_achen.send_weekly(s, p)
+    s.commit()
+    return {"text": text}
+
+
+def adherence(s: Session, p: Patient, days: int = 7) -> tuple[int, int]:
+    now = clock.now()
+    sc = s.scalars(select(Schedule).where(Schedule.patient_id == p.id, Schedule.due_at <= now,
+                                          Schedule.due_at >= now - timedelta(days=days),
+                                          Schedule.status.in_(["sent", "taken", "missed"]))).all()
+    return sum(1 for x in sc if x.status == "taken"), len(sc)
+
+
+@router.get("/kemon/patients")
+def kemon_patients(s: Session = DB):
+    out = []
+    for p in s.scalars(select(Patient).order_by(Patient.id.desc())):
+        vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
+        taken, due = adherence(s, p)
+        last = s.scalar(select(Checkin).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()))
+        alerts = s.scalars(select(Alert).where(Alert.patient_id == p.id, Alert.level.in_(["RED", "AMBER"]))
+                           .order_by(Alert.id.desc())).all()
+        out.append({"id": p.id, "name": p.name, "phone": p.phone, "enrolled": p.enrolled, "age_years": p.age_years,
+                    "village_doctor": vd.name if vd else None, "family": [f.phone for f in kemon_achen.family(s, p)],
+                    "taken": taken, "due": due,
+                    "last_checkin": {"category": last.category, "at": last.created_at.isoformat(timespec="seconds")} if last else None,
+                    "last_alert": {"level": alerts[0].level, "text": alerts[0].text, "at": alerts[0].created_at.isoformat(timespec="seconds")} if alerts else None})
+    return out
+
+
+@router.get("/kemon/patients/{patient_id}")
+def kemon_patient(patient_id: int, s: Session = DB):
+    p = s.get(Patient, patient_id)
+    if not p:
+        raise HTTPException(404, "no such patient")
+    now = clock.now()
+    start = (now - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    scheds = s.scalars(select(Schedule).where(Schedule.patient_id == p.id, Schedule.due_at >= start,
+                                              Schedule.due_at < start + timedelta(days=7)).order_by(Schedule.due_at)).all()
+    week = []
+    for d in range(7):
+        day = start + timedelta(days=d)
+        doses = [{"at": x.due_at.isoformat(timespec="minutes"), "status": x.status if x.due_at <= now or x.status != "pending" else "upcoming"}
+                 for x in scheds if x.due_at.date() == day.date()]
+        week.append({"date": day.date().isoformat(), "doses": doses})
+    rx = kemon_achen.active_prescription(s, p)
+    taken, due = adherence(s, p)
+    summary = kemon_achen.latest_summary(s, p)
+    iso = lambda d: d.isoformat(timespec="seconds")
+    return {
+        "patient": {"id": p.id, "name": p.name, "phone": p.phone, "age_years": p.age_years, "enrolled": p.enrolled},
+        "family": [{"name": f.name, "phone": f.phone} for f in kemon_achen.family(s, p)],
+        "medicines": [kemon_achen.item_label(it) for it in kemon_achen.items_of(s, rx)] if rx else [],
+        "adherence": {"taken": taken, "due": due}, "week": week, "now": iso(now),
+        "checkins": [{"answer": c.answer, "category": c.category, "at": iso(c.created_at)} for c in
+                     s.scalars(select(Checkin).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()).limit(10))],
+        "readings": [{"kind": v.kind, "value1": v.value1, "value2": v.value2, "verdict": v.verdict, "at": iso(v.created_at)} for v in
+                     s.scalars(select(Vital).where(Vital.patient_id == p.id).order_by(Vital.id.desc()).limit(10))],
+        "alerts": [{"level": a.level, "text": a.text, "to": a.to_phone, "at": iso(a.created_at)} for a in
+                   s.scalars(select(Alert).where(Alert.patient_id == p.id, Alert.level.in_(["RED", "AMBER"]))
+                             .order_by(Alert.id.desc()).limit(10))],
+        "summary": {"text": summary.text, "at": iso(summary.created_at)} if summary else None,
+    }
 
 
 # ---------------------------------------------------------------- doctor dashboard

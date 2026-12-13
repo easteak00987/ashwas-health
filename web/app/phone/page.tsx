@@ -4,7 +4,7 @@ import { ChevronRight, FastForward, Play, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { ButtonPhone, type PhoneMsg } from "@/components/ButtonPhone";
+import { ButtonPhone, USSD_CODE, type PhoneMsg, type UssdScreen } from "@/components/ButtonPhone";
 import { api, post, type CaseRow, type Doctor, type OutMsg, type ScenarioFile, type Step } from "@/lib/api";
 
 type Who = "vd" | "patient" | "family";
@@ -15,6 +15,8 @@ const hhmm = (iso: string) => iso.slice(11, 16);
 export default function PhonePage() {
   const [file, setFile] = useState<ScenarioFile | null>(null);
   const [msgs, setMsgs] = useState<Record<string, PhoneMsg[]>>({});
+  const [ussd, setUssd] = useState<Record<string, UssdScreen | null>>({});
+  const ussdSessions = useRef<Record<string, string>>({}); // phone -> open session id
   const [busy, setBusy] = useState<Who | null>(null);
   const [scenarioId, setScenarioId] = useState("green");
   const [stepIdx, setStepIdx] = useState(0);
@@ -30,10 +32,16 @@ export default function PhonePage() {
     loaded.current = true;
     if (!fresh.length) return;
     lastId.current = fresh[fresh.length - 1].id;
+    for (const m of fresh) {
+      if (m.channel === "ussd" && live && m.session_id && ussdSessions.current[m.to] === m.session_id) {
+        setUssd((u) => ({ ...u, [m.to]: { session: m.session_id!, text: m.text, final: m.ussd_op === "mt-fin" } }));
+      }
+    }
     setMsgs((prev) => {
       const next = { ...prev };
-      for (const m of fresh) {
+      for (const m of fresh.filter((x) => x.channel !== "ussd")) {
         if (m.channel === "otp") otps.current[m.to] = m.text.match(/\d{4}/)?.[0] ?? "";
+        if (next[m.to]?.some((x) => x.key === `in-${m.id}`)) continue; // overlapping polls return the same rows
         next[m.to] = [...(next[m.to] ?? []), { key: `in-${m.id}`, text: m.text, out: false, time: hhmm(m.at), channel: m.channel, fresh: live }];
       }
       return next;
@@ -47,9 +55,29 @@ export default function PhonePage() {
     return () => clearInterval(t);
   }, [poll]);
 
+  async function ussdSend(who: Who, text: string) {
+    if (!file) return;
+    const number = file.phones[who].number;
+    try {
+      await post("/applink/ussd/receive", { sessionId: ussdSessions.current[number], from: number, text });
+      await poll();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  function ussdClose(number: string) {
+    delete ussdSessions.current[number];
+    setUssd((u) => ({ ...u, [number]: null }));
+  }
+
   async function sendSms(who: Who, text: string) {
     if (!file) return;
     const number = file.phones[who].number;
+    if (/^\*[\d*]+#$/.test(text)) {
+      ussdSessions.current[number] = `sim-${number}-${Date.now()}`;
+      return ussdSend(who, "");
+    }
     setBusy(who);
     setError("");
     const now = new Date().toTimeString().slice(0, 5);
@@ -113,6 +141,8 @@ export default function PhonePage() {
     await post("/demo/reset");
     lastId.current = 0;
     otps.current = {};
+    ussdSessions.current = {};
+    setUssd({});
     setMsgs({});
     setStepIdx(0);
     setError("");
@@ -131,7 +161,8 @@ export default function PhonePage() {
               </h1>
               <p className="mt-1 max-w-2xl text-muted">
                 Three button phones talk to Ashwas through the mock Applink. Type an SMS, or play a demo scenario step by step. AMBER cases
-                land in <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>.
+                land in <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>. Once a patient is
+                enrolled in Kemon Achen, dial <code className="font-mono text-ink">{USSD_CODE}</code> on their phone for readings and medicines.
               </p>
             </div>
           </div>
@@ -197,6 +228,9 @@ export default function PhonePage() {
                   busy={busy === w}
                   highlight={step?.who === w}
                   onSend={(t) => sendSms(w, t)}
+                  ussd={ussd[file.phones[w].number]}
+                  onUssd={(t) => ussdSend(w, t)}
+                  onUssdClose={() => ussdClose(file.phones[w].number)}
                 />
               ))}
           </div>

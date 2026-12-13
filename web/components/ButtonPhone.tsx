@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { SmsBubble } from "./SmsBubble";
 
 export type PhoneMsg = { key: string; text: string; out: boolean; time: string; channel: string; fresh?: boolean };
+export type UssdScreen = { session: string; text: string; final: boolean };
+export const USSD_CODE = "*213#"; // demo code: Applink assigns the real one
 
 const KEYS = [
   ["1", ""], ["2", "abc"], ["3", "def"],
@@ -15,12 +17,14 @@ const KEYS = [
 
 // An illustrated, unbranded button phone. Its LCD screen shows the SMS thread; the keypad types digits.
 export function ButtonPhone({
-  label, name, number, messages, onSend, busy, highlight,
+  label, name, number, messages, onSend, busy, highlight, ussd, onUssd, onUssdClose,
 }: {
   label: string; name: string; number: string; messages: PhoneMsg[];
   onSend: (text: string) => Promise<void> | void; busy?: boolean; highlight?: boolean;
+  ussd?: UssdScreen | null; onUssd?: (text: string) => void; onUssdClose?: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [ussdDraft, setUssdDraft] = useState("");
   const [flash, setFlash] = useState<PhoneMsg | null>(null);
   const seen = useRef(new Set<string>());
   const screen = useRef<HTMLDivElement>(null);
@@ -90,13 +94,44 @@ export function ButtonPhone({
               ref={input}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Type SMS…"
+              placeholder={`SMS, or dial ${USSD_CODE}`}
               className="min-w-0 flex-1 bg-transparent font-mono text-[12.5px] text-ink placeholder:text-ink/45 focus:outline-none"
             />
             <button type="submit" disabled={busy || !draft.trim()} className="rounded-md bg-ink px-2 py-0.5 font-mono text-[11px] text-paper disabled:opacity-40">
               Send
             </button>
           </form>
+
+          {ussd && (
+            <div role="dialog" aria-label="USSD menu" className="absolute inset-0 z-10 flex flex-col bg-[#dfe6d3] p-3 text-ink">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ink/60">USSD</span>
+              <p className="mt-2 flex-1 whitespace-pre-line font-mono text-[14px] leading-snug">{ussd.text}</p>
+              {ussd.final ? (
+                <button autoFocus onClick={onUssdClose} className="min-h-11 rounded-lg bg-ink font-mono text-sm text-paper">OK</button>
+              ) : (
+                <form
+                  className="flex gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!ussdDraft.trim()) return;
+                    onUssd?.(ussdDraft.trim());
+                    setUssdDraft("");
+                  }}
+                >
+                  <label className="sr-only" htmlFor={`ussd-${number}`}>USSD reply</label>
+                  <input
+                    id={`ussd-${number}`}
+                    autoFocus
+                    value={ussdDraft}
+                    onChange={(e) => setUssdDraft(e.target.value)}
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink/30 bg-white/60 px-2 font-mono text-sm"
+                  />
+                  <button type="submit" className="min-h-11 rounded-lg bg-ink px-3 font-mono text-sm text-paper">Send</button>
+                  <button type="button" onClick={onUssdClose} className="min-h-11 rounded-lg px-2 font-mono text-sm text-ink/70">Cancel</button>
+                </form>
+              )}
+            </div>
+          )}
 
           <AnimatePresence>
             {flash && (
@@ -138,8 +173,11 @@ export function ButtonPhone({
               type="button"
               aria-label={`Key ${k}`}
               onClick={() => {
-                setDraft((d) => d + k);
-                input.current?.focus();
+                if (ussd && !ussd.final) setUssdDraft((d) => d + k);
+                else {
+                  setDraft((d) => d + k);
+                  input.current?.focus();
+                }
               }}
               className="flex h-9 flex-col items-center justify-center rounded-[14px] bg-gradient-to-b from-[#2b3d35] to-[#1d2a24] text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] active:translate-y-px"
             >

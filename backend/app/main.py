@@ -1,14 +1,16 @@
+import sys
 from contextlib import asynccontextmanager
 
+from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
+from sqlalchemy import inspect
 
 from app import config
 from app.api import router
-from sqlalchemy import inspect
-
 from app.db.models import Base, Doctor
 from app.db.session import engine, init_db, session
 from app.db.seed import seed
+from app.kemon_achen import service as kemon_achen
 
 
 @asynccontextmanager
@@ -19,7 +21,19 @@ async def lifespan(app: FastAPI):
     with session() as s:
         if not s.query(Doctor).first():  # fresh clone: load the demo data
             seed()
+    scheduler = None
+    if "pytest" not in sys.modules:  # tests call tick() themselves
+        scheduler = BackgroundScheduler()
+        scheduler.add_job(reminder_tick, "interval", seconds=60)
+        scheduler.start()
     yield
+    if scheduler:
+        scheduler.shutdown(wait=False)
+
+
+def reminder_tick() -> None:
+    with session() as s:
+        kemon_achen.tick(s)
 
 
 def schema_outdated() -> bool:

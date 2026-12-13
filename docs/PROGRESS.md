@@ -13,8 +13,10 @@
 
 - M6 Ashwas Doctor dashboard `/doctor`: demo doctor sign-in, review queue (RED → AMBER → GREEN, "Needs review" / "All cases"), case detail (patient line, danger signs, symptoms, vitals, the original SMS, AI summary, planned drugs with brand → generic, every rule fired with its guideline, the plan the rules allow, editable draft with SMS-part counter, Approve / Edit / Escalate to RED with confirmation), per-case audit trail, global audit log tab, toasts, demo clinical notice in the footer. Scenario 2 is fully demoable.
 
+- M7 Kemon Achen: `KA <patient> <family> [name]` after a final plan → OTP consent from the patient → family welcome + mock subscription → `DISP OK` (or `DISP <names>`) records what was dispensed → Flash SMS reminders at dose times (APScheduler every minute, plus `POST /demo/advance` to fast-forward). Replies `3` taken / `1` fine / `2` symptom menu; chest pain or breathlessness → RED to patient, family and village doctor; other symptoms → AMBER to family and village doctor. Two missed doses in a row → family; 2 days without any reply → village doctor. USSD (`*213#` in the simulator): BP / sugar readings checked by the vitals rules, "Amar oshudh", check-in. Weekly family summary (Friday evening, or "Send summary now", or family texts SUMMARY). `/family` view and a Kemon Achen tab in the dashboard. Scenario 5 runs end to end (test_kemon_achen.py).
+
 ## Next
-- M7 Kemon Achen.
+- M8 Landing page.
 
 ## Decisions
 - Python deps managed with `uv` (`backend/pyproject.toml`, non-packaged app). Python 3.11+.
@@ -45,6 +47,12 @@
 
 - Doctor "login" is a demo picker stored in the browser (localStorage); real authentication is out of scope for the hackathon MVP.
 - The Kemon Achen patients list on the dashboard is added together with M7, where the data exists.
+
+- Reminder times: once a day 09:00; twice 09:00/21:00; three times 08:00/14:00/21:00; four times 08/12/16/21. A dose with no reply 6 hours after its reminder counts as missed.
+- When the demo clock jumps past several doses, only the latest is reminded; the earlier ones are marked "skipped" (not "missed"), so time jumps do not trigger false alerts.
+- The "2 kharap" symptom menu goes by SMS, because push USSD (`mt-init`) may not be provisioned; the same menu is in the USSD check-in.
+- The demo USSD code `*213#` is a placeholder: Applink assigns the real code.
+- Weekly summaries are stored as `alerts` rows with level SUMMARY (no extra table).
 
 ## Needs the team
 - An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.

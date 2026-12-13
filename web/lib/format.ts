@@ -18,3 +18,8 @@ export function ago(iso: string, now = Date.now()): string {
   const h = Math.round(mins / 60);
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
+
+export const CHECKIN_LABEL: Record<string, string> = {
+  taken: "Took the medicine", fine: "Feeling fine", unwell: "Not feeling well", dizziness: "Dizzy (matha ghora)",
+  chest_pain: "Chest pain", fever: "Fever", breathless: "Short of breath", other: "Something else",
+};

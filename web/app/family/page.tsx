@@ -1,0 +1,228 @@
+"use client";
+
+import { Check, Minus, Send, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { AppHeader } from "@/components/AppHeader";
+import { DemoNotice } from "@/components/DemoNotice";
+import { SmsBubble } from "@/components/SmsBubble";
+import { VerdictBadge } from "@/components/VerdictBadge";
+import { api, post, type DoseStatus, type KaPatient, type KaPatientRow } from "@/lib/api";
+import { CHECKIN_LABEL } from "@/lib/format";
+
+const DOSE: Record<DoseStatus, { label: string; cls: string; Icon?: typeof Check }> = {
+  taken: { label: "Taken", cls: "bg-primary text-paper", Icon: Check },
+  missed: { label: "No reply", cls: "border-2 border-ink/70 text-ink", Icon: X },
+  sent: { label: "Reminder sent", cls: "border-2 border-dashed border-primary text-primary" },
+  pending: { label: "Reminder sent", cls: "border-2 border-dashed border-primary text-primary" },
+  skipped: { label: "Not sent", cls: "bg-line text-muted", Icon: Minus },
+  upcoming: { label: "Upcoming", cls: "border border-line text-muted" },
+};
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short" });
+const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+export default function FamilyPage() {
+  const [patients, setPatients] = useState<KaPatientRow[] | null>(null);
+  const [id, setId] = useState<number | null>(null);
+  const [data, setData] = useState<KaPatient | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const ps = (await api<KaPatientRow[]>("/kemon/patients")).filter((p) => p.enrolled);
+      setPatients(ps);
+      const pid = id ?? ps[0]?.id;
+      if (pid) setData(await api<KaPatient>(`/kemon/patients/${pid}`));
+      setError("");
+    } catch (e) {
+      setError(String(e));
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function sendSummary() {
+    if (!data) return;
+    setSending(true);
+    try {
+      await post("/kemon/summary", { patient_id: data.patient.id });
+      await load();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      <AppHeader />
+      <main className="mx-auto w-full max-w-[880px] flex-1 px-5 py-8">
+        {error && <p role="alert" className="mb-4 text-sm text-verdict-red">Cannot reach Ashwas: {error}</p>}
+        {patients === null ? (
+          <div className="h-64 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" />
+        ) : !patients.length || !data ? (
+          <div className="mx-auto max-w-md py-16 text-center">
+            <h1 className="font-display text-3xl font-bold tracking-tight">Kemon Achen</h1>
+            <p className="mt-3 text-muted">
+              Nobody is enrolled yet. In the <Link href="/phone" className="text-primary underline">phone simulator</Link>, play
+              scenario 5 to enrol Rahima with her son Karim, then come back here.
+            </p>
+          </div>
+        ) : (
+          <FamilyView data={data} patients={patients} onPick={setId} onSummary={sendSummary} sending={sending} />
+        )}
+      </main>
+      <DemoNotice />
+    </>
+  );
+}
+
+function FamilyView({ data, patients, onPick, onSummary, sending }: {
+  data: KaPatient; patients: KaPatientRow[]; onPick: (id: number) => void; onSummary: () => void; sending: boolean;
+}) {
+  const { patient, adherence } = data;
+  const today = data.now.slice(0, 10);
+  return (
+    <div className="grid gap-6">
+      <section className="relative overflow-hidden rounded-[20px] bg-ink px-6 py-7 text-paper">
+        <div className="dither-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
+        <div className="relative">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Kemon Achen · family view</p>
+          <h1 className="mt-2 font-display text-4xl font-bold tracking-tight">
+            Kemon achen, <em className="font-serif font-normal">{patient.name}?</em>
+          </h1>
+          <p className="mt-3 text-lg text-paper/80">
+            {adherence.due ? (
+              <>Took <strong className="text-paper">{adherence.taken} of {adherence.due}</strong> reminded doses in the last 7 days.</>
+            ) : (
+              <>Reminders start at the next dose time.</>
+            )}
+          </p>
+          {patients.length > 1 && (
+            <label className="mt-4 flex items-center gap-2 text-sm text-paper/70">
+              Showing
+              <select value={patient.id} onChange={(e) => onPick(Number(e.target.value))} className="min-h-11 rounded-[10px] bg-white/10 px-3 text-paper">
+                {patients.map((p) => <option key={p.id} value={p.id} className="text-ink">{p.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      </section>
+
+      <section aria-labelledby="week-h" className="rounded-[16px] border border-line bg-white p-5">
+        <h2 id="week-h" className="font-display text-lg font-semibold">This week</h2>
+        <ol className="mt-4 grid grid-cols-7 gap-1.5 text-center">
+          {data.week.map((d) => (
+            <li key={d.date} className={`rounded-xl px-1 py-2 ${d.date === today ? "bg-primary-soft" : ""}`}>
+              <span className="block text-xs font-medium text-muted">{day(d.date)}</span>
+              <span className="mt-2 flex min-h-8 flex-col items-center gap-1.5">
+                {d.doses.map((dose) => {
+                  const st = DOSE[dose.status];
+                  return (
+                    <span key={dose.at} title={`${dose.at.slice(11, 16)}: ${st.label}`} className={`grid size-7 place-items-center rounded-full ${st.cls}`}>
+                      {st.Icon && <st.Icon className="size-3.5" aria-hidden />}
+                      <span className="sr-only">{dose.at.slice(11, 16)} {st.label}</span>
+                    </span>
+                  );
+                })}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-label="Legend">
+          {(["taken", "missed", "sent", "upcoming"] as DoseStatus[]).map((k) => (
+            <li key={k} className="flex items-center gap-1.5">
+              <span className={`size-3.5 rounded-full ${DOSE[k].cls}`} aria-hidden /> {DOSE[k].label}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <section aria-labelledby="sum-h" className="rounded-[16px] border border-line bg-white p-5">
+          <div className="flex items-center gap-2">
+            <h2 id="sum-h" className="font-display text-lg font-semibold">Weekly summary</h2>
+            <span className="rounded bg-ink px-1 font-mono text-[10px] text-paper">AI</span>
+          </div>
+          {data.summary ? (
+            <>
+              <div className="mt-3 rounded-xl bg-[#e7ecdf] p-2"><SmsBubble text={data.summary.text} /></div>
+              <p className="mt-1 text-xs text-muted">Sent by SMS {when(data.summary.at)}</p>
+            </>
+          ) : (
+            <p className="mt-3 text-muted">The summary comes by SMS every Friday evening.</p>
+          )}
+          <button onClick={onSummary} disabled={sending} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm hover:border-primary disabled:opacity-50">
+            <Send className="size-4" aria-hidden /> {sending ? "Sending…" : "Send summary now"}
+          </button>
+        </section>
+
+        <section aria-labelledby="alerts-h" className="rounded-[16px] border border-line bg-white p-5">
+          <h2 id="alerts-h" className="font-display text-lg font-semibold">Alerts</h2>
+          {data.alerts.length ? (
+            <ul className="mt-3 grid gap-3">
+              {data.alerts.filter((a, i, all) => all.findIndex((b) => b.text === a.text) === i).slice(0, 4).map((a) => (
+                <li key={a.at + a.text} className="grid gap-1">
+                  <span className="flex items-center gap-2">
+                    <VerdictBadge verdict={a.level} size="sm" label={a.level === "RED" ? "Go to hospital" : "Check in"} />
+                    <span className="text-xs text-muted">{when(a.at)}</span>
+                  </span>
+                  <p className="text-sm">{a.text}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-muted">No alerts. You get an SMS if a dose is missed twice or {patient.name} feels unwell.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="ci-h" className="rounded-[16px] border border-line bg-white p-5">
+          <h2 id="ci-h" className="font-display text-lg font-semibold">Recent check-ins</h2>
+          {data.checkins.length ? (
+            <ul className="mt-3 divide-y divide-line">
+              {data.checkins.slice(0, 6).map((c) => (
+                <li key={c.at + c.answer} className="flex items-baseline justify-between gap-3 py-2">
+                  <span>{CHECKIN_LABEL[c.category] ?? c.category}</span>
+                  <span className="shrink-0 text-xs text-muted">{when(c.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-muted">No replies yet.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="rd-h" className="rounded-[16px] border border-line bg-white p-5">
+          <h2 id="rd-h" className="font-display text-lg font-semibold">Readings and medicines</h2>
+          {data.readings.length ? (
+            <ul className="mt-3 grid gap-2">
+              {data.readings.slice(0, 4).map((r) => (
+                <li key={r.at} className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm">{r.kind === "bp" ? `BP ${r.value1}/${r.value2}` : `Sugar ${r.value1} mmol/L`}</span>
+                  <span className="flex items-center gap-2">
+                    {r.verdict !== "GREEN" && <VerdictBadge verdict={r.verdict} size="sm" label={r.verdict === "RED" ? "Danger" : "High"} />}
+                    <span className="text-xs text-muted">{when(r.at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">{patient.name} can enter BP or sugar from any phone by USSD.</p>
+          )}
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Medicines</h3>
+          <ul className="mt-2 grid gap-1 font-mono text-[13px]">
+            {data.medicines.map((m) => <li key={m}>{m}</li>)}
+            {!data.medicines.length && <li className="font-sans text-sm text-muted">Waiting for the village doctor to confirm what was given.</li>}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}

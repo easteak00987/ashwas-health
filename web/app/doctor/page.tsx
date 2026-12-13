@@ -7,10 +7,11 @@ import { AppHeader } from "@/components/AppHeader";
 import { DemoNotice } from "@/components/DemoNotice";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
-import { api, type AuditRow, type CaseRow, type Doctor } from "@/lib/api";
-import { ago, patientLine, pretty } from "@/lib/format";
+import { api, type AuditRow, type CaseRow, type Doctor, type KaPatientRow } from "@/lib/api";
+import { CHECKIN_LABEL, ago, patientLine, pretty } from "@/lib/format";
 
-type Tab = "queue" | "audit";
+type Tab = "queue" | "kemon" | "audit";
+const TAB_LABEL: Record<Tab, string> = { queue: "Review queue", kemon: "Kemon Achen", audit: "Audit log" };
 const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", approved: "Approved", green: "Sent", red: "Referred" };
 
 export default function DoctorPage() {
@@ -91,9 +92,9 @@ export default function DoctorPage() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight">Ashwas Doctor</h1>
           <div role="tablist" aria-label="Dashboard" className="flex gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
-            {(["queue", "audit"] as Tab[]).map((t) => (
+            {(["queue", "kemon", "audit"] as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
-                {t === "queue" ? `Review queue${pendingCount ? ` (${pendingCount})` : ""}` : "Audit log"}
+                {TAB_LABEL[t]}{t === "queue" && pendingCount ? ` (${pendingCount})` : ""}
               </button>
             ))}
           </div>
@@ -160,6 +161,8 @@ export default function DoctorPage() {
             </section>
             <div>{activeId ? <CaseDetail id={activeId} doctor={doctor} onChanged={load} toast={toast} /> : null}</div>
           </div>
+        ) : tab === "kemon" ? (
+          <KemonAchenList />
         ) : (
           <AuditTable />
         )}
@@ -213,6 +216,50 @@ function AuditTable() {
               </tr>
             ))}
             {rows && !shown.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">No entries yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function KemonAchenList() {
+  const [rows, setRows] = useState<KaPatientRow[] | null>(null);
+  useEffect(() => {
+    const load = () => api<KaPatientRow[]>("/kemon/patients").then(setRows, () => setRows([]));
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <section className="mt-5" aria-label="Kemon Achen patients">
+      <p className="mb-3 text-sm text-muted">Patients on daily reminders after a final plan. Alerts go to the family and the village doctor by SMS.</p>
+      <div className="overflow-x-auto rounded-[16px] border border-line bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+            <tr><th className="px-3 py-2 font-medium">Patient</th><th className="px-3 py-2 font-medium">Village doctor</th><th className="px-3 py-2 font-medium">Doses (7 days)</th><th className="px-3 py-2 font-medium">Last check-in</th><th className="px-3 py-2 font-medium">Latest alert</th></tr>
+          </thead>
+          <tbody>
+            {(rows ?? []).map((p) => (
+              <tr key={p.id} className="border-b border-line/60 align-top last:border-0">
+                <td className="px-3 py-2.5">
+                  <span className="block font-medium">{p.name}{p.age_years ? `, ${p.age_years} y` : ""}</span>
+                  <span className="font-mono text-xs text-muted">{p.phone}{p.enrolled ? "" : " · consent pending"}</span>
+                </td>
+                <td className="px-3 py-2.5">{p.village_doctor ?? "—"}</td>
+                <td className="px-3 py-2.5 font-mono">{p.due ? `${p.taken}/${p.due}` : "—"}</td>
+                <td className="px-3 py-2.5">{p.last_checkin ? <>{CHECKIN_LABEL[p.last_checkin.category] ?? p.last_checkin.category} <span className="text-xs text-muted">· {ago(p.last_checkin.at)}</span></> : "—"}</td>
+                <td className="max-w-sm px-3 py-2.5">
+                  {p.last_alert ? (
+                    <span className="grid justify-items-start gap-1">
+                      <VerdictBadge verdict={p.last_alert.level} size="sm" label={p.last_alert.level === "RED" ? "Refer now" : "Check in"} />
+                      <span className="text-xs">{p.last_alert.text}</span>
+                    </span>
+                  ) : "—"}
+                </td>
+              </tr>
+            ))}
+            {rows && !rows.length && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">No patients yet. Kemon Achen starts when a village doctor sends KA after a final plan.</td></tr>}
           </tbody>
         </table>
       </div>

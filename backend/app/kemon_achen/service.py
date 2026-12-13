@@ -1,17 +1,411 @@
-"""Kemon Achen (filled in at milestone 7)."""
+"""Kemon Achen: medicine reminders and check-ins for a patient, with alerts to family and village doctor.
+
+The prescription comes only from a final plan (GREEN, or AMBER approved by a doctor) and what the village
+doctor confirms was dispensed. Rules decide every alert; the AI only reads free-text replies and writes
+the weekly family summary.
+"""
+import re
+from datetime import datetime, time, timedelta
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import audit, clock
+from app.ai import writer
 from app.applink.client import client
-from app.db.models import VillageDoctor
+from app.db.models import (Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
+                           Schedule, Subscription, UssdSession, Vital, VillageDoctor)
+from app.referral.directory import nearest
+from app.rules import engine
+from app.rules.engine import PlanItem
 
+PHONE = r"01[3-9]\d{8}"
+DOSE_TIMES = {1: [9], 2: [9, 21], 3: [8, 14, 21], 4: [8, 12, 16, 21]}
+MISSED_AFTER = timedelta(hours=6)
+CHECKIN_MENU = "1 bhalo 2 kharap 3 kheyechi"
+SYMPTOM_MENU = "Ki kharap lagche? 1 matha ghora 2 buke betha 3 jor 4 shash kosto 5 onno"
+SYMPTOM_BY_DIGIT = {"1": "dizziness", "2": "chest_pain", "3": "fever", "4": "breathless", "5": "other"}
+DANGER = {"chest_pain", "breathless"}
+SYMPTOM_WORDS = {"dizziness": "matha ghora", "chest_pain": "buke betha", "fever": "jor", "breathless": "shash kosto",
+                 "unwell": "kharap lagche", "other": "onno somossa"}
+
+
+# ---------- enrolment (village doctor + patient OTP) ----------
 
 def start_enrolment(s: Session, vd: VillageDoctor, text: str) -> None:
-    client(s).send_sms(vd.phone, "Kemon Achen shiggiri asche.")
+    """KA <patient no> <family no> [patient name]"""
+    api = client(s)
+    m = re.match(rf"KA\s+({PHONE})\s+({PHONE})\s*(.*)$", text.strip(), re.I)
+    if not m:
+        api.send_sms(vd.phone, "Kemon Achen: pathan KA <rogir number> <poribar number> <rogir nam>")
+        return
+    patient_phone, family_phone, name = m.group(1), m.group(2), m.group(3).strip().title()
+    case = s.scalar(select(Case).where(Case.village_doctor_id == vd.id, Case.status.in_(["green", "approved"]))
+                    .order_by(Case.id.desc()))
+    if not case or not case.plan:
+        api.send_sms(vd.phone, "Kemon Achen: kono final plan nei. Age case pathan, plan final hole KA pathan.")
+        return
+
+    p = s.scalar(select(Patient).where(Patient.phone == patient_phone))
+    if not p:
+        p = Patient(phone=patient_phone)
+        s.add(p)
+    x = case.extraction or {}
+    pt = x.get("patient") or {}
+    p.name = name or p.name or "Rogi"
+    p.age_years, p.sex, p.village_doctor_id = pt.get("age_years"), pt.get("sex"), vd.id
+    s.flush()
+    case.patient_id = p.id
+    if not s.scalar(select(FamilyContact).where(FamilyContact.patient_id == p.id, FamilyContact.phone == family_phone)):
+        s.add(FamilyContact(patient_id=p.id, phone=family_phone))
+
+    rx = Prescription(patient_id=p.id, case_id=case.id)
+    s.add(rx)
+    s.flush()
+    for i in [PlanItem(**d) for d in case.plan]:
+        s.add(PrescriptionItem(prescription_id=rx.id, generic=i.generic, brand=i.brand, dose_text=dose_text(i),
+                               times_per_day=i.times_per_day or 1, days=i.days or 1))
+    s.add(Consent(patient_id=p.id, otp_ref=api.request_otp(patient_phone)))
+    audit.log(s, "system", f"Kemon Achen enrolment started for {p.name} ({patient_phone})",
+              {"family": family_phone, "prescription": rx.id}, case.id, actor=vd.name)
+    api.send_sms(vd.phone, f"Kemon Achen: {p.name} er phone e OTP gese. Rogi code reply korle chalu hobe. "
+                           f"Oshudh dewar por pathan: DISP OK")
 
 
 def confirm_dispense(s: Session, vd: VillageDoctor, text: str) -> None:
-    client(s).send_sms(vd.phone, "Kemon Achen shiggiri asche.")
+    """DISP OK, or DISP <names> to keep only the medicines actually given."""
+    api = client(s)
+    rx = s.scalar(select(Prescription).join(Patient).where(Patient.village_doctor_id == vd.id,
+                                                           Prescription.status == "pending_dispense")
+                  .order_by(Prescription.id.desc()))
+    if not rx:
+        api.send_sms(vd.phone, "Kemon Achen: dispense korar moto kono prescription nei. Age KA pathan.")
+        return
+    items = items_of(s, rx)
+    words = text.split()[1:]
+    if words and words[0].upper() != "OK":
+        given = {w.lower().strip(",") for w in words}
+        for it in items:
+            if not ({it.generic.lower(), (it.brand or "").lower()} & given):
+                s.delete(it)
+        items = [it for it in items if {it.generic.lower(), (it.brand or "").lower()} & given]
+        if not items:
+            api.send_sms(vd.phone, "Kemon Achen: kono oshudh mileni. Pathan DISP OK ba DISP <oshudher nam>.")
+            return
+    rx.status = "active"
+    audit.log(s, "system", f"dispense confirmed: {', '.join(it.brand or it.generic for it in items)}",
+              {"prescription": rx.id}, rx.case_id, actor=vd.name)
+    api.send_sms(vd.phone, "Kemon Achen: prescription record holo: " + "; ".join(item_label(it) for it in items))
+    maybe_start(s, s.get(Patient, rx.patient_id))
 
+
+def verify_consent(s: Session, p: Patient, code: str) -> None:
+    api = client(s)
+    consent = s.scalar(select(Consent).where(Consent.patient_id == p.id, Consent.status == "pending")
+                       .order_by(Consent.id.desc()))
+    if not api.verify_otp(consent.otp_ref, code):
+        api.send_sms(p.phone, "Ashwas: code mileni. Abar code ta reply korun.")
+        return
+    consent.status, p.enrolled = "granted", True
+    audit.log(s, "consent", f"{p.name} gave consent by OTP", {"consent": consent.id})
+    api.send_sms(p.phone, f"Dhonnobad {p.name}. Kemon Achen chalu. Oshudher somoy SMS asbe, uttor din: {CHECKIN_MENU}.")
+    for f in family(s, p):
+        if not s.scalar(select(Subscription).where(Subscription.phone == f.phone, Subscription.kind == "kemon_achen")):
+            s.add(Subscription(phone=f.phone, kind="kemon_achen"))  # mock: live mode uses the Applink subscription
+        api.send_sms(f.phone, f"Ashwas Kemon Achen: {p.name} er oshudh mone korano shuru holo. Oshudh na khele ba "
+                              f"kharap lagle apnake SMS korbo. Soptahe ekbar summary pathabo.")
+    maybe_start(s, p)
+
+
+def maybe_start(s: Session, p: Patient) -> None:
+    """Reminders start once the patient consented and the village doctor confirmed what was dispensed."""
+    rx = active_prescription(s, p)
+    if not (p.enrolled and rx) or s.scalar(select(Schedule.id).join(PrescriptionItem)
+                                           .where(PrescriptionItem.prescription_id == rx.id)):
+        return
+    now = clock.now()
+    for it in items_of(s, rx):
+        hours = DOSE_TIMES.get(int(it.times_per_day), DOSE_TIMES[1])
+        due = [datetime.combine(now.date() + timedelta(days=d), time(h)) for d in range(int(it.days) + 1) for h in hours]
+        for at in [t for t in due if t > now][: int(it.days * len(hours))]:
+            s.add(Schedule(patient_id=p.id, item_id=it.id, due_at=at))
+    audit.log(s, "system", f"reminders scheduled for {p.name}", {"prescription": rx.id})
+
+
+# ---------- reminders and missed doses ----------
+
+def tick(s: Session) -> None:
+    """Send due reminders, mark missed doses, raise alerts, send Friday summaries. Called every minute and on demo time jumps."""
+    now = clock.now()
+    api = client(s)
+    due = s.scalars(select(Schedule).where(Schedule.status == "pending", Schedule.due_at <= now)
+                    .order_by(Schedule.due_at)).all()
+    latest = {}
+    for sc in due:
+        latest[(sc.patient_id, sc.item_id)] = sc
+    for sc in due:
+        if latest[(sc.patient_id, sc.item_id)] is not sc:
+            sc.status = "skipped"  # the demo clock jumped past it: remind only the most recent dose
+            continue
+        p, it = s.get(Patient, sc.patient_id), s.get(PrescriptionItem, sc.item_id)
+        sc.status, sc.sent_at = "sent", now
+        api.send_sms(p.phone, f"Kemon achen? Oshudh: {item_label(it, dose_only=True)}. {CHECKIN_MENU}", flash=True)
+
+    for sc in s.scalars(select(Schedule).where(Schedule.status == "sent", Schedule.sent_at <= now - MISSED_AFTER)).all():
+        sc.status = "missed"
+        s.flush()
+        check_missed(s, s.get(Patient, sc.patient_id), now)
+
+    if now.weekday() == 4 and now.hour >= 18:  # Friday evening
+        for p in s.scalars(select(Patient).where(Patient.enrolled)).all():
+            last = latest_summary(s, p)
+            if not last or last.created_at < now - timedelta(days=6):
+                send_weekly(s, p)
+    s.commit()
+
+
+def check_missed(s: Session, p: Patient, now: datetime) -> None:
+    resolved = select(Schedule).where(Schedule.patient_id == p.id, Schedule.status.in_(["taken", "missed"]))
+    recent = s.scalars(resolved.order_by(Schedule.due_at.desc()).limit(2)).all()
+    vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
+    if len(recent) == 2 and all(r.status == "missed" for r in recent):
+        older = s.scalars(resolved.order_by(Schedule.due_at.desc()).offset(2).limit(1)).first()
+        if not older or older.status != "missed":  # alert once, when the streak reaches two
+            alert(s, p, "AMBER", f"Kemon Achen: {p.name} porpor 2 bar oshudher SMS er uttor denni. Ekbar phone korun.",
+                  family_only=True)
+    last_reply = s.scalar(select(Checkin.created_at).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()))
+    since = last_reply or first_reminder(s, p) or now
+    if vd and now - since >= timedelta(days=2):
+        already = s.scalar(select(Alert.id).where(Alert.patient_id == p.id, Alert.to_phone == vd.phone,
+                                                  Alert.created_at >= since, Alert.text.contains("2 din")))
+        if not already:
+            alert(s, p, "AMBER", f"Kemon Achen: {p.name} ({p.phone}) 2 din dhore kono uttor denni. Khoj nin.", vd_only=True)
+
+
+# ---------- replies from patient and family ----------
 
 def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
+    p = s.scalar(select(Patient).where(Patient.phone == phone))
+    if p:
+        audit.log(s, "sms_in", f"from patient {p.name}: {text}", actor=p.name)
+        pending = s.scalar(select(Consent.id).where(Consent.patient_id == p.id, Consent.status == "pending"))
+        if pending and re.fullmatch(r"\d{4}", text.strip()):
+            verify_consent(s, p, text.strip())
+        elif p.enrolled:
+            reply = answer(s, p, text, f"sms-{phone}")
+            client(s).send_sms(p.phone, reply)
+        else:
+            return False
+        return True
+    fam = s.scalars(select(FamilyContact).where(FamilyContact.phone == phone)).all()
+    if fam:
+        audit.log(s, "sms_in", f"from family {phone}: {text}")
+        if text.strip().upper().startswith("SUM"):
+            for f in fam:
+                send_weekly(s, s.get(Patient, f.patient_id))
+        else:
+            client(s).send_sms(phone, "Ashwas Kemon Achen: summary chaile pathan SUMMARY.")
+        return True
     return False
+
+
+def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
+    """One check-in answer (SMS or USSD). Returns the text to show the patient."""
+    t = text.strip()
+    state = s.get(UssdSession, state_key)
+    if state and state.state == "symptom_menu":
+        s.delete(state)
+        category = SYMPTOM_BY_DIGIT.get(t) or writer.interpret_checkin(t)[0]
+    elif t in {"1", "2", "3"}:
+        category = {"1": "fine", "2": "unwell", "3": "taken"}[t]
+    else:
+        category, source = writer.interpret_checkin(t)
+        audit.log(s, "llm", f"check-in read as {category} via {source}", {"source": source})
+
+    sc = s.scalar(select(Schedule).where(Schedule.patient_id == p.id, Schedule.status.in_(["sent", "missed"]))
+                  .order_by(Schedule.due_at.desc()))
+    s.add(Checkin(patient_id=p.id, schedule_id=sc.id if sc else None, answer=t[:160], category=category))
+
+    if category == "taken":
+        if sc:
+            sc.status = "taken"
+        return "Dhonnobad! Oshudh kheyechen, note korlam."
+    if category == "fine":
+        return "Shune bhalo laglo. Bhalo thakun."
+    if category == "unwell":
+        s.merge(UssdSession(id=state_key, phone=p.phone, state="symptom_menu", data={}))
+        return SYMPTOM_MENU
+    if category in DANGER:
+        facility = nearest(vd_union(s, p))
+        alert(s, p, "RED", f"Ashwas RED: {p.name} jananen {SYMPTOM_WORDS[category]}. Ekhoni hospital e nin: "
+                           f"{facility['name']} {facility['phone']}. Ambulance 999.")
+        return f"Ekhoni hospital e jan: {facility['name']} {facility['phone']}. Ambulance 999. Poribar ke janano holo."
+    alert(s, p, "AMBER", f"Kemon Achen: {p.name} jananen {SYMPTOM_WORDS.get(category, 'kharap lagche')}. "
+                         f"Gramer daktar khoj niben.")
+    return "Dhonnobad. Apnar poribar o gramer daktar ke janano holo. Beshi kharap lagle 999."
+
+
+def alert(s: Session, p: Patient, level: str, text: str, family_only: bool = False, vd_only: bool = False) -> None:
+    api = client(s)
+    vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
+    phones = [] if vd_only else [f.phone for f in family(s, p)]
+    if vd and not family_only:
+        phones.append(vd.phone)
+    for ph in phones:
+        api.send_sms(ph, text)
+        s.add(Alert(patient_id=p.id, level=level, to_phone=ph, text=text))
+    if level == "RED":
+        s.add(Alert(patient_id=p.id, level="RED", to_phone="dashboard", text=text))
+    audit.log(s, "alert", f"{level} for {p.name}: {text}", {"to": phones})
+
+
+# ---------- USSD: readings, my medicines, check-in ----------
+
+USSD_ROOT = "Ashwas Kemon Achen\n1 Reading (BP/Sugar)\n2 Amar oshudh\n3 Kemon achen"
+
+
+def handle_ussd(s: Session, session_id: str, phone: str, text: str) -> None:
+    """One USSD step. Replies go through Applink ussd_send (mt-cont keeps the menu open, mt-fin ends it)."""
+    api = client(s)
+    p = s.scalar(select(Patient).where(Patient.phone == phone))
+    sess = s.get(UssdSession, session_id)
+    t = text.strip()
+    audit.log(s, "ussd", f"from {phone}: {t}", {"session": session_id})
+    if not p or not p.enrolled:
+        api.ussd_send(session_id, phone, "Ashwas: Kemon Achen chalu nei. Gramer daktarer sathe kotha bolun.", "mt-fin")
+        return
+    if not sess:
+        sess = UssdSession(id=session_id, phone=phone, state="root", data={})
+        s.add(sess)
+        api.ussd_send(session_id, phone, USSD_ROOT, "mt-cont")
+        return
+
+    def cont(state: str, msg: str):
+        sess.state = state
+        api.ussd_send(session_id, phone, msg, "mt-cont")
+
+    def fin(msg: str):
+        sess.state = "done"
+        api.ussd_send(session_id, phone, msg, "mt-fin")
+
+    st = sess.state
+    if st == "root":
+        if t == "1":
+            cont("reading", "1 BP\n2 Sugar")
+        elif t == "2":
+            rx = active_prescription(s, p)
+            fin("Apnar oshudh:\n" + "\n".join(item_label(it) for it in items_of(s, rx)) if rx else "Kono oshudh nei.")
+        elif t == "3":
+            cont("checkin", "Kemon achen?\n" + CHECKIN_MENU.replace(" 2", "\n2").replace(" 3", "\n3"))
+        else:
+            cont("root", USSD_ROOT)
+    elif st == "reading":
+        if t == "1":
+            cont("bp", "BP likhun, jemon 140/90")
+        elif t == "2":
+            cont("sugar", "Sugar likhun (mmol/L), jemon 7.5")
+        else:
+            cont("reading", "1 BP\n2 Sugar")
+    elif st == "bp":
+        m = re.fullmatch(r"(\d{2,3})\s*[/*# ]\s*(\d{2,3})", t)
+        fin(record_vital(s, p, "bp", float(m.group(1)), float(m.group(2)))) if m else cont("bp", "Bujhini. Likhun jemon 140/90")
+    elif st == "sugar":
+        m = re.fullmatch(r"\d{1,2}(\.\d)?", t)
+        fin(record_vital(s, p, "sugar", float(t))) if m else cont("sugar", "Bujhini. Likhun jemon 7.5")
+    elif st == "checkin":
+        reply = answer(s, p, t, f"ussd-{phone}")
+        if s.get(UssdSession, f"ussd-{phone}"):  # "kharap": ask which symptom in the same session
+            cont("symptom", reply.replace("? ", "?\n").replace(" 2", "\n2").replace(" 3", "\n3").replace(" 4", "\n4").replace(" 5", "\n5"))
+        else:
+            fin(reply)
+    elif st == "symptom":
+        fin(answer(s, p, t, f"ussd-{phone}"))
+    else:
+        fin("Dhonnobad.")
+
+
+def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None = None) -> str:
+    now = clock.now()
+    if kind == "bp":
+        high = s.scalars(select(Vital).where(Vital.patient_id == p.id, Vital.kind == "bp",
+                                             Vital.created_at >= now - timedelta(days=7))).all()
+        count = sum(1 for v in high if v.value1 >= 160 or (v.value2 or 0) >= 100) + (v1 >= 160 or v2 >= 100)
+        result = engine.evaluate_vitals("bp", {"bp_sys": v1, "bp_dia": v2}, count)
+        label = f"BP {engine.fmt(v1)}/{engine.fmt(v2)}"
+    else:
+        result = engine.evaluate_vitals("sugar", {"glucose_mmol": v1})
+        label = f"Sugar {engine.fmt(v1)}"
+    s.add(Vital(patient_id=p.id, kind=kind, value1=v1, value2=v2, verdict=result.verdict, created_at=now))
+    audit.log(s, "rule", f"{label} for {p.name}: {result.verdict}", {"hits": [h.id for h in result.hits]})
+    if result.verdict == "RED":
+        facility = nearest(vd_union(s, p))
+        alert(s, p, "RED", f"Ashwas RED: {p.name} er {label}. Ekhoni hospital e nin: {facility['name']} "
+                           f"{facility['phone']}. Ambulance 999.")
+        return f"{label}: bipod. Ekhoni hospital e jan: {facility['name']}. Ambulance 999."
+    if result.verdict == "AMBER":
+        alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {label} beshi. Gramer daktar dekhben.", vd_only=True)
+        return f"{label} note holo. Beshi ache, gramer daktar ke janano holo."
+    return f"{label} note holo. Dhonnobad."
+
+
+# ---------- weekly summary ----------
+
+def send_weekly(s: Session, p: Patient) -> str:
+    now = clock.now()
+    week = now - timedelta(days=7)
+    scheduled = s.scalars(select(Schedule).where(Schedule.patient_id == p.id, Schedule.due_at >= week,
+                                                 Schedule.due_at <= now, Schedule.status != "skipped")).all()
+    taken = sum(1 for sc in scheduled if sc.status == "taken")
+    checkins = s.scalars(select(Checkin).where(Checkin.patient_id == p.id, Checkin.created_at >= week)).all()
+    unwell = sorted({c.created_at.strftime("%a") for c in checkins if c.category not in ("taken", "fine")})
+    vitals = s.scalars(select(Vital).where(Vital.patient_id == p.id, Vital.created_at >= week)).all()
+    readings = [f"BP {engine.fmt(v.value1)}/{engine.fmt(v.value2)}" if v.kind == "bp" else f"Sugar {engine.fmt(v.value1)}"
+                for v in vitals[-3:]]
+    rx = active_prescription(s, p)
+    meds = [it.brand or it.generic for it in items_of(s, rx)] if rx else []
+    text, source = writer.weekly_summary(p.name, taken, len(scheduled), unwell, readings, meds)
+    api = client(s)
+    for f in family(s, p):
+        api.send_sms(f.phone, text)
+        s.add(Alert(patient_id=p.id, level="SUMMARY", to_phone=f.phone, text=text))
+    audit.log(s, "llm", f"weekly summary for {p.name} via {source}", {"source": source, "taken": taken,
+                                                                       "scheduled": len(scheduled)})
+    return text
+
+
+def latest_summary(s: Session, p: Patient) -> Alert | None:
+    return s.scalar(select(Alert).where(Alert.patient_id == p.id, Alert.level == "SUMMARY").order_by(Alert.id.desc()))
+
+
+# ---------- helpers ----------
+
+def dose_text(i: PlanItem) -> str:
+    full = i.text()
+    return full.rsplit(f" {engine.fmt(i.times_per_day)} bar", 1)[0] if i.times_per_day else full
+
+
+def item_label(it: PrescriptionItem, dose_only: bool = False) -> str:
+    return it.dose_text if dose_only else f"{it.dose_text} {engine.fmt(it.times_per_day)} bar {engine.fmt(it.days)} din"
+
+
+def items_of(s: Session, rx: Prescription) -> list[PrescriptionItem]:
+    return list(s.scalars(select(PrescriptionItem).where(PrescriptionItem.prescription_id == rx.id)))
+
+
+def active_prescription(s: Session, p: Patient) -> Prescription | None:
+    return s.scalar(select(Prescription).where(Prescription.patient_id == p.id, Prescription.status == "active")
+                    .order_by(Prescription.id.desc()))
+
+
+def family(s: Session, p: Patient) -> list[FamilyContact]:
+    return list(s.scalars(select(FamilyContact).where(FamilyContact.patient_id == p.id)))
+
+
+def vd_union(s: Session, p: Patient) -> str | None:
+    vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
+    return vd.union if vd else None
+
+
+def first_reminder(s: Session, p: Patient) -> datetime | None:
+    return s.scalar(select(Schedule.sent_at).where(Schedule.patient_id == p.id, Schedule.sent_at.is_not(None))
+                    .order_by(Schedule.sent_at))
