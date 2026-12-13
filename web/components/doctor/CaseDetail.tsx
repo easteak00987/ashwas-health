@@ -4,7 +4,7 @@ import { AlertTriangle, BookOpen, Check, Pill, Send, ShieldAlert } from "lucide-
 import { useEffect, useState } from "react";
 import { SmsBubble } from "@/components/SmsBubble";
 import { VerdictBadge } from "@/components/VerdictBadge";
-import { api, post, type AuditRow, type CaseDetail as Detail, type Doctor } from "@/lib/api";
+import { api, post, type AuditRow, type CaseDetail as Detail } from "@/lib/api";
 import { patientLine, pretty, smsParts } from "@/lib/format";
 
 const VITAL_LABEL: Record<string, string> = {
@@ -23,7 +23,7 @@ function Section({ title, icon, children }: { title: string; icon?: React.ReactN
   );
 }
 
-export function CaseDetail({ id, doctor, onChanged, toast }: { id: number; doctor: Doctor; onChanged: () => void; toast: (t: string) => void }) {
+export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: () => void; toast: (t: string) => void }) {
   const [c, setC] = useState<Detail | null>(null);
   const [draft, setDraft] = useState("");
   const [audit, setAudit] = useState<AuditRow[]>([]);
@@ -55,7 +55,7 @@ export function CaseDetail({ id, doctor, onChanged, toast }: { id: number; docto
     setBusy(true);
     setError("");
     try {
-      const d = await post<Detail>(`/cases/${c.id}/${kind}`, { doctor_id: doctor.id, text: kind === "approve" ? draft : undefined });
+      const d = await post<Detail>(`/cases/${c.id}/${kind}`, { text: kind === "approve" ? draft : undefined });
       setC(d);
       setAudit(await api<AuditRow[]>(`/audit?case_id=${c.id}`));
       toast(kind === "approve" ? `Case ${c.code} approved. Reply sent to ${c.village_doctor}.` : `Case ${c.code} escalated to RED. Referral sent.`);

@@ -54,12 +54,39 @@ class FamilyContact(Base):
     relation: Mapped[str] = mapped_column(String(32), default="family")
 
 
-class Doctor(Base):
-    __tablename__ = "doctors"
+class User(Base):
+    """An account for the web app. Doctors are MBBS reviewers; family users see only their own relatives."""
+    __tablename__ = "users"
     id: Mapped[int] = pk()
-    name: Mapped[str] = mapped_column(String(80))
-    bmdc: Mapped[str] = mapped_column(String(32))
-    is_demo: Mapped[bool] = mapped_column(Boolean, default=True)
+    role: Mapped[str] = mapped_column(String(10))  # admin | doctor | family
+    name: Mapped[str] = mapped_column(String(80), default="")
+    phone: Mapped[str] = mapped_column(String(32), unique=True)
+    bmdc: Mapped[str] = mapped_column(String(32), default="")
+    status: Mapped[str] = mapped_column(String(10), default="approved")  # pending | approved | rejected
+    is_sandbox: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class AuthSession(Base):
+    """Server-side session. Only the SHA-256 of the cookie value is stored."""
+    __tablename__ = "auth_sessions"
+    id: Mapped[int] = pk()
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = fk("users", nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class LoginCode(Base):
+    """One-time sign-in code sent by SMS. Stored hashed; at most 5 tries."""
+    __tablename__ = "login_codes"
+    id: Mapped[int] = pk()
+    phone: Mapped[str] = mapped_column(String(32), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
 class Case(Base):
@@ -83,6 +110,8 @@ class Case(Base):
     draft_reply: Mapped[str] = mapped_column(Text, default="")
     final_reply: Mapped[str] = mapped_column(Text, default="")
     facility_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    ref_token: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)  # /r/<token> for the hospital
+    ref_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
 
@@ -132,7 +161,7 @@ class ReviewAction(Base):
     __tablename__ = "review_actions"
     id: Mapped[int] = pk()
     case_id: Mapped[int] = fk("cases", nullable=False)
-    doctor_id: Mapped[int] = fk("doctors", nullable=False)
+    doctor_id: Mapped[int] = fk("users", nullable=False)
     action: Mapped[str] = mapped_column(String(16))  # approve | edit | escalate
     reply_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = created()

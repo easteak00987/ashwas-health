@@ -1,13 +1,13 @@
 from sqlalchemy import func, select
 
-from app.db.models import Doctor, Facility, VillageDoctor
+from app.db.models import Facility, User, VillageDoctor
 from app.db.session import session
 from app.referral.directory import nearest
 
 
 def test_seed(fresh_db):
     with session() as s:
-        assert s.scalar(select(func.count()).select_from(Doctor)) == 2
+        assert s.scalar(select(func.count()).select_from(User).where(User.role == "doctor")) == 2
         assert s.scalar(select(func.count()).select_from(Facility)) >= 5
         assert s.scalar(select(VillageDoctor.code)) == "VD-001"
 

@@ -43,6 +43,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Codes, phone numbers, BMDC numbers: mono with a slashed zero so 0 and O never mix. */
+.code {
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
+}
+
 /* Feature-phone pixel feel: a tiny repeating dither pattern. */
 .dither {
   background-image: radial-gradient(rgb(19 32 27 / 0.14) 0.6px, transparent 0.7px);

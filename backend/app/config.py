@@ -14,6 +14,17 @@ def env(name: str, default: str = "") -> str:
     return (os.getenv(name) or default).strip()
 
 
+APP_ENV = env("APP_ENV", "sandbox")  # production | sandbox
+if APP_ENV not in ("production", "sandbox"):
+    raise RuntimeError(f"APP_ENV must be production or sandbox, not {APP_ENV!r}")
+SANDBOX = APP_ENV == "sandbox"
+SITE_URL = env("SITE_URL", "http://localhost:3000").rstrip("/")
+SESSION_HOURS = float(env("SESSION_HOURS", "12"))
+# Applink signs nothing: restrict webhooks to its egress IPs (ask support@applink.com.bd for the list).
+APPLINK_ALLOWED_IPS = {ip.strip() for ip in env("APPLINK_ALLOWED_IPS").split(",") if ip.strip()}
+# Reverse proxies whose X-Forwarded-For we believe (the Next.js server, nginx).
+TRUSTED_PROXIES = {ip.strip() for ip in env("TRUSTED_PROXIES", "127.0.0.1,::1").split(",") if ip.strip()}
+
 LLM_PROVIDER = env("LLM_PROVIDER", "anthropic")
 LLM_MODEL = env("LLM_MODEL")
 APPLINK_MODE = env("APPLINK_MODE", "mock")

@@ -5,6 +5,7 @@ choice of provider (TODO(llm-providers): verify their current request shapes and
 """
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 
@@ -16,6 +17,15 @@ from app import config
 DEFAULT_MODELS = {"anthropic": "claude-opus-5-5", "openai": "gpt-4.1-mini", "gemini": "gemini-2.5-flash"}
 KEY_VARS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
 TIMEOUT = 25.0  # seconds; the village doctor waits for an SMS, so fail fast and fall back
+
+
+# Bangladeshi mobile numbers in any common spelling: 01712345678, 8801712345678, +880 1712-345678.
+PHONE_LIKE = re.compile(r"(?<!\d)(?:\+?880[\s-]?|0)1[3-9](?:[\s-]?\d){8}(?!\d)")
+
+
+def redact(text: str) -> str:
+    """Remove phone numbers. Every prompt passes through this; callers must not put names in prompts."""
+    return PHONE_LIKE.sub("[phone]", text or "")
 
 
 @dataclass
@@ -50,6 +60,7 @@ def _key(p: str) -> str:
 def complete_json(system: str, user: str, schema: type[BaseModel]) -> tuple[BaseModel | None, Meta]:
     """Structured output validated against a Pydantic model. Returns (None, meta) on any failure."""
     p, m, t0 = provider(), model(), time.perf_counter()
+    user = redact(user)
     try:
         if p == "anthropic":
             import anthropic
@@ -73,6 +84,7 @@ def complete_json(system: str, user: str, schema: type[BaseModel]) -> tuple[Base
 
 def complete_text(system: str, user: str, max_tokens: int = 600) -> tuple[str | None, Meta]:
     p, m, t0 = provider(), model(), time.perf_counter()
+    user = redact(user)
     try:
         if p == "anthropic":
             import anthropic

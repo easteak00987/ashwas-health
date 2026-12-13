@@ -9,7 +9,7 @@ from app import audit
 from app.ai.schema import Extraction
 from app.applink.client import client
 from app.conversation.check import KA_PROMPT, send_red
-from app.db.models import Case, Charge, Doctor, ReviewAction, VillageDoctor
+from app.db.models import Case, Charge, ReviewAction, User, VillageDoctor
 from app.rules import engine
 
 REVIEW_FEE_BDT = "10.00"  # Applink amounts are strings
@@ -19,9 +19,9 @@ class ReviewError(ValueError):
     pass
 
 
-def _load(s: Session, case_id: int, doctor_id: int) -> tuple[Case, Doctor, VillageDoctor]:
-    case, doctor = s.get(Case, case_id), s.get(Doctor, doctor_id)
-    if not case or not doctor:
+def _load(s: Session, case_id: int, doctor_id: int) -> tuple[Case, User, VillageDoctor]:
+    case, doctor = s.get(Case, case_id), s.get(User, doctor_id)
+    if not case or not doctor or doctor.role != "doctor" or doctor.status != "approved":
         raise ReviewError("case or doctor not found")
     if case.status != "amber_pending":
         raise ReviewError(f"case is {case.status}, not waiting for review")
@@ -53,7 +53,7 @@ def approve(s: Session, case_id: int, doctor_id: int, edited_text: str | None = 
 def start_fee(s: Session, case: Case, vd: VillageDoctor) -> None:
     """Applink CaaS is two calls: this one only sends the village doctor an OTP; PAY <otp> completes it."""
     charge = Charge(case_id=case.id, phone=vd.phone, amount=REVIEW_FEE_BDT,
-                    external_trx_id=f"ASH{case.code}{secrets.token_hex(4).upper()}")
+                    external_trx_id=f"ASH{case.code}{secrets.token_hex(8).upper()}")
     s.add(charge)
     s.flush()  # the transaction id is stored before Applink is called, so it is never regenerated
     api = client(s)

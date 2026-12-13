@@ -20,6 +20,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.conftest import sign_in
+
 from app import config
 from app.applink.client import to_tel
 from app.db.models import Charge
@@ -65,8 +67,8 @@ def mock_applink(monkeypatch):
 
 @pytest.fixture
 def api(fresh_db, mock_applink):
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app, base_url="https://testserver") as c:
+        yield sign_in(c)
 
 
 def mo_sms(api, phone, text):
@@ -101,8 +103,7 @@ def charge_state():
 
 def approve_and_pay(api, report):
     case = api.get("/cases").json()[0]
-    doctor = api.get("/doctors").json()[0]
-    assert api.post(f"/cases/{case['id']}/approve", json={"doctor_id": doctor["id"]}).status_code == 200
+    assert api.post(f"/cases/{case['id']}/approve", json={}).status_code == 200
     start = sent(report, "caas-otp-generation", VD)[-1]
     assert start["amount"] == "10.00" and start["Currency"] == "BDT" and start["paymentInstrumentName"]
     assert charge_state()[0] == "otp_sent"
@@ -171,4 +172,4 @@ def test_live_scenario5_kemon_achen(api, mock_applink):
 def test_live_rejects_callbacks_for_another_app(api):
     body = {"version": "1.0", "applicationId": "APP_999999", "sourceAddress": to_tel(VD), "message": "hi",
             "requestId": uuid.uuid4().hex, "encoding": "0"}
-    assert api.post("/applink/sms/receive", json=body).status_code == 403
+    assert api.post("/applink/sms/receive", json=body).status_code == 401

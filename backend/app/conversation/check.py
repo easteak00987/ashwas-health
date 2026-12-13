@@ -1,11 +1,13 @@
 """Ashwas Check: a village doctor's case SMS -> extract -> clarify -> rules -> verdict -> reply."""
 import random
 import re
+import secrets
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, config
 from app.ai import writer
 from app.ai.extract import extract
 from app.ai.schema import Extraction
@@ -23,6 +25,7 @@ QUESTIONS = {
     "bp": "BP koto? (jemon 150/95)",
 }
 KA_PROMPT = "Kemon Achen chalu korben? Pathan: KA <rogir number> <poribar number>"
+REFERRAL_TTL = timedelta(hours=72)
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 PHONE = re.compile(r"\b(01[3-9]\d{8})\b")
 
@@ -122,8 +125,12 @@ def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x
     reply, winfo = writer.write_reply(case.code, result, x, facility)
     log_writer(s, case, winfo)
     case.final_reply, case.status, case.verdict, case.facility_id = reply, "red", "RED", facility["id"]
+    case.ref_token = secrets.token_urlsafe(16)  # 128 bits: the hospital's read-only link, never guessable
+    case.ref_expires_at = datetime.now() + REFERRAL_TTL
     api = client(s)
     api.send_sms(vd.phone, reply, case_id=case.id)
+    api.send_sms(vd.phone, f"Ashwas {case.code}: hospital ke ei link dekhan (72 ghonta): {config.SITE_URL}/r/{case.ref_token}",
+                 case_id=case.id)
     # Doctor dashboard and family are alerted at the same moment as the village doctor.
     s.add(Alert(case_id=case.id, level="RED", to_phone="dashboard", text=f"RED case {case.code}: {case.ai_summary[:200]}"))
     if case.family_phone:

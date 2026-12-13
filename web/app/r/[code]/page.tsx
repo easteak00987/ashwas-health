@@ -16,7 +16,7 @@ export default function ReferralPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<Referral>(`/r/${encodeURIComponent(code)}`).then(setR, () => setError(`No referral found for code ${code.toUpperCase()}.`));
+    api<Referral>(`/r/${encodeURIComponent(code)}`).then(setR, () => setError("This referral link is not valid or has expired. Ask the village doctor to send the case again."));
   }, [code]);
 
   return (

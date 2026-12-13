@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { DemoNotice } from "@/components/DemoNotice";
+import { SignIn, useMe } from "@/components/SignIn";
 import { SmsBubble } from "@/components/SmsBubble";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { api, post, type DoseStatus, type KaPatient, type KaPatientRow } from "@/lib/api";
@@ -23,6 +24,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 export default function FamilyPage() {
+  const { me, refresh, signOut } = useMe();
   const [patients, setPatients] = useState<KaPatientRow[] | null>(null);
   const [id, setId] = useState<number | null>(null);
   const [data, setData] = useState<KaPatient | null>(null);
@@ -42,10 +44,20 @@ export default function FamilyPage() {
   }, [id]);
 
   useEffect(() => {
+    if (!me) return;
     load();
     const t = setInterval(load, 3000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, me]);
+
+  if (me === null) {
+    return (
+      <>
+        <AppHeader />
+        <SignIn title="Kemon Achen" intro="Sign in with the mobile number the village doctor gave as the family contact. You will see only your own relative." onDone={refresh} />
+      </>
+    );
+  }
 
   async function sendSummary() {
     if (!data) return;
@@ -64,6 +76,7 @@ export default function FamilyPage() {
     <>
       <AppHeader />
       <main className="mx-auto w-full max-w-[880px] flex-1 px-5 py-8">
+        {me && <p className="mb-4 flex justify-end"><button onClick={signOut} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Sign out</button></p>}
         {error && <p role="alert" className="mb-4 text-sm text-verdict-red">Cannot reach Ashwas: {error}</p>}
         {patients === null ? (
           <div className="h-64 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" />

@@ -1,29 +1,36 @@
 """REST API for the web app (doctor dashboard, phone simulator, family view) and Applink webhooks."""
 import hmac
 import json
-from datetime import timedelta
+import re
+from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit, clock, config
+from app import audit, auth, clock, config
 from app.ai import llm
+from app.ai.llm import redact
+from app.auth import client_ip, require_role
 from app.config import DATA_DIR
 from app.applink.client import phone_from
 from app.conversation.sms import handle_sms
-from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, Doctor, Facility, FamilyContact, Outbox,
-                           Patient, Prescription, ReviewAction, RuleHitRow, Schedule, Subscription, VillageDoctor,
-                           Vital)
+from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, Facility, FamilyContact, Outbox, Patient,
+                           ReviewAction, RuleHitRow, Schedule, Subscription, User, VillageDoctor, Vital)
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
 from app.review import service as review
 from app.rules.engine import PlanItem
 
 router = APIRouter()
+demo = APIRouter(prefix="/demo")  # registered only when APP_ENV=sandbox (see main.py)
 DB = Depends(get_db)
+STAFF = Depends(require_role("doctor", "admin"))
+DOCTOR = Depends(require_role("doctor"))
+ADMIN = Depends(require_role("admin"))
+ANYONE = Depends(require_role("doctor", "admin", "family"))
 
 
 # ---------------------------------------------------------------- Applink webhooks
@@ -38,10 +45,26 @@ async def _body(request: Request) -> dict:
 _seen: set[str] = set()  # shortcut: in-memory dedupe of Applink requestIds; use a table once retries matter across restarts
 
 
+def verify_applink(request: Request, b: dict, password: bool = False, app_id: bool = True) -> None:
+    """Applink signs nothing, so: source IP allow-list (if configured), our applicationId (MO SMS, USSD and
+    subscriber notifications carry it) and, where Applink sends it, our API key as "password". Constant-time
+    compares; the values are never logged. The mock (sandbox only) skips this: the phone simulator calls these."""
+    key = str(b.pop("password", ""))
+    if config.APPLINK_MODE != "live":
+        if not config.SANDBOX:
+            raise HTTPException(401, "unauthorized")
+        return
+    ok = not config.APPLINK_ALLOWED_IPS or client_ip(request) in config.APPLINK_ALLOWED_IPS
+    if app_id:
+        ok = hmac.compare_digest(str(b.get("applicationId", "")), config.APPLINK_APP_ID) and ok
+    if password:
+        ok = hmac.compare_digest(key, config.APPLINK_API_KEY) and ok
+    if not ok:
+        raise HTTPException(401, "unauthorized")
+
+
 def _inbound(b: dict) -> bool:
-    """Checks an Applink callback. False means a duplicate delivery: acknowledge it and do nothing."""
-    if config.APPLINK_MODE == "live" and b.get("applicationId") != config.APPLINK_APP_ID:
-        raise HTTPException(403, "unknown applicationId")
+    """False means a duplicate delivery: acknowledge it and do nothing."""
     rid = str(b.get("requestId") or "")
     if rid and rid in _seen:
         return False
@@ -56,7 +79,9 @@ ACK = {"statusCode": "S1000", "statusDetail": "Success"}
 @router.post("/applink/sms/receive")
 async def sms_receive(request: Request, s: Session = DB):
     """Applink MO SMS {sourceAddress, message, requestId, ...}. The simulator sends {from, text}."""
+    auth.limit(f"sms:{client_ip(request)}", 120, 60)
     b = await _body(request)
+    verify_applink(request, b)
     phone = phone_from(str(b.get("sourceAddress") or b.get("from") or ""))
     text = " ".join(str(b.get("message") or b.get("text") or "").split())  # trim and collapse whitespace
     kw = config.APPLINK_SMS_KEYWORD.strip()
@@ -73,7 +98,9 @@ async def sms_receive(request: Request, s: Session = DB):
 async def ussd_receive(request: Request, s: Session = DB):
     """Applink MO USSD {sessionId, ussdOperation mo-init|mo-cont, sourceAddress, message, requestId}.
     The reply screen goes out through /ussd/send with the same sessionId."""
+    auth.limit(f"ussd:{client_ip(request)}", 120, 60)
     b = await _body(request)
+    verify_applink(request, b)
     phone = phone_from(str(b.get("sourceAddress") or b.get("from") or ""))
     session_id = str(b.get("sessionId") or "")
     if not phone or not session_id:
@@ -84,11 +111,9 @@ async def ussd_receive(request: Request, s: Session = DB):
     return ACK
 
 
-def _subscription_change(s: Session, b: dict) -> None:
+def _subscription_change(s: Session, request: Request, b: dict) -> None:
     """Applink subscriber notification. It carries our API key as "password": checked in constant time, never logged."""
-    key = str(b.pop("password", ""))
-    if config.APPLINK_MODE == "live" and not hmac.compare_digest(key, config.APPLINK_API_KEY or ""):
-        raise HTTPException(403, "bad credentials")
+    verify_applink(request, b, password=True)
     _inbound(b)
     phone, status = phone_from(str(b.get("subscriberId", ""))), str(b.get("status", "")).rstrip(".")
     sub = s.scalar(select(Subscription).where(Subscription.phone == phone))
@@ -97,22 +122,24 @@ def _subscription_change(s: Session, b: dict) -> None:
     audit.log(s, "system", f"subscription {status} for {phone}", {"frequency": b.get("frequency")})
 
 
-def _charge_outcome(s: Session, b: dict) -> None:
-    """Applink charging notification: settles a review-fee charge (deduped by externalTrxId + status)."""
+def _charge_outcome(s: Session, request: Request, b: dict) -> None:
+    """Applink charging notification: settles a review-fee charge (deduped by externalTrxId + status).
+    Its published payload has no applicationId: the IP allow-list and our own externalTrxId guard it."""
+    verify_applink(request, b, app_id=False)
     _inbound(b)
     review.settle(s, b)
 
 
 @router.post("/applink/subscription/notify")
 async def subscription_notify(request: Request, s: Session = DB):
-    _subscription_change(s, await _body(request))
+    _subscription_change(s, request, await _body(request))
     s.commit()
     return ACK
 
 
 @router.post("/applink/caas/charging-notification")
 async def charging_notification(request: Request, s: Session = DB):
-    _charge_outcome(s, await _body(request))
+    _charge_outcome(s, request, await _body(request))
     s.commit()
     return ACK
 
@@ -122,25 +149,118 @@ async def applink_notify(request: Request, s: Session = DB):
     """One URL for both notifications, told apart by their published fields, for portals set up with a single URL."""
     b = await _body(request)
     if "externalTrxId" in b:
-        _charge_outcome(s, b)
+        _charge_outcome(s, request, b)
     elif "subscriberId" in b and "status" in b:
-        _subscription_change(s, b)
+        _subscription_change(s, request, b)
     else:
         raise HTTPException(400, "not an Applink subscription or charging notification")
     s.commit()
     return ACK
 
 
-# ---------------------------------------------------------------- status and simulator
+# ---------------------------------------------------------------- status (public, no data)
 
 @router.get("/status")
 def status():
     return {"ai": "live" if llm.available() else "fallback", "ai_provider": llm.provider(), "ai_model": llm.model(),
-            "applink": config.APPLINK_MODE, "now": clock.now().isoformat(timespec="seconds"),
-            "time_acceleration": config.DEMO_TIME_ACCELERATION}
+            "applink": config.APPLINK_MODE, "env": config.APP_ENV, "now": clock.now().isoformat(timespec="seconds"),
+            "time_acceleration": config.SANDBOX and config.DEMO_TIME_ACCELERATION}
 
 
-@router.get("/outbox")
+# ---------------------------------------------------------------- accounts
+
+class PhoneBody(BaseModel):
+    phone: str = Field(max_length=20)
+
+
+class CodeBody(PhoneBody):
+    code: str = Field(max_length=10)
+
+
+class SignupBody(PhoneBody):
+    name: str = Field(min_length=3, max_length=80)
+    bmdc: str = Field(min_length=3, max_length=20)
+
+
+def _code_reply(code: str | None) -> dict:
+    # The same answer whether or not the number has an account, so numbers cannot be probed.
+    out = {"sent": True}
+    if code and config.SANDBOX and config.APPLINK_MODE == "mock":
+        out["sandbox_code"] = code  # sandbox only: no SMS leaves the building, so show the code
+    return out
+
+
+@router.post("/auth/code")
+def auth_code(body: PhoneBody, request: Request, s: Session = DB):
+    auth.limit(f"code:{client_ip(request)}", 10, 600)
+    return _code_reply(auth.send_code(s, auth.normalize_phone(body.phone)))
+
+
+@router.post("/auth/signup")
+def auth_signup(body: SignupBody, request: Request, s: Session = DB):
+    """A doctor asks for an account. It stays pending until an admin checks the BMDC number."""
+    auth.limit(f"code:{client_ip(request)}", 10, 600)
+    phone = auth.normalize_phone(body.phone)
+    bmdc = body.bmdc.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{2,19}", bmdc):
+        raise HTTPException(400, "Enter the BMDC registration number as printed on your certificate.")
+    if not s.scalar(select(User.id).where(User.phone == phone)):
+        s.add(User(role="doctor", name=" ".join(body.name.split()), phone=phone, bmdc=bmdc, status="pending",
+                   is_sandbox=config.SANDBOX))
+        audit.log(s, "system", "doctor signed up, waiting for approval", {"bmdc": bmdc})
+        s.commit()
+    return _code_reply(auth.send_code(s, phone))
+
+
+@router.post("/auth/verify")
+def auth_verify(body: CodeBody, request: Request, response: Response, s: Session = DB):
+    auth.limit(f"verify:{client_ip(request)}", 20, 600)
+    user = auth.check_code(s, auth.normalize_phone(body.phone), body.code)
+    if not user:
+        raise HTTPException(400, "That code is wrong or has expired. Ask for a new one.")
+    auth.start_session(s, user, response)
+    return auth.me(user)
+
+
+@router.post("/auth/logout")
+def auth_logout(request: Request, response: Response, s: Session = DB):
+    auth.end_session(s, request, response)
+    return {"ok": True}
+
+
+@router.get("/auth/me")
+def auth_me(user: User | None = Depends(auth.current_user)):
+    if not user:
+        raise HTTPException(401, "Sign in first.")
+    return auth.me(user)
+
+
+# ---------------------------------------------------------------- admin
+
+@router.get("/admin/doctors")
+def admin_doctors(s: Session = DB, _: User = ADMIN):
+    return [{**auth.me(u), "created_at": u.created_at.isoformat(timespec="seconds")}
+            for u in s.scalars(select(User).where(User.role == "doctor").order_by(User.id.desc()))]
+
+
+class DecisionBody(BaseModel):
+    approve: bool
+
+
+@router.post("/admin/doctors/{user_id}")
+def admin_decide(user_id: int, body: DecisionBody, s: Session = DB, admin: User = ADMIN):
+    u = s.get(User, user_id)
+    if not u or u.role != "doctor":
+        raise HTTPException(404, "No such doctor.")
+    u.status = "approved" if body.approve else "rejected"
+    audit.log(s, "system", f"doctor {u.name} (BMDC {u.bmdc}) {u.status}", {"user_id": u.id}, actor=admin.name or "admin")
+    s.commit()
+    return auth.me(u)
+
+
+# ---------------------------------------------------------------- sandbox only (not registered in production)
+
+@demo.get("/outbox")
 def outbox(phone: str | None = None, after_id: int = 0, s: Session = DB):
     q = select(Outbox).where(Outbox.id > after_id).order_by(Outbox.id)
     if phone:
@@ -149,15 +269,13 @@ def outbox(phone: str | None = None, after_id: int = 0, s: Session = DB):
              "ussd_op": o.ussd_op, "at": o.created_at.isoformat(timespec="seconds")} for o in s.scalars(q)]
 
 
-@router.get("/scenarios")
+@demo.get("/scenarios")
 def scenarios():
     return json.loads((DATA_DIR / "scenarios.json").read_text(encoding="utf-8"))
 
 
-@router.post("/demo/reset")
+@demo.post("/reset")
 def demo_reset():
-    if config.APPLINK_MODE == "live":
-        raise HTTPException(403, "demo reset is disabled in live mode")
     from app.db.seed import seed
 
     seed()
@@ -165,18 +283,47 @@ def demo_reset():
 
 
 class AdvanceBody(BaseModel):
-    hours: float = 24
+    hours: float = Field(24, gt=0, le=24 * 14)
 
 
-@router.post("/demo/advance")
+@demo.post("/advance")
 def demo_advance(body: AdvanceBody, s: Session = DB):
-    """Fast-forward the demo clock and run the reminder job, so a day of Kemon Achen plays in a second."""
+    """Fast-forward the sandbox clock and run the reminder job, so a day of Kemon Achen plays in a second."""
     if not config.DEMO_TIME_ACCELERATION:
         raise HTTPException(403, "DEMO_TIME_ACCELERATION is off")
     now = clock.advance(body.hours)
-    audit.log(s, "system", f"demo clock advanced {body.hours:g} h to {now:%a %d %b %H:%M}")
+    audit.log(s, "system", f"sandbox clock advanced {body.hours:g} h to {now:%a %d %b %H:%M}")
     kemon_achen.tick(s)
     return {"now": now.isoformat(timespec="seconds")}
+
+
+@demo.post("/approve")
+def demo_approve(s: Session = DB):
+    """The scenario player's "doctor approves" step: the newest case waiting for review, as the first sandbox doctor."""
+    case_id = s.scalar(select(Case.id).where(Case.status == "amber_pending").order_by(Case.id.desc()))
+    if not case_id:
+        raise HTTPException(409, "no case is waiting for review")
+    doctor = s.scalar(select(User).where(User.role == "doctor", User.is_sandbox.is_(True), User.status == "approved")
+                      .order_by(User.id))
+    if not doctor:
+        raise HTTPException(409, "no sandbox doctor")
+    try:
+        review.approve(s, case_id, doctor.id)
+    except review.ReviewError as e:
+        raise HTTPException(409, str(e))
+    s.commit()
+    return {"ok": True}
+
+
+@demo.post("/summary")
+def demo_summary(body: PhoneBody, s: Session = DB):
+    """The scenario player's "send the weekly summary now" step."""
+    p = s.scalar(select(Patient).where(Patient.phone == body.phone, Patient.enrolled.is_(True)))
+    if not p:
+        raise HTTPException(404, "no enrolled patient")
+    text = kemon_achen.send_weekly(s, p)
+    s.commit()
+    return {"text": text}
 
 
 # ---------------------------------------------------------------- Kemon Achen
@@ -186,11 +333,32 @@ class SummaryBody(BaseModel):
     patient_id: int | None = None
 
 
+def visible_patients(s: Session, user: User) -> set[int] | None:
+    """Patient ids this user may see: None means all (admin). Family: patients whose enrolment lists their number.
+    Doctor: patients of cases they reviewed."""
+    if user.role == "admin":
+        return None
+    if user.role == "family":
+        return set(s.scalars(select(FamilyContact.patient_id).join(Patient, Patient.id == FamilyContact.patient_id)
+                             .where(FamilyContact.phone == user.phone, Patient.enrolled.is_(True))))
+    reviewed = select(ReviewAction.case_id).where(ReviewAction.doctor_id == user.id)
+    return set(s.scalars(select(Case.patient_id).where(Case.id.in_(reviewed), Case.patient_id.is_not(None))))
+
+
+def patient_for(s: Session, user: User, patient_id: int | None) -> Patient:
+    allowed = visible_patients(s, user)
+    p = s.get(Patient, patient_id) if patient_id else None
+    if not p or (allowed is not None and p.id not in allowed):
+        raise HTTPException(404, "No such patient.")  # 404, not 403: do not confirm the patient exists
+    return p
+
+
 @router.post("/kemon/summary")
-def kemon_summary(body: SummaryBody, s: Session = DB):
-    p = s.get(Patient, body.patient_id) if body.patient_id else s.scalar(select(Patient).where(Patient.phone == body.patient_phone))
-    if not p or not p.enrolled:
-        raise HTTPException(404, "no enrolled patient")
+def kemon_summary(body: SummaryBody, s: Session = DB, user: User = ANYONE):
+    pid = body.patient_id or s.scalar(select(Patient.id).where(Patient.phone == body.patient_phone))
+    p = patient_for(s, user, pid)
+    if not p.enrolled:
+        raise HTTPException(404, "No enrolled patient.")
     text = kemon_achen.send_weekly(s, p)
     s.commit()
     return {"text": text}
@@ -205,9 +373,13 @@ def adherence(s: Session, p: Patient, days: int = 7) -> tuple[int, int]:
 
 
 @router.get("/kemon/patients")
-def kemon_patients(s: Session = DB):
+def kemon_patients(s: Session = DB, user: User = ANYONE):
     out = []
-    for p in s.scalars(select(Patient).order_by(Patient.id.desc())):
+    allowed = visible_patients(s, user)
+    q = select(Patient).order_by(Patient.id.desc())
+    if allowed is not None:
+        q = q.where(Patient.id.in_(allowed))
+    for p in s.scalars(q):
         vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
         taken, due = adherence(s, p)
         last = s.scalar(select(Checkin).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()))
@@ -222,10 +394,8 @@ def kemon_patients(s: Session = DB):
 
 
 @router.get("/kemon/patients/{patient_id}")
-def kemon_patient(patient_id: int, s: Session = DB):
-    p = s.get(Patient, patient_id)
-    if not p:
-        raise HTTPException(404, "no such patient")
+def kemon_patient(patient_id: int, s: Session = DB, user: User = ANYONE):
+    p = patient_for(s, user, patient_id)
     now = clock.now()
     start = (now - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
     scheds = s.scalars(select(Schedule).where(Schedule.patient_id == p.id, Schedule.due_at >= start,
@@ -273,7 +443,7 @@ def case_row(c: Case, vd: VillageDoctor | None) -> dict:
 
 
 @router.get("/cases")
-def list_cases(status: str | None = None, s: Session = DB):
+def list_cases(status: str | None = None, s: Session = DB, _: User = STAFF):
     q = select(Case, VillageDoctor).join(VillageDoctor).where(Case.status != "clarifying") \
         .order_by(VERDICT_ORDER, Case.id.desc())
     if status:
@@ -282,14 +452,19 @@ def list_cases(status: str | None = None, s: Session = DB):
 
 
 @router.get("/cases/{case_id}")
-def get_case(case_id: int, s: Session = DB):
+def case_detail(case_id: int, s: Session = DB, _: User = STAFF):
+    return get_case(case_id, s)
+
+
+def get_case(case_id: int, s: Session) -> dict:
     c = s.get(Case, case_id)
     if not c:
         raise HTTPException(404)
     vd = s.get(VillageDoctor, c.village_doctor_id)
     hits = s.scalars(select(RuleHitRow).where(RuleHitRow.case_id == c.id)).all()
     msgs = s.scalars(select(CaseMessage).where(CaseMessage.case_id == c.id).order_by(CaseMessage.id)).all()
-    actions = s.execute(select(ReviewAction, Doctor).join(Doctor).where(ReviewAction.case_id == c.id)).all()
+    actions = s.execute(select(ReviewAction, User).join(User, User.id == ReviewAction.doctor_id)
+                        .where(ReviewAction.case_id == c.id)).all()
     facility = s.get(Facility, c.facility_id) if c.facility_id else None
     return {**case_row(c, vd), "extraction": c.extraction, "plan": c.plan, "notes": c.notes,
             "plan_text": [PlanItem(**i).text() for i in c.plan or []],
@@ -304,14 +479,14 @@ def get_case(case_id: int, s: Session = DB):
 
 
 class ReviewBody(BaseModel):
-    doctor_id: int
-    text: str | None = None
+    text: str | None = Field(None, max_length=480)
 
 
 @router.post("/cases/{case_id}/approve")
-def approve(case_id: int, body: ReviewBody, s: Session = DB):
+def approve(case_id: int, body: ReviewBody, s: Session = DB, doctor: User = DOCTOR):
+    """Only an approved MBBS doctor approves: the action is recorded with their name and BMDC number."""
     try:
-        review.approve(s, case_id, body.doctor_id, body.text)
+        review.approve(s, case_id, doctor.id, body.text)
     except review.ReviewError as e:
         raise HTTPException(409, str(e))
     s.commit()
@@ -319,22 +494,17 @@ def approve(case_id: int, body: ReviewBody, s: Session = DB):
 
 
 @router.post("/cases/{case_id}/escalate")
-def escalate(case_id: int, body: ReviewBody, s: Session = DB):
+def escalate(case_id: int, s: Session = DB, doctor: User = DOCTOR):
     try:
-        review.escalate(s, case_id, body.doctor_id)
+        review.escalate(s, case_id, doctor.id)
     except review.ReviewError as e:
         raise HTTPException(409, str(e))
     s.commit()
     return get_case(case_id, s)
 
 
-@router.get("/doctors")
-def doctors(s: Session = DB):
-    return [{"id": d.id, "name": d.name, "bmdc": d.bmdc, "is_demo": d.is_demo} for d in s.scalars(select(Doctor))]
-
-
 @router.get("/audit")
-def audit_log(case_id: int | None = None, limit: int = 200, s: Session = DB):
+def audit_log(case_id: int | None = None, limit: int = 200, s: Session = DB, _: User = STAFF):
     q = select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 1000))
     if case_id:
         q = q.where(AuditLog.case_id == case_id)
@@ -342,20 +512,25 @@ def audit_log(case_id: int | None = None, limit: int = 200, s: Session = DB):
              "case_id": a.case_id, "at": a.created_at.isoformat(timespec="seconds")} for a in s.scalars(q)]
 
 
-@router.get("/r/{code}")
-def referral(code: str, s: Session = DB):
-    """Read-only referral summary for the receiving hospital."""
-    c = s.scalar(select(Case).where(Case.code == code.upper()))
-    if not c:
-        raise HTTPException(404, "no case with that code")
+@router.get("/r/{token}")
+def referral(token: str, request: Request, s: Session = DB):
+    """Read-only referral summary for the receiving hospital: the minimum it needs, no phone numbers.
+    The token is 128-bit random and expires 72 hours after the referral."""
+    auth.limit(f"ref:{client_ip(request)}", 30, 60)
+    c = s.scalar(select(Case).where(Case.ref_token == token)) if 16 <= len(token) <= 40 else None
+    if not c or not c.ref_expires_at or c.ref_expires_at < datetime.now():
+        raise HTTPException(404, "This referral link is not valid or has expired.")
     full = get_case(c.id, s)
-    keep = ("code", "verdict", "status", "patient", "symptoms", "danger_signs", "ai_summary", "village_doctor",
-            "union", "facility", "created_at", "rule_hits")
-    return {k: full[k] for k in keep}
+    facility = full["facility"] and {k: full["facility"][k] for k in ("name", "type")}
+    keep = ("code", "verdict", "status", "patient", "symptoms", "danger_signs", "village_doctor", "union",
+            "created_at")
+    return {**{k: full[k] for k in keep}, "facility": facility, "ai_summary": redact(full["ai_summary"]),
+            "rule_hits": [{k: h[k] for k in ("id", "description", "source")} for h in full["rule_hits"]],
+            "expires_at": c.ref_expires_at.isoformat(timespec="minutes")}
 
 
 @router.get("/signals")
-def signals(s: Session = DB):
+def signals(s: Session = DB, _: User = STAFF):
     """Anonymised symptom counts per week (this week + 4 before) and per union this week. No patient data."""
     today = clock.now().date()
     start = today - timedelta(days=today.weekday()) - timedelta(weeks=4)  # Monday, 4 weeks back

@@ -1,0 +1,161 @@
+"""Accounts: phone + one-time code by SMS, server-side sessions in an httpOnly cookie, role checks.
+
+Codes are our own (Applink's OTP API is for subscription consent, not login) and go out as a normal
+SMS through the Applink client: the mock outbox in the sandbox, the real network in production.
+"""
+import hashlib
+import hmac
+import re
+import secrets
+import time
+from collections import defaultdict, deque
+from datetime import datetime, timedelta
+
+from fastapi import Depends, HTTPException, Request, Response
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app import audit, config
+from app.applink.client import client
+from app.db.models import AuthSession, FamilyContact, LoginCode, Patient, User
+from app.db.session import get_db
+
+COOKIE = "ashwas_session"
+CODE_TTL = timedelta(minutes=5)
+MAX_TRIES = 5
+MAX_CODES_PER_HOUR = 5
+PHONE = re.compile(r"^01[3-9]\d{8}$")
+
+
+# ---------------------------------------------------------------- rate limits and client address
+
+_hits: dict[str, deque] = defaultdict(deque)  # shortcut: per-process memory; move to Redis when running several API workers
+
+
+def limit(key: str, n: int, seconds: float) -> None:
+    """Allow n calls per `seconds` for key, else 429."""
+    now, q = time.monotonic(), _hits[key]
+    while q and q[0] <= now - seconds:
+        q.popleft()
+    if len(q) >= n:
+        raise HTTPException(429, "Too many requests. Try again in a few minutes.")
+    q.append(now)
+
+
+def client_ip(request: Request) -> str:
+    """The caller's address. X-Forwarded-For is believed only from a configured proxy."""
+    peer = request.client.host if request.client else ""
+    fwd = request.headers.get("x-forwarded-for", "")
+    if fwd and peer in config.TRUSTED_PROXIES:
+        return fwd.split(",")[0].strip()
+    return peer
+
+
+# ---------------------------------------------------------------- codes
+
+def _hash(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def normalize_phone(raw: str) -> str:
+    digits = re.sub(r"\D", "", raw or "")
+    if digits.startswith("880"):
+        digits = digits[2:]
+    if not PHONE.match(digits):
+        raise HTTPException(400, "Enter a Bangladeshi mobile number, like 01712345678.")
+    return digits
+
+
+def can_sign_in(s: Session, phone: str) -> bool:
+    user = s.scalar(select(User).where(User.phone == phone))
+    if user:
+        return user.status != "rejected"
+    return bool(family_name(s, phone) is not None)
+
+
+def family_name(s: Session, phone: str) -> str | None:
+    """The family contact's name if this number is the family contact of an enrolled patient, else None."""
+    row = s.execute(select(FamilyContact.name).join(Patient, Patient.id == FamilyContact.patient_id)
+                    .where(FamilyContact.phone == phone, Patient.enrolled.is_(True))).first()
+    return None if row is None else (row[0] or "")
+
+
+def send_code(s: Session, phone: str) -> str | None:
+    """Sends a sign-in code if the number may sign in. Returns the code (the caller decides whether to show it)."""
+    hour_ago = datetime.now() - timedelta(hours=1)
+    recent = s.scalar(select(func.count()).select_from(LoginCode)
+                      .where(LoginCode.phone == phone, LoginCode.created_at >= hour_ago))
+    if recent >= MAX_CODES_PER_HOUR:
+        raise HTTPException(429, "Too many codes for this number. Try again in an hour.")
+    if not can_sign_in(s, phone):
+        return None
+    code = f"{secrets.randbelow(10**6):06d}"
+    s.add(LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL))
+    client(s).send_sms(phone, f"Ashwas sign-in code: {code}. Valid 5 minutes. Never share it.")
+    s.commit()
+    return code
+
+
+def check_code(s: Session, phone: str, code: str) -> User | None:
+    row = s.scalar(select(LoginCode).where(LoginCode.phone == phone, LoginCode.used.is_(False),
+                                           LoginCode.expires_at > datetime.now()).order_by(LoginCode.id.desc()))
+    if not row or row.attempts >= MAX_TRIES:
+        return None
+    row.attempts += 1
+    if not hmac.compare_digest(row.code_hash, _hash(code.strip())):
+        s.commit()
+        return None
+    row.used = True
+    user = s.scalar(select(User).where(User.phone == phone))
+    if not user and (name := family_name(s, phone)) is not None:
+        user = User(role="family", name=name, phone=phone, status="approved", is_sandbox=config.SANDBOX)
+        s.add(user)
+    if not user or user.status == "rejected":
+        s.commit()
+        return None
+    s.commit()
+    return user
+
+
+# ---------------------------------------------------------------- sessions
+
+def start_session(s: Session, user: User, response: Response) -> None:
+    token = secrets.token_urlsafe(32)
+    hours = config.SESSION_HOURS
+    s.add(AuthSession(token_hash=_hash(token), user_id=user.id, expires_at=datetime.now() + timedelta(hours=hours)))
+    s.execute(delete(AuthSession).where(AuthSession.expires_at < datetime.now()))
+    audit.log(s, "system", f"{user.role} signed in", {"user_id": user.id}, actor=user.name or user.role)
+    s.commit()
+    response.set_cookie(COOKIE, token, max_age=int(hours * 3600), httponly=True, secure=True, samesite="lax", path="/")
+
+
+def end_session(s: Session, request: Request, response: Response) -> None:
+    token = request.cookies.get(COOKIE)
+    if token:
+        s.execute(delete(AuthSession).where(AuthSession.token_hash == _hash(token)))
+        s.commit()
+    response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def current_user(request: Request, s: Session = Depends(get_db)) -> User | None:
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return None
+    return s.scalar(select(User).join(AuthSession, AuthSession.user_id == User.id)
+                    .where(AuthSession.token_hash == _hash(token), AuthSession.expires_at > datetime.now()))
+
+
+def require_role(*roles: str):
+    """Dependency: a signed-in user with one of these roles. Doctors must also be approved by an admin."""
+    def check(user: User | None = Depends(current_user)) -> User:
+        if not user:
+            raise HTTPException(401, "Sign in first.")
+        if user.role not in roles or user.status != "approved":
+            raise HTTPException(403, "You do not have access to this.")
+        return user
+    return check
+
+
+def me(user: User) -> dict:
+    return {"id": user.id, "role": user.role, "name": user.name, "phone": user.phone, "bmdc": user.bmdc,
+            "status": user.status}

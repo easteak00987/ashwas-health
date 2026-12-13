@@ -4,6 +4,8 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.conftest import sign_in
+
 from app.main import app
 
 VD, PATIENT, SON = "01710000001", "01710000002", "01710000003"
@@ -12,8 +14,8 @@ HTN = "mohila 68 matha ghora matha betha BP 170/100 dibo amlodipine 5mg"
 
 @pytest.fixture
 def api(fresh_db):
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app, base_url="https://testserver") as c:
+        yield sign_in(c)
 
 
 def sms(api, phone, text):
@@ -21,7 +23,7 @@ def sms(api, phone, text):
 
 
 def inbox(api, phone):
-    return api.get("/outbox", params={"phone": phone}).json()
+    return api.get("/demo/outbox", params={"phone": phone}).json()
 
 
 def ussd(api, session, phone, text):
@@ -34,7 +36,7 @@ def enrol(api, approve=True):
     case = api.get("/cases").json()[0]
     assert case["verdict"] == "AMBER"
     if approve:
-        api.post(f"/cases/{case['id']}/approve", json={"doctor_id": api.get("/doctors").json()[0]["id"]})
+        api.post(f"/cases/{case['id']}/approve", json={})
     sms(api, VD, f"KA {PATIENT} {SON} Rahima")
     otp = re.search(r"OTP: (\d{4})", inbox(api, PATIENT)[-1]["text"]).group(1)
     sms(api, PATIENT, otp)

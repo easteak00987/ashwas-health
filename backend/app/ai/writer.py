@@ -74,14 +74,14 @@ def write_reply(code: str, result: Result, x: Extraction, facility: dict | None 
     if not llm.available() or result.verdict == "RED":  # RED: fixed wording, fastest possible
         return template, WriteInfo(source="template")
     user = (f"code: {code}\nverdict: {result.verdict}\nreason: {reasons(result)}\n"
-            f"approved by: {doctor or '-'}\nPLAN: {plan_text(result) or '(no medicine)'}\n"
+            f"approved by: {'DOCTOR' if doctor else '-'}\nPLAN: {plan_text(result) or '(no medicine)'}\n"
             f"guideline: {'; '.join(h.source for h in result.hits[:2]) or '-'}")
     text, meta = llm.complete_text(prompt("reply_v1.txt"), user)
     info = WriteInfo(source="llm", model=meta.model, prompt_version="reply_v1", latency_ms=meta.latency_ms)
     if text is None:
         info.source, info.rejected = "template", [meta.error]
         return template, info
-    text = text.encode("ascii", "ignore").decode()[:320]
+    text = text.encode("ascii", "ignore").decode()[:320].replace("DOCTOR", doctor or "Doctor")
     problems = check_reply(text, result, x, extra_numbers(code, facility))
     if problems:
         info.source, info.rejected = "template", problems
@@ -111,7 +111,9 @@ def doctor_summary(x: Extraction, result: Result, village_doctor: str = "") -> s
     template = "\n".join(lines)
     if not llm.available():
         return template
-    text, _ = llm.complete_text(prompt("summary_v1.txt"), template, max_tokens=400)
+    # the AI provider never sees a name: send the summary with the village doctor unnamed
+    anon = template.replace(f"Village doctor {village_doctor} planned", "Village doctor planned") if village_doctor else template
+    text, _ = llm.complete_text(prompt("summary_v1.txt"), anon, max_tokens=400)
     return text or template
 
 
@@ -152,10 +154,12 @@ def weekly_summary(name: str, taken: int, scheduled: int, unwell_days: list[str]
     template = f"Kemon Achen: {facts}Prosno thakle gramer daktarer sathe kotha bolun."
     if not llm.available():
         return template, "template"
-    text, _ = llm.complete_text(prompt("weekly_v1.txt"), f"{facts}\nMedicines: {', '.join(medicines)}", max_tokens=300)
+    # the AI provider never sees the patient's name: it writes NAME and we put the name back
+    anon = facts.replace(name, "NAME") if name else facts
+    text, _ = llm.complete_text(prompt("weekly_v1.txt"), f"{anon}\nMedicines: {', '.join(medicines)}", max_tokens=300)
     if not text:
         return template, "template"
-    text = text.encode("ascii", "ignore").decode()[:320]
+    text = text.encode("ascii", "ignore").decode()[:320].replace("NAME", name or "Rogi")
     from app.drugs import db
 
     allowed = {m.lower() for m in medicines}

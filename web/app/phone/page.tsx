@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { ButtonPhone, USSD_CODE, type PhoneMsg, type UssdScreen } from "@/components/ButtonPhone";
-import { api, post, type CaseRow, type Doctor, type OutMsg, type ScenarioFile, type Step } from "@/lib/api";
+import { api, post, type OutMsg, type ScenarioFile, type Step } from "@/lib/api";
 
 type Who = "vd" | "patient" | "family";
 const WHO: Who[] = ["vd", "patient", "family"];
@@ -27,7 +27,7 @@ export default function PhonePage() {
   const loaded = useRef(false); // messages from the first poll are history: no Flash popup for them
 
   const poll = useCallback(async () => {
-    const fresh = await api<OutMsg[]>(`/outbox?after_id=${lastId.current}`);
+    const fresh = await api<OutMsg[]>(`/demo/outbox?after_id=${lastId.current}`);
     const live = loaded.current;
     loaded.current = true;
     if (!fresh.length) return;
@@ -49,7 +49,7 @@ export default function PhonePage() {
   }, []);
 
   useEffect(() => {
-    api<ScenarioFile>("/scenarios").then(setFile, (e) => setError(String(e)));
+    api<ScenarioFile>("/demo/scenarios").then(setFile, (e) => setError(String(e)));
     poll().catch(() => {});
     const t = setInterval(() => poll().catch(() => {}), 1200);
     return () => clearInterval(t);
@@ -100,14 +100,11 @@ export default function PhonePage() {
     }
     try {
       if (step.action === "approve") {
-        const [pending] = await api<CaseRow[]>("/cases?status=amber_pending");
-        const [doctor] = await api<Doctor[]>("/doctors");
-        if (!pending) throw new Error("No case is waiting for review");
-        await post(`/cases/${pending.id}/approve`, { doctor_id: doctor.id });
+        await post("/demo/approve");
       } else if (step.action === "advance") {
         await post("/demo/advance", { hours: step.hours ?? 24 });
       } else if (step.action === "summary") {
-        await post("/kemon/summary", { patient_phone: file.phones.patient.number });
+        await post("/demo/summary", { phone: file.phones.patient.number });
       }
       await poll();
     } catch (e) {

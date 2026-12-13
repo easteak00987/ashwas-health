@@ -22,7 +22,7 @@ export type Verdict = "GREEN" | "AMBER" | "RED";
 
 export type OutMsg = { id: number; to: string; text: string; channel: "sms" | "flash" | "ussd" | "otp"; session_id: string | null; ussd_op: string | null; at: string };
 
-export type Status = { ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; now: string; time_acceleration: boolean };
+export type Status = { ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; env: "production" | "sandbox"; now: string; time_acceleration: boolean };
 
 export type Step = { who?: "vd" | "patient" | "family"; sms?: string; ussd?: string; action?: "approve" | "advance" | "summary"; hours?: number; note: string };
 export type Scenario = { id: string; title: string; steps: Step[] };
@@ -51,7 +51,7 @@ export type CaseDetail = CaseRow & {
   facility: { name: string; phone: string; type: string } | null;
 };
 
-export type Doctor = { id: number; name: string; bmdc: string; is_demo: boolean };
+export type Me = { id: number; role: "admin" | "doctor" | "family"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" };
 export type AuditRow = { id: number; kind: string; actor: string; summary: string; detail: Record<string, unknown> | null; case_id: number | null; at: string };
 
 export type KaPatientRow = {

@@ -2,6 +2,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.conftest import sign_in
+
 from app.main import app
 
 VD = "01710000001"
@@ -10,8 +12,8 @@ FAMILY = "01710000004"
 
 @pytest.fixture
 def api(fresh_db):
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app, base_url="https://testserver") as c:
+        yield sign_in(c)
 
 
 def sms(api, phone, text):
@@ -20,7 +22,7 @@ def sms(api, phone, text):
 
 
 def inbox(api, phone, after=0):
-    return [m for m in api.get("/outbox", params={"phone": phone, "after_id": after}).json()]
+    return [m for m in api.get("/demo/outbox", params={"phone": phone, "after_id": after}).json()]
 
 
 def last_case(api):
@@ -45,12 +47,11 @@ def test_scenario2_amber_then_doctor_approves(api):
     assert "AMBER_PNEUMONIA_WRONG_ANTIBIOTIC" in {h["id"] for h in detail["rule_hits"]}
     assert "amoxicillin" in detail["draft_reply"].lower() and "zimax" not in detail["draft_reply"].lower()
     assert any(t.startswith("Moxacil") for t in detail["plan_text"])
-    doctor = api.get("/doctors").json()[0]
-    r = api.post(f"/cases/{case['id']}/approve", json={"doctor_id": doctor["id"]})
+    r = api.post(f"/cases/{case['id']}/approve", json={})
     assert r.status_code == 200 and r.json()["status"] == "approved"
     final = inbox(api, VD, first[-1]["id"])
     assert "approve korechen" in final[0]["text"]
-    assert api.post(f"/cases/{case['id']}/approve", json={"doctor_id": doctor["id"]}).status_code == 409
+    assert api.post(f"/cases/{case['id']}/approve", json={}).status_code == 409
     kinds = {a["kind"] for a in api.get("/audit", params={"case_id": case["id"]}).json()}
     assert {"sms_in", "sms_out", "llm", "rule", "doctor"} <= kinds
 
@@ -62,8 +63,13 @@ def test_scenario3_red_alerts_family(api):
     assert "999" in inbox(api, FAMILY)[0]["text"]
     case = last_case(api)
     assert case["verdict"] == "RED"
-    ref = api.get(f"/r/{case['code']}").json()
-    assert ref["facility"]["type"] == "Upazila Health Complex"
+    assert api.get(f"/r/{case['code']}").status_code == 404  # the short case code is not the link
+    link = next(m["text"] for m in inbox(api, VD) if "/r/" in m["text"])
+    token = link.rsplit("/r/", 1)[1]
+    assert len(token) >= 22  # 128 bits, URL-safe
+    ref = api.get(f"/r/{token}").json()
+    assert ref["facility"]["type"] == "Upazila Health Complex" and "phone" not in ref["facility"]
+    assert FAMILY not in str(ref) and VD not in str(ref)
 
 
 def test_scenario4_duplicate(api):

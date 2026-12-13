@@ -8,7 +8,8 @@ import { DemoNotice } from "@/components/DemoNotice";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
 import { Signals } from "@/components/doctor/Signals";
-import { api, type AuditRow, type CaseRow, type Doctor, type KaPatientRow } from "@/lib/api";
+import { SignIn, useMe } from "@/components/SignIn";
+import { api, type AuditRow, type CaseRow, type KaPatientRow } from "@/lib/api";
 import { CHECKIN_LABEL, ago, patientLine, pretty } from "@/lib/format";
 
 type Tab = "queue" | "kemon" | "signals" | "audit";
@@ -16,22 +17,13 @@ const TAB_LABEL: Record<Tab, string> = { queue: "Review queue", kemon: "Kemon Ac
 const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", approved: "Approved", green: "Sent", red: "Referred" };
 
 export default function DoctorPage() {
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [doctor, setDoctor] = useState<Doctor | null>(null);
+  const { me: doctor, refresh, signOut } = useMe();
   const [tab, setTab] = useState<Tab>("queue");
   const [cases, setCases] = useState<CaseRow[] | null>(null);
   const [filter, setFilter] = useState<"review" | "all">("review");
   const [selected, setSelected] = useState<number | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    api<Doctor[]>("/doctors").then((ds) => {
-      setDoctors(ds);
-      const saved = Number(localStorage.getItem("ashwas-doctor"));
-      setDoctor(ds.find((d) => d.id === saved) ?? null);
-    }, (e) => setError(String(e)));
-  }, []);
 
   const load = useCallback(() => {
     api<CaseRow[]>("/cases").then((cs) => {
@@ -40,11 +32,13 @@ export default function DoctorPage() {
     }, (e) => setError(String(e)));
   }, []);
 
+  const ready = doctor?.status === "approved" && doctor.role !== "family";
   useEffect(() => {
+    if (!ready) return;
     load();
     const t = setInterval(load, 3000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, ready]);
 
   const toast = (text: string) => {
     const id = Date.now();
@@ -52,32 +46,42 @@ export default function DoctorPage() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
   };
 
+  if (doctor === undefined) {
+    return (
+      <>
+        <AppHeader />
+        <main className="mx-auto w-full max-w-md flex-1 px-5 py-16"><div className="h-40 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" /></main>
+      </>
+    );
+  }
+
   if (!doctor) {
+    return (
+      <>
+        <AppHeader />
+        <SignIn title="Ashwas Doctor" intro="Sign in with your mobile number to review AMBER cases. Every action is recorded with your name and BMDC number." allowSignup onDone={refresh} />
+      </>
+    );
+  }
+
+  if (!ready) {
     return (
       <>
         <AppHeader />
         <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
           <h1 className="font-display text-3xl font-bold tracking-tight">Ashwas Doctor</h1>
-          <p className="mt-2 text-muted">Sign in as a demo MBBS doctor to review AMBER cases. Every action is recorded with your name and BMDC number.</p>
-          {error && <p role="alert" className="mt-4 text-sm text-verdict-red">{error}</p>}
-          <ul className="mt-6 grid gap-3">
-            {doctors.map((d) => (
-              <li key={d.id}>
-                <button
-                  onClick={() => {
-                    localStorage.setItem("ashwas-doctor", String(d.id));
-                    setDoctor(d);
-                  }}
-                  className="w-full rounded-[16px] border border-line bg-white p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)] hover:border-primary"
-                >
-                  <span className="block font-medium">{d.name}</span>
-                  <span className="font-mono text-xs text-muted">BMDC {d.bmdc}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-3 text-muted">
+            {doctor.role === "family"
+              ? "This account is for the family view. The review queue is for registered MBBS doctors."
+              : doctor.status === "pending"
+                ? "Thanks. An admin is checking your BMDC registration. You can review cases as soon as it is approved."
+                : "This account cannot review cases. Contact the Ashwas team if you think this is a mistake."}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {doctor.role === "family" && <a href="/family" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-5 font-medium text-paper">Open family view</a>}
+            <button onClick={signOut} className="min-h-11 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm">Sign out</button>
+          </div>
         </main>
-        <DemoNotice />
       </>
     );
   }
@@ -102,14 +106,11 @@ export default function DoctorPage() {
           <div className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-right leading-tight">
               <span className="block font-medium">{doctor.name}</span>
-              <span className="font-mono text-xs text-muted">BMDC {doctor.bmdc}</span>
+              {doctor.bmdc && <span className="code text-xs text-muted">BMDC {doctor.bmdc}</span>}
             </span>
             <button
-              onClick={() => {
-                localStorage.removeItem("ashwas-doctor");
-                setDoctor(null);
-              }}
-              aria-label="Switch doctor"
+              onClick={signOut}
+              aria-label="Sign out"
               className="grid size-11 place-items-center rounded-[10px] text-muted hover:bg-primary-soft hover:text-ink"
             >
               <LogOut className="size-4" />
@@ -160,7 +161,7 @@ export default function DoctorPage() {
                 </motion.ul>
               )}
             </section>
-            <div>{activeId ? <CaseDetail id={activeId} doctor={doctor} onChanged={load} toast={toast} /> : null}</div>
+            <div>{activeId ? <CaseDetail id={activeId} onChanged={load} toast={toast} /> : null}</div>
           </div>
         ) : tab === "kemon" ? (
           <KemonAchenList />

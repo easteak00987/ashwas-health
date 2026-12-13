@@ -2,6 +2,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.conftest import sign_in
+
 from app.applink.client import phone_from, to_tel
 from app.db.models import Charge
 from app.db.session import session
@@ -12,8 +14,8 @@ VD = "01710000001"
 
 @pytest.fixture
 def api(fresh_db):
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app, base_url="https://testserver") as c:
+        yield sign_in(c)
 
 
 def sms(api, phone, text):
@@ -23,7 +25,7 @@ def sms(api, phone, text):
 def approved_case(api):
     sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
     case = api.get("/cases").json()[0]
-    api.post(f"/cases/{case['id']}/approve", json={"doctor_id": api.get("/doctors").json()[0]["id"]})
+    api.post(f"/cases/{case['id']}/approve", json={})
     return case
 
 
@@ -42,16 +44,16 @@ def test_addressing_round_trip():
 def test_review_fee_needs_the_otp(api):
     approved_case(api)
     assert charge()[0] == "otp_sent"  # approving only starts the charge
-    msgs = api.get("/outbox", params={"phone": VD}).json()
+    msgs = api.get("/demo/outbox", params={"phone": VD}).json()
     otp = next(m for m in msgs if m["channel"] == "otp")["text"].split()[2].rstrip(":")
     assert any("PAY <OTP>" in m["text"] for m in msgs)
     wrong = "0000" if otp != "0000" else "1111"
     sms(api, VD, f"PAY {wrong}")
-    assert charge()[0] == "otp_sent" and "mile nai" in api.get("/outbox", params={"phone": VD}).json()[-1]["text"]
+    assert charge()[0] == "otp_sent" and "mile nai" in api.get("/demo/outbox", params={"phone": VD}).json()[-1]["text"]
     sms(api, VD, f"PAY {otp}")
     assert charge()[0] == "settled"
     sms(api, VD, f"PAY {otp}")  # nothing left to pay, and no second charge
-    assert "baki nei" in api.get("/outbox", params={"phone": VD}).json()[-1]["text"]
+    assert "baki nei" in api.get("/demo/outbox", params={"phone": VD}).json()[-1]["text"]
 
 
 @pytest.mark.parametrize("paid, expected", [("10.00", "settled"), ("5.00", "failed")])
@@ -89,11 +91,36 @@ def test_single_notify_url_routes_both_kinds(api):
     assert api.post("/applink/notify", json={"hello": "x"}).status_code == 400
 
 
-def test_demo_reset_is_off_in_live_mode(api, monkeypatch):
+def test_demo_routes_are_not_registered_in_production(monkeypatch):
     from app import config
+    from app.main import create_app
 
-    monkeypatch.setattr(config, "APPLINK_MODE", "live")
-    assert api.post("/demo/reset").status_code == 403
+    monkeypatch.setattr(config, "SANDBOX", False)
+    prod = create_app()
+    assert not any(p.startswith("/demo") for p in prod.openapi()["paths"]) and prod.docs_url is None
+
+
+def test_seed_refuses_outside_sandbox_and_over_real_data(monkeypatch):
+    from app import config
+    from app.db.models import User
+    from app.db.seed import seed
+    from app.db.session import session
+
+    monkeypatch.setattr(config, "SANDBOX", False)
+    with pytest.raises(RuntimeError):
+        seed()
+    monkeypatch.setattr(config, "SANDBOX", True)
+    seed()
+    with session() as s:
+        s.add(User(role="doctor", name="Real", phone="01811111111", is_sandbox=False))
+        s.commit()
+    try:
+        with pytest.raises(RuntimeError, match="non-sandbox"):
+            seed()
+    finally:
+        with session() as s:
+            s.query(User).filter_by(is_sandbox=False).delete()
+            s.commit()
 
 
 def test_sms_keyword_is_stripped(api, monkeypatch):
@@ -104,7 +131,7 @@ def test_sms_keyword_is_stripped(api, monkeypatch):
     case = api.get("/cases").json()[0]
     assert case["verdict"] == "AMBER"
     sms(api, "01799999999", "ASHWAS REG Karim Mia Kumarpur")
-    assert "shagotom" in api.get("/outbox", params={"phone": "01799999999"}).json()[-1]["text"]
+    assert "shagotom" in api.get("/demo/outbox", params={"phone": "01799999999"}).json()[-1]["text"]
 
 
 @pytest.mark.parametrize("app_id, key, ok", [

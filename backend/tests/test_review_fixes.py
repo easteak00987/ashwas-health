@@ -1,6 +1,8 @@
 """Fixes from the code review (2026-12-13): checker dose numbers, antibiotic indication, new vital rules,
 and Kemon Achen refusing a plan the doctor rewrote."""
 from fastapi.testclient import TestClient
+
+from tests.conftest import sign_in
 import pytest
 
 from app.main import app
@@ -38,16 +40,15 @@ def test_new_vital_rules(vitals, rule, verdict):
 
 @pytest.fixture
 def api(fresh_db):
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app, base_url="https://testserver") as c:
+        yield sign_in(c)
 
 
 def test_kemon_achen_refused_after_doctor_edit(api):
     sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
     first = inbox(api, VD)
     c = last_case(api)
-    doctor = api.get("/doctors").json()[0]
-    r = api.post(f"/cases/{c['id']}/approve", json={"doctor_id": doctor["id"], "text": "Moxacil 5 ml 3 bar 5 din dao."})
+    r = api.post(f"/cases/{c['id']}/approve", json={"text": "Moxacil 5 ml 3 bar 5 din dao."})
     assert r.status_code == 200
     after = inbox(api, VD, first[-1]["id"])
     assert not any(m["text"].startswith("Kemon Achen chalu") for m in after)
