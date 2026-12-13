@@ -30,6 +30,7 @@ class VillageDoctor(Base):
     name: Mapped[str] = mapped_column(String(80))
     phone: Mapped[str] = mapped_column(String(32), unique=True)
     union: Mapped[str] = mapped_column(String(80), default="")
+    upazila: Mapped[str] = mapped_column(String(80), default="", server_default="")
     created_at: Mapped[datetime] = created()
 
 

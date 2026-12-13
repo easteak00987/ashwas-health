@@ -11,13 +11,15 @@ How it was collected: public pages only, the JSON those pages themselves load, o
 | Source | DGHS public facility registry, https://hrm.dghs.gov.bd/public/facility-registry (the JSON its table loads: `/public/facility-registry/facilities/datatable/json`, and `/public/unions/json` for each upazila's unions) |
 | robots.txt | `User-agent: * / Disallow:` (nothing disallowed), checked 2026-12-13 |
 | Checked | 2026-12-13 |
-| Area | Rajshahi district (Rajshahi division). The pilot area was not named, so the example given in the request was used; rerun the script for another district |
-| Taken | Upazila Health Complexes, district/general hospitals and medical college hospitals marked active: name, Bangla name, type, division, district, upazila, the registry's facility mobile (`mobile_1`), facility email, the facility's registry profile URL and the date checked. Plus the union names of each upazila, so a village doctor's union finds its Upazila Health Complex |
-| Result | 11 facilities (9 Upazila Health Complexes, Rajshahi Sadar Hospital, Rajshahi Medical College Hospital), 76 union and upazila names |
-| Not taken | Staff, doctors, personal numbers. City-corporation wards (the default hospital covers them) |
-| Rebuild | `cd backend && uv run python scripts/fetch_facilities.py --division-id 3 --district Rajshahi` |
+| Area | All of Bangladesh: 8 divisions, 64 districts |
+| Taken | Upazila Health Complexes, district/general hospitals and medical college hospitals marked active: name, Bangla name, type, division, district, upazila, the registry's facility phone (`mobile_1`), facility email, the facility's registry profile URL and the date checked. Plus every upazila's union names, each stored with its upazila and district |
+| Result | 531 facilities (434 Upazila Health Complexes, 60 district/general hospitals, 37 medical college hospitals), 3,930 unions |
+| Not taken | Staff, doctors, personal numbers. Municipality and city-corporation wards |
+| Rebuild | `cd backend && uv run python scripts/fetch_facilities.py` (about 435 requests, 4 s apart, ~35 minutes); `--district <name>` for one district |
 
-Phones are the registry's facility contact field and were not dialled. Rajshahi Sadar Hospital has no phone in the registry, so its phone is empty and SMS replies show only its name. A union the list does not know goes to the default, Rajshahi Medical College Hospital.
+Phones are the registry's facility contact field and were not dialled. Only their format was tidied (spaces and dashes removed, `+880` written as `0`); one field held an email address and is left empty. 24 facilities have no phone, so SMS replies show only their name.
+
+How a referral finds its hospital: a village doctor registers with `REG <name> <union> <upazila>` (the upazila is optional but recommended). Union names repeat: 289 of them appear in more than one upazila, and 10 upazila names appear in more than one district. So a name that could mean two places names no hospital. With the upazila, 3,926 of 3,930 unions find their Upazila Health Complex; by union name alone, 3,132 do. When Ashwas cannot place a village doctor, the RED SMS says "nikotsto Upazila Health Complex" (nearest UHC) and "Ambulance 999", never a hospital in another district, and the registration reply asks for the upazila.
 
 `backend/data/facilities.sandbox.json` keeps the fictional facilities for the sandbox only; production (`APP_ENV=production`) loads `facilities.json`.
 

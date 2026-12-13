@@ -121,10 +121,11 @@ def process(s: Session, case: Case, vd: VillageDoctor) -> None:
 
 
 def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x: Extraction) -> None:
-    facility = nearest(vd.union)
+    facility = nearest(vd.union, vd.upazila)  # None when the place is unknown: the SMS says nearest UHC
     reply, winfo = writer.write_reply(case.code, result, x, facility)
     log_writer(s, case, winfo)
-    case.final_reply, case.status, case.verdict, case.facility_id = reply, "red", "RED", facility["id"]
+    case.final_reply, case.status, case.verdict = reply, "red", "RED"
+    case.facility_id = facility["id"] if facility else None
     case.ref_token = secrets.token_urlsafe(16)  # 128 bits: the hospital's read-only link, never guessable
     case.ref_expires_at = datetime.now() + REFERRAL_TTL
     api = client(s)
@@ -138,7 +139,7 @@ def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x
                        f"{label(facility)}. Ambulance 999. Ref {case.code}.")
         api.send_sms(case.family_phone, family_text, case_id=case.id)
         s.add(Alert(case_id=case.id, level="RED", to_phone=case.family_phone, text=family_text))
-    audit.log(s, "alert", f"RED referral to {facility['name']}", {"facility": facility["id"],
+    audit.log(s, "alert", f"RED referral to {label(facility)}", {"facility": facility and facility["id"],
                                                                    "family": case.family_phone}, case.id)
 
 

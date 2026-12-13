@@ -1,10 +1,12 @@
-"""Build data/facilities.json for one district from the DGHS public facility registry (hrm.dghs.gov.bd).
+"""Build data/facilities.json for all of Bangladesh from the DGHS public facility registry (hrm.dghs.gov.bd).
 
-Fetches only the public registry's own JSON (what its public page loads), one request every few seconds.
-Takes Upazila Health Complexes, district/general hospitals and medical college hospitals, plus each upazila's
-union list so a village doctor's union finds its Upazila Health Complex. Missing phones stay empty: never guessed.
+Fetches only the public registry's own JSON (what its public page loads), one request every few seconds:
+one request for every Upazila Health Complex, district/general hospital and medical college hospital, then one
+per upazila for its union list. Each union is stored with its upazila and district, because union names repeat
+across the country. Missing phones stay empty: never guessed.
 
-    uv run python scripts/fetch_facilities.py --division-id 3 --district Rajshahi
+    uv run python scripts/fetch_facilities.py              # whole country (about 450 requests, ~30 min)
+    uv run python scripts/fetch_facilities.py --district Rajshahi
 """
 import argparse
 import json
@@ -23,10 +25,23 @@ DELAY = 4  # seconds between requests
 def get(path: str, params: list[tuple[str, str]]) -> dict:
     url = f"{BASE}{path}?{urllib.parse.urlencode(params)}"
     req = urllib.request.Request(url, headers={"User-Agent": "Ashwas facility list builder", "X-Requested-With": "XMLHttpRequest"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        out = json.load(r)
-    time.sleep(DELAY)
-    return out
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                out = json.load(r)
+            time.sleep(DELAY)
+            return out
+        except OSError:
+            time.sleep(DELAY * (attempt + 2))
+    raise RuntimeError(f"registry did not answer: {url}")
+
+
+def phone(v) -> str:
+    """The registry's phone field as dialable digits: spaces and dashes dropped, +880 written as 0.
+    Mobiles (01...) and landlines (0...) are kept; anything else (an email typed into the field) becomes empty."""
+    digits = re.sub(r"[\s\-()]", "", v or "")
+    digits = re.sub(r"^\+?880", "0", digits)
+    return digits if re.fullmatch(r"0\d{8,10}", digits) else ""
 
 
 def text(v) -> str:
@@ -35,40 +50,39 @@ def text(v) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--division-id", required=True, help="registry division id (Rajshahi = 3)")
-    ap.add_argument("--district", required=True, help="district name as the registry spells it")
+    ap.add_argument("--district", help="only this district, as the registry spells it")
     ap.add_argument("--out", default=str(Path(__file__).parent.parent / "data" / "facilities.json"))
     a = ap.parse_args()
     checked = date.today().isoformat()
 
-    params = [("draw", "1"), ("start", "0"), ("length", "100"), ("division_id[]", a.division_id)] + [("facility_type_id[]", t) for t in TYPES]
+    params = [("draw", "1"), ("start", "0"), ("length", "2000")] + [("facility_type_id[]", t) for t in TYPES]
     rows = [r for r in get("/public/facility-registry/facilities/datatable/json", params)["data"]
-            if r["district_name"] == a.district and r["is_active"] == "Yes"]
+            if r["is_active"] == "Yes" and (not a.district or r["district_name"] == a.district)]
 
-    facilities, union_to_facility = [], {}
+    facilities, unions = [], []
+    uhcs = [r for r in rows if str(r["facility_type_id"]) == "29"]
     for r in rows:
-        fid = f"DGHS-{r['code']}"
         facilities.append({
-            "id": fid, "name": text(r["name"]), "name_bn": r["name_bn"], "type": r["facility_type_name"],
+            "id": f"DGHS-{r['code']}", "name": text(r["name"]), "name_bn": r["name_bn"], "type": r["facility_type_name"],
             "division": r["division_name"], "district": r["district_name"], "upazila": r["upazila_name"] or "",
-            "phone": r["mobile_1"] or "", "email": r["email_1"] or "",
+            "phone": phone(r["mobile_1"]), "email": r["email_1"] or "",
             "source_url": f"{BASE}/public/facility-registry/facilities/{text(r['id'])}/profile", "checked": checked,
         })
-        if r["facility_type_id"] == 29 or str(r["facility_type_id"]) == "29":
-            union_to_facility[r["upazila_name"].title()] = fid
-            items = get("/public/unions/json", [("upazila_id", str(r["upazila_id"]))])["data"]["items"]
-            for u in items:
-                if not re.match(r"(urban\s+)?ward", u["name"], re.I):
-                    union_to_facility.setdefault(u["name"].strip().title(), fid)
+    for i, r in enumerate(uhcs, 1):
+        items = get("/public/unions/json", [("upazila_id", str(r["upazila_id"]))])["data"]["items"]
+        for u in items:
+            if not re.match(r"(urban\s+)?ward", u["name"], re.I):
+                unions.append([u["name"].strip(), r["upazila_name"], r["district_name"]])
+        if i % 25 == 0:
+            print(f"{i}/{len(uhcs)} upazilas", flush=True)
 
-    tertiary = [f for f in facilities if f["type"] == "Medical College Hospital" and f["phone"]]
-    default = (tertiary or [f for f in facilities if f["phone"]] or facilities)[0]["id"]
     Path(a.out).write_text(json.dumps({
         "_notice": f"From the DGHS public facility registry ({BASE}/public/facility-registry), checked {checked}. "
                    "Phones are the registry's facility contacts; call each one to confirm before launch. Empty means none listed.",
-        "district": a.district, "default": default, "facilities": facilities, "union_to_facility": union_to_facility,
+        "facilities": facilities,
+        "unions": unions,  # [union, upazila, district]: union names repeat, so a union alone may not place a village doctor
     }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{len(facilities)} facilities, {len(union_to_facility)} union/upazila names -> {a.out}")
+    print(f"{len(facilities)} facilities, {len(uhcs)} upazilas, {len(unions)} unions -> {a.out}")
 
 
 if __name__ == "__main__":

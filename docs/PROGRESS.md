@@ -10,7 +10,7 @@ Five phases from the production brief, plus real referral and drug data. Each ph
 3. **Deploy stack** (`Phase 3`). Postgres + Alembic migrations, one worker for reminders with idempotent sends, Dockerfiles and compose, JSON logs with request ids, `/status` checks the database, `docs/DEPLOY.md`.
 4. **Website finishing** (`Phase 4 polish`). Titles, descriptions, share image and icons from the hero, `robots.txt`/`sitemap.xml` (public pages only), `noindex` on the dashboard, family view, admin and referral pages; `/privacy`, `/terms`, `/contact` linked in the footer; a 404 whose pulse flattens into "404" and comes back when you reach for the homepage link; a calm error page. Fixed: sideways scroll on /doctor and /admin at 360–390 px, a missing focus ring on the phone input, verdict-badge contrast, scroll areas not reachable by keyboard, keypad labels, `lang="bn"` on Bangla text, slashed zero on all monospace codes, "(demo)" in guideline citations. A real `STOP` reply now ends Kemon Achen, so the privacy page's promise is true.
 5. **Motion** (`Phase 5 motion`). Public pages crossfade (220 ms) on navigation, the dashboard does not; landing headings rise in on scroll and the hero texture drifts slower than the page (CSS scroll-driven, off the main thread, off with reduced motion); buttons press; the approve toast draws a tick; a new AMBER case glows amber briefly and is announced to screen readers. One motion scale in `globals.css` (`--dur-fast/base/slow`, `--ease-out-soft`). The optional hero SMS loop was not built. There are no copy buttons on the site, so there was no "copied" tick to add.
-6. **Real data** (`Real data`). Referral hospitals for Rajshahi district from the DGHS registry; 2,840 DGDA-registered brands added to the drug list; sources in `docs/DATA_SOURCES.md`.
+6. **Real data** (`Real data`, `Referrals nationwide`). Referral hospitals for all of Bangladesh (531, with 3,930 unions) from the DGHS registry; a RED referral never names a hospital it is unsure of; 2,840 DGDA-registered brands added to the drug list; sources in `docs/DATA_SOURCES.md`.
 
 **Checks run**
 - axe (serious and critical) on every page at 360 px: none left. No sideways scroll at 360 px on any page.
@@ -25,7 +25,7 @@ Five phases from the production brief, plus real referral and drug data. Each ph
 - Backend docstrings and comments, and the env var name `DEMO_TIME_ACCELERATION` in a sandbox-only error message.
 - `applink: mock` on the sandbox `/status` and `{"mock": true}` in sandbox audit details: true statements about the sandbox.
 
-**What is left for people** (details in `docs/LAUNCH_CHECKLIST.md`): clinical sign-off of every rule and dose; lawyer review of the privacy and terms pages; confirm the pilot area and call each hospital to confirm its phone (Rajshahi Sadar Hospital has none listed); the first admin account; Applink's IP list and approval; a server, domain, Postgres with backups; one real Docker build and one migration run on Postgres; the 14 unconfirmed drug rows; any real photos.
+**What is left for people** (details in `docs/LAUNCH_CHECKLIST.md`): clinical sign-off of every rule and dose; lawyer review of the privacy and terms pages; call the hospitals to confirm their phones (24 have none listed); the first admin account; Applink's IP list and approval; a server, domain, Postgres with backups; one real Docker build and one migration run on Postgres; the 14 unconfirmed drug rows; any real photos.
 
 ## Summary (overnight build, 2026-12-13)
 
@@ -84,8 +84,9 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
   - Referral pages use a separate 128-bit token; the short case code stays for SMS conversation.
   - The USSD code is a frontend setting only (`NEXT_PUBLIC_USSD_CODE`): the backend never uses it.
   - Names a village doctor types in free text cannot be reliably removed before an AI call; phone numbers are.
-  - Pilot area for the referral list: Rajshahi district, taken from the example in the data request because no area was given.
-  - The default referral (unknown union) is Rajshahi Medical College Hospital: the district's tertiary hospital, and it has a listed phone; Rajshahi Sadar Hospital has none.
+  - The referral list covers all of Bangladesh. (A first version covered only Rajshahi district and sent any unknown union to Rajshahi Medical College Hospital, so a Barishal patient would have been told to go to Rajshahi. Replaced the same day.)
+  - Referral lookup never guesses: a union or upazila name that could mean two places names no hospital, and the RED SMS then says "nikotsto Upazila Health Complex" and "Ambulance 999". Registration takes an optional upazila (`REG <name> <union> <upazila>`), and registering again corrects the place.
+  - The old `facilities` database table is no longer filled (nothing read it); the referral list is read from the JSON file.
   - All registered DGDA brands that pass the safety filters were added, not a hand-picked "common" set: DGDA gives no usage data, and picking from memory would not be an official source.
   - Site URL and contact email are build-time settings (`SITE_URL`, `CONTACT_EMAIL`); no new public variables.
   - Landing Lighthouse stays at 85; restructuring the landing effects to reach 90 risked the look the brief said to keep.

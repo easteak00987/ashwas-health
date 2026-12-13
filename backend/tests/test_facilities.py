@@ -1,6 +1,7 @@
-"""Production referral list (data/facilities.json, from the DGHS registry) and the lookup that uses it."""
+"""Production referral list (data/facilities.json, all of Bangladesh from the DGHS registry)."""
 import json
 import re
+from collections import Counter
 
 import pytest
 
@@ -8,28 +9,38 @@ from app import config
 from app.config import DATA_DIR
 from app.referral import directory
 
+DATA = json.loads((DATA_DIR / "facilities.json").read_text(encoding="utf-8"))
+
 
 @pytest.fixture
 def production_list(monkeypatch):
     monkeypatch.setattr(config, "FACILITIES_FILE", "facilities.json")
     directory.data.cache_clear()
-    directory._names.cache_clear()
+    directory._index.cache_clear()
     yield directory
     directory.data.cache_clear()
-    directory._names.cache_clear()
+    directory._index.cache_clear()
 
 
 def test_every_facility_is_sourced_and_no_phone_is_made_up():
-    d = json.loads((DATA_DIR / "facilities.json").read_text(encoding="utf-8"))
-    assert d["facilities"]
-    for f in d["facilities"]:
+    assert DATA["facilities"]
+    for f in DATA["facilities"]:
         assert f["name"] and f["type"] and f["division"] and f["district"]
         assert f["source_url"].startswith("https://hrm.dghs.gov.bd/public/facility-registry/facilities/")
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", f["checked"])
-        assert f["phone"] == "" or re.fullmatch(r"01[3-9]\d{8}", f["phone"])  # empty when the registry lists none
+        assert f["phone"] == "" or re.fullmatch(r"0\d{8,10}", f["phone"])  # mobile or landline; empty when none listed
         assert f["type"] in {"Upazila Health Complex", "District/General Hospital", "Medical College Hospital"}
-    ids = {f["id"] for f in d["facilities"]}
-    assert d["default"] in ids and set(d["union_to_facility"].values()) <= ids
+
+
+def test_the_whole_country_is_covered():
+    assert len({f["division"] for f in DATA["facilities"]}) == 8
+    assert len({f["district"] for f in DATA["facilities"]}) == 64
+    assert "default" not in DATA  # no hospital stands in for a place we cannot find
+
+
+def test_every_union_points_at_an_upazila_health_complex():
+    uhc = {(f["upazila"], f["district"]) for f in DATA["facilities"] if f["type"] == "Upazila Health Complex"}
+    assert all((up, d) in uhc for _, up, d in DATA["unions"])
 
 
 def test_fictional_sandbox_facilities_stay_out_of_production():
@@ -39,16 +50,12 @@ def test_fictional_sandbox_facilities_stay_out_of_production():
         assert f["name"] not in prod
 
 
-def test_union_finds_its_upazila_health_complex(production_list):
-    assert production_list.nearest("bajubagha")["name"] == "Bagha Upazila Health Complex"
-    # a registry name with a second name in brackets matches either one
-    both = [production_list.nearest(n)["id"] for n in ("Dharmapur", "Pananagar", "Dharmapur (Pananagar)")]
-    assert len(set(both)) == 1
-
-
-def test_unknown_union_goes_to_the_default_hospital_with_a_phone(production_list):
-    f = production_list.nearest("Nowhere")
-    assert f["id"] == production_list.data()["default"] and f["phone"]
+def test_real_unions(production_list):
+    assert production_list.nearest("Bajubagha", "Bagha")["name"] == "Bagha Upazila Health Complex"
+    repeated = [u for u, n in Counter(u for u, _, _ in DATA["unions"]).items() if n > 1]
+    assert repeated  # union names do repeat across the country...
+    assert production_list.nearest(repeated[0]) is None  # ...so a repeated one alone never picks a hospital
+    assert production_list.nearest("Kaliganj") is None  # a union in Kurigram and an upazila in several districts
 
 
 def test_reply_leaves_out_a_missing_phone():

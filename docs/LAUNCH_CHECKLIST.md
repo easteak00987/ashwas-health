@@ -25,9 +25,9 @@ Each item names who should do it. Nothing here can be faked in code.
 - [ ] **Deletion requests**: there is no delete button yet; an admin deletes by hand from the database. Decide the process and who does it. Owner: developer.
 
 ## Data (see docs/DATA_SOURCES.md)
-- [ ] **Confirm the pilot area.** The referral list was built for Rajshahi district because no area was named. For another area, rerun `scripts/fetch_facilities.py`. Owner: team lead.
-- [ ] **Call to confirm each facility phone** in `backend/data/facilities.json` (registry facility contacts, not dialled): Rajshahi Medical College Hospital 01321180528; Durgapur UHC 01718577466; Bagmara UHC 01730324700; Bagha UHC 01701248681; Charghat UHC 01701248683; Godagari UHC 01701248685; Mohanpur UHC 01730324705; Paba UHC 01701248687; Puthia UHC 01701248688; Tanore UHC 01756703114. Ask also whether each has 24-hour emergency care. Owner: team.
-- [ ] **Rajshahi Sadar Hospital: call to confirm** a phone number (the registry lists none; the field is empty, not guessed). Owner: team.
+- [ ] **Call to confirm the facility phones** in `backend/data/facilities.json` (531 hospitals, all of Bangladesh; registry facility contacts, not dialled). At least every hospital in the districts where Ashwas starts. Ask also whether each has 24-hour emergency care. Owner: team.
+- [ ] **Find a phone for the 24 hospitals with none in the registry** (fields left empty, not guessed): Jashore, Gopalganj, Pabna, Cox's Bazar, Noakhali, Rangamati, Habiganj, Patuakhali, Chandpur, Netrakona, Naogaon, Nilphamari and Sunamganj Medical College Hospitals; Rajshahi Sadar Hospital; Begumganj (Noakhali), Manda (Naogaon), Babuganj (Barishal), Kaliganj (Satkhira), Dakshin Surma (Sylhet), Osmani Nagar (Sylhet), Naldanga (Natore), Eidgaon (Cox's Bazar), Dasar (Madaripur) and Guimara (Khagrachari) Upazila Health Complexes. Owner: team.
+- [ ] **Tell village doctors to register with their upazila** (`REG <name> <union> <upazila>`): a union name alone is not enough for 1 in 5 unions, and then a RED reply can only say "nearest Upazila Health Complex". Owner: whoever onboards village doctors.
 - [ ] **14 unconfirmed drug rows** (`verified=false` in `backend/data/drugs.csv`), and single-ingredient zinc and ORS brands, need a DGDA lookup by their registered names. Owner: team.
 
 ## Website

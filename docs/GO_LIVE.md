@@ -81,7 +81,7 @@ Restart the backend after changing `.env`. The dashboard header should show `App
 
 ## 5. Whitelist the test phones
 
-In Limited Production, add the team's test numbers to the app's whitelist in the portal. Register one as the village doctor by texting `REG <name> <union>` to the shortcode (with the keyword).
+In Limited Production, add the team's test numbers to the app's whitelist in the portal. Register one as the village doctor by texting `REG <name> <union> <upazila>` to the shortcode (with the keyword).
 
 ## 6. First tests with a real Banglalink phone
 

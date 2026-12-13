@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from app.ai import llm
 from app.ai.extract import prompt
 from app.ai.schema import Extraction
+from app.referral import directory
 from app.rules.checker import check_reply
 from app.rules.engine import Result, fmt
 
@@ -49,9 +50,7 @@ def plan_text(result: Result) -> str:
 
 def template_reply(code: str, result: Result, facility: dict | None = None, doctor: str | None = None) -> str:
     if result.verdict == "RED":
-        f = facility or {}
-        return (f"Ashwas {code}: RED! Ekhoni refer korun: {f.get('name', 'nikotsto hospital')} "
-                f"{f.get('phone', '')}. Ambulance 999. Oshudher jonno opekkha korben na.").replace("  ", " ")
+        return f"Ashwas {code}: RED! Ekhoni refer korun: {directory.label(facility)}. Ambulance 999. Oshudher jonno opekkha korben na."
     head = f"Ashwas {code}: {result.verdict}."
     if result.verdict == "GREEN":
         return f"{head} Plan thik ache. {plan_text(result)}. Bipod chinho dekhle refer korun."

@@ -279,7 +279,7 @@ def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
         s.merge(UssdSession(id=state_key, phone=p.phone, state="symptom_menu", data={}))
         return SYMPTOM_MENU
     if category in DANGER:
-        facility = nearest(vd_union(s, p))
+        facility = nearest(*vd_place(s, p))
         alert(s, p, "RED", f"Ashwas RED: {p.name} jananen {SYMPTOM_WORDS[category]}. Ekhoni hospital e nin: "
                            f"{facility_label(facility)}. Ambulance 999.")
         return f"Ekhoni hospital e jan: {facility_label(facility)}. Ambulance 999. Poribar ke janano holo."
@@ -381,10 +381,10 @@ def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None 
     s.add(Vital(patient_id=p.id, kind=kind, value1=v1, value2=v2, verdict=result.verdict, created_at=now))
     audit.log(s, "rule", f"{label} for {p.name}: {result.verdict}", {"hits": [h.id for h in result.hits]})
     if result.verdict == "RED":
-        facility = nearest(vd_union(s, p))
+        facility = nearest(*vd_place(s, p))
         alert(s, p, "RED", f"Ashwas RED: {p.name} er {label}. Ekhoni hospital e nin: {facility_label(facility)}. "
                            f"Ambulance 999.")
-        return f"{label}: bipod. Ekhoni hospital e jan: {facility['name']}. Ambulance 999."
+        return f"{label}: bipod. Ekhoni hospital e jan: {facility_label(facility)}. Ambulance 999."
     if result.verdict == "AMBER":
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {label} beshi. Gramer daktar dekhben.", vd_only=True)
         return f"{label} note holo. Beshi ache, gramer daktar ke janano holo."
@@ -444,9 +444,9 @@ def family(s: Session, p: Patient) -> list[FamilyContact]:
     return list(s.scalars(select(FamilyContact).where(FamilyContact.patient_id == p.id)))
 
 
-def vd_union(s: Session, p: Patient) -> str | None:
+def vd_place(s: Session, p: Patient) -> tuple[str | None, str | None]:
     vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
-    return vd.union if vd else None
+    return (vd.union, vd.upazila) if vd else (None, None)
 
 
 def first_reminder(s: Session, p: Patient) -> datetime | None:

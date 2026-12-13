@@ -1,12 +1,11 @@
 {
   "_notice": "Sandbox only. Fictional facilities and numbers for trying Ashwas; never used in production (APP_ENV=production loads facilities.json).",
   "facilities": [
-    {"id": "F-UHC-01", "name": "Kumarpur Upazila Health Complex", "type": "Upazila Health Complex", "union": "Kumarpur", "upazila": "Kumarpur", "district": "Nodipur", "phone": "01700000101", "emergency": true},
-    {"id": "F-UHC-02", "name": "Shonapur Upazila Health Complex", "type": "Upazila Health Complex", "union": "Shonapur", "upazila": "Shonapur", "district": "Nodipur", "phone": "01700000102", "emergency": true},
-    {"id": "F-DH-01", "name": "Nodipur District Hospital", "type": "District Hospital", "union": "Sadar", "upazila": "Sadar", "district": "Nodipur", "phone": "01700000103", "emergency": true},
-    {"id": "F-UHC-03", "name": "Chandpara Upazila Health Complex", "type": "Upazila Health Complex", "union": "Chandpara", "upazila": "Chandpara", "district": "Meghna", "phone": "01700000104", "emergency": true},
-    {"id": "F-DH-02", "name": "Meghna District Hospital", "type": "District Hospital", "union": "Sadar", "upazila": "Sadar", "district": "Meghna", "phone": "01700000105", "emergency": true}
+    {"id": "F-UHC-01", "name": "Kumarpur Upazila Health Complex", "type": "Upazila Health Complex", "upazila": "Kumarpur", "district": "Nodipur", "phone": "01700000101"},
+    {"id": "F-UHC-02", "name": "Shonapur Upazila Health Complex", "type": "Upazila Health Complex", "upazila": "Shonapur", "district": "Nodipur", "phone": "01700000102"},
+    {"id": "F-DH-01", "name": "Nodipur District Hospital", "type": "District Hospital", "upazila": "", "district": "Nodipur", "phone": "01700000103"},
+    {"id": "F-UHC-03", "name": "Chandpara Upazila Health Complex", "type": "Upazila Health Complex", "upazila": "Chandpara", "district": "Meghna", "phone": "01700000104"},
+    {"id": "F-DH-02", "name": "Meghna District Hospital", "type": "District Hospital", "upazila": "", "district": "Meghna", "phone": "01700000105"}
   ],
-  "union_to_facility": {"Kumarpur": "F-UHC-01", "Shonapur": "F-UHC-02", "Chandpara": "F-UHC-03"},
-  "default": "F-DH-01"
+  "unions": [["Kumarpur", "Kumarpur", "Nodipur"], ["Shonapur", "Shonapur", "Nodipur"], ["Chandpara", "Chandpara", "Meghna"]]
 }

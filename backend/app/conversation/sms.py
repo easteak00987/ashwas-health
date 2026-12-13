@@ -1,5 +1,4 @@
 """Incoming SMS router: who sent it decides which flow handles it."""
-import re
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -8,8 +7,11 @@ from app import audit
 from app.applink.client import client
 from app.conversation import check
 from app.db.models import Subscription, VillageDoctor
+from app.referral import directory
 
-HELP = "Ashwas: gramer daktar hole pathan REG <nam> <union>. Jemon: REG Rafiq Kumarpur"
+HELP = "Ashwas: gramer daktar hole pathan REG <nam> <union> <upazila>. Jemon: REG Rafiq Kumarpur Kumarpur"
+NO_PLACE = (" Apnar union/upazila chinte parini; RED hole nikotsto Upazila Health Complex bola hobe."
+            " Thik korte abar pathan: REG <nam> <union> <upazila>")
 
 
 def handle_sms(s: Session, phone: str, text: str) -> None:
@@ -43,16 +45,22 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
 
 def register(s: Session, phone: str, text: str, vd: VillageDoctor | None) -> None:
     api = client(s)
-    if vd:
-        api.send_sms(phone, f"Ashwas: apni already registered. ID {vd.code}.")
-        return
-    m = re.match(r"REG\s+(.+?)\s+(\S+)$", text, re.I)
-    if not m:
+    words = text.split()[1:]
+    if len(words) < 2:
         api.send_sms(phone, HELP)
         return
+    name, union, upazila = directory.split_place(words)
+    known = directory.locate(union, upazila) is not None
+    if vd:  # registering again updates the place, so a village doctor can correct it
+        vd.union, vd.upazila = union.title(), upazila.title()
+        audit.log(s, "system", f"village doctor place updated: {vd.union} {vd.upazila}".strip(), {"code": vd.code})
+        api.send_sms(phone, f"Ashwas: apni already registered (ID {vd.code}). Thikana update holo: {vd.union} {vd.upazila}."
+                     .replace(" .", ".") + ("" if known else NO_PLACE))
+        return
     n = s.scalar(select(func.count()).select_from(VillageDoctor)) + 1
-    vd = VillageDoctor(code=f"VD-{n:03d}", name=m.group(1).title(), phone=phone, union=m.group(2).title())
+    vd = VillageDoctor(code=f"VD-{n:03d}", name=" ".join(name).title(), phone=phone, union=union.title(), upazila=upazila.title())
     s.add(vd)
     s.add(Subscription(phone=phone, kind="village_doctor"))  # mock: auto-subscribed (live: Applink subscription)
-    audit.log(s, "system", f"village doctor registered: {vd.name}, {vd.union}", {"code": vd.code})
-    api.send_sms(phone, f"Ashwas e shagotom {vd.name}. ID {vd.code}. Case pathan: rogir boyosh, ojon, lokkhon, ki oshudh diben.")
+    audit.log(s, "system", f"village doctor registered: {vd.name}, {vd.union} {vd.upazila}".strip(), {"code": vd.code})
+    api.send_sms(phone, f"Ashwas e shagotom {vd.name}. ID {vd.code}. Case pathan: rogir boyosh, ojon, lokkhon, ki oshudh diben."
+                 + ("" if known else NO_PLACE))

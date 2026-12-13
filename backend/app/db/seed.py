@@ -2,12 +2,11 @@
 from sqlalchemy import inspect, select
 
 from app import clock, config
-from app.db.models import Base, Facility, Subscription, User, VillageDoctor
+from app.db.models import Base, Subscription, User, VillageDoctor
 from app.db.session import engine, session
-from app.referral.directory import facilities
 
 DEMO = {
-    "village_doctor": {"code": "VD-001", "name": "Rafiq Mia", "phone": "01710000001", "union": "Kumarpur"},
+    "village_doctor": {"code": "VD-001", "name": "Rafiq Mia", "phone": "01710000001", "union": "Kumarpur", "upazila": "Kumarpur"},
     "patient": {"name": "Rahima Begum", "phone": "01710000002"},
     "family": {"name": "Karim", "phone": "01710000003"},
 }
@@ -35,7 +34,6 @@ def seed() -> None:
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with session() as s:
-        s.add_all(Facility(**f) for f in facilities())
         s.add_all(User(status="approved", is_sandbox=True, **u) for u in SANDBOX_USERS)
         s.add(VillageDoctor(**DEMO["village_doctor"]))
         s.add(Subscription(phone=DEMO["village_doctor"]["phone"], kind="village_doctor"))
