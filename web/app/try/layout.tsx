@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageFade } from "@/components/PageFade";
 
 export const metadata: Metadata = {
   title: "Try it",
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <PageFade>{children}</PageFade>;
 }

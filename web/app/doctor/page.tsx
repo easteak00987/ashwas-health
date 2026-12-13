@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Inbox, LogOut } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { RulesFooter } from "@/components/doctor/RulesFooter";
 import { useStatus } from "@/lib/status";
@@ -24,11 +24,20 @@ export default function DoctorPage() {
   const [cases, setCases] = useState<CaseRow[] | null>(null);
   const [filter, setFilter] = useState<"review" | "all">("review");
   const [selected, setSelected] = useState<number | null>(null);
-  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const [toasts, setToasts] = useState<{ id: number; text: string; ok?: boolean }[]>([]);
+  const seen = useRef<Set<number> | null>(null); // case ids already shown; null until the first load
+  const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
     api<CaseRow[]>("/cases").then((cs) => {
+      const arrived = seen.current ? cs.filter((c) => !seen.current!.has(c.id) && c.status === "amber_pending") : [];
+      seen.current = new Set(cs.map((c) => c.id));
+      if (arrived.length) {
+        setFresh(new Set(arrived.map((c) => c.id)));
+        setTimeout(() => setFresh(new Set()), 2500);
+        toast(arrived.length === 1 ? `New AMBER case ${arrived[0].code}: ${patientLine(arrived[0].patient)}` : `${arrived.length} new AMBER cases`);
+      }
       setCases(cs);
       setError("");
     }, (e) => setError(String(e)));
@@ -42,11 +51,11 @@ export default function DoctorPage() {
     return () => clearInterval(t);
   }, [load, ready]);
 
-  const toast = (text: string) => {
-    const id = Date.now();
-    setToasts((t) => [...t, { id, text }]);
+  function toast(text: string, ok?: boolean) {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, text, ok }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
-  };
+  }
 
   if (doctor === undefined) {
     return (
@@ -150,7 +159,7 @@ export default function DoctorPage() {
                         <button
                           onClick={() => setSelected(c.id)}
                           aria-current={activeId === c.id ? "true" : undefined}
-                          className="w-full rounded-[14px] border border-line bg-white p-3 text-left hover:border-primary/50 aria-[current=true]:border-primary aria-[current=true]:ring-1 aria-[current=true]:ring-primary"
+                          className={`${fresh.has(c.id) ? "fresh-case " : ""}w-full rounded-[14px] border border-line bg-white p-3 text-left hover:border-primary/50 aria-[current=true]:border-primary aria-[current=true]:ring-1 aria-[current=true]:ring-primary`}
                         >
                           <div className="flex items-center gap-2">
                             {c.verdict && <VerdictBadge verdict={c.verdict} size="sm" label={STATUS_LABEL[c.status] ?? c.status} />}
@@ -181,7 +190,12 @@ export default function DoctorPage() {
       <div className="pointer-events-none fixed bottom-5 right-5 z-50 grid gap-2" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => (
-            <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="rounded-[12px] bg-ink px-4 py-3 text-sm text-paper shadow-lg">
+            <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="flex items-center gap-2 rounded-[12px] bg-ink px-4 py-3 text-sm text-paper shadow-lg">
+              {t.ok && (
+                <svg viewBox="0 0 24 24" className="tick size-4 shrink-0 text-accent" aria-hidden>
+                  <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
               {t.text}
             </motion.div>
           ))}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageFade } from "@/components/PageFade";
 
 export const metadata: Metadata = { title: "Page not found", robots: { index: false } };
 
@@ -11,21 +12,23 @@ const TAIL = "M470 100 H500 l8 -6 l8 6 h8 l5 10 l9 -62 l9 70 l7 -18 H600";
 
 export default function NotFound() {
   return (
-    <main className="ecg relative grid min-h-svh flex-1 place-items-center overflow-hidden bg-night px-5 py-16 text-paper">
-      <div className="dither-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
-      <div className="relative w-full max-w-2xl text-center">
-        <svg viewBox="0 0 600 150" className="mx-auto w-full" role="img" aria-label="404">
-          <path d={LINE} pathLength={1} className="ecg-line" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <path d={TAIL} pathLength={1} className="ecg-tail" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <h1 className="mt-8 font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl">
-          This page <em className="font-serif font-normal">isn&apos;t here.</em>
-        </h1>
-        <p className="mx-auto mt-4 max-w-md text-paper/75">The link may be old, or the address mistyped. Referral links stop working after 72 hours.</p>
-        <Link href="/" className="mt-8 inline-flex min-h-12 items-center whitespace-nowrap rounded-[10px] bg-accent px-5 font-semibold text-ink hover:brightness-95">
-          Back to the homepage
-        </Link>
-      </div>
-    </main>
+    <PageFade>
+      <main className="ecg relative grid min-h-svh flex-1 place-items-center overflow-hidden bg-night px-5 py-16 text-paper">
+        <div className="dither-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
+        <div className="relative w-full max-w-2xl text-center">
+          <svg viewBox="0 0 600 150" className="mx-auto w-full" role="img" aria-label="404">
+            <path d={LINE} pathLength={1} className="ecg-line" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={TAIL} pathLength={1} className="ecg-tail" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <h1 className="mt-8 font-display text-3xl font-bold tracking-[-0.02em] sm:text-5xl">
+            This page <em className="font-serif font-normal">isn&apos;t here.</em>
+          </h1>
+          <p className="mx-auto mt-4 max-w-md text-paper/75">The link may be old, or the address mistyped. Referral links stop working after 72 hours.</p>
+          <Link href="/" className="mt-8 inline-flex min-h-12 items-center whitespace-nowrap rounded-[10px] bg-accent px-5 font-semibold text-ink hover:brightness-95">
+            Back to the homepage
+          </Link>
+        </div>
+      </main>
+    </PageFade>
   );
 }

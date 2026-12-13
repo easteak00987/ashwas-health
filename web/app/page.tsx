@@ -8,6 +8,7 @@ import { SmoothScroll } from "@/components/landing/SmoothScroll";
 import { SplitFlap } from "@/components/landing/SplitFlap";
 import { Spotlight } from "@/components/landing/Spotlight";
 import { TiltPhone } from "@/components/landing/TiltPhone";
+import { PageFade } from "@/components/PageFade";
 import { VerdictBadge } from "@/components/VerdictBadge";
 
 // Inter has no taka sign; Hind Siliguri does.
@@ -50,7 +51,7 @@ function Eyebrow({ children, dark }: { children: React.ReactNode; dark?: boolean
 
 export default function Home() {
   return (
-    <>
+    <PageFade>
       <SmoothScroll />
       <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
@@ -67,10 +68,10 @@ export default function Home() {
         </nav>
       </header>
 
-      <main id="main">
+      <main id="main" className="landing">
         {/* 1. Hero: split-flap */}
         <section className="relative overflow-hidden bg-night text-paper">
-          <div className="dither-dark pointer-events-none absolute inset-0" aria-hidden />
+          <div className="dither-dark parallax pointer-events-none absolute inset-x-0 -top-[18svh] bottom-0" aria-hidden />
           <div className="relative mx-auto grid min-h-svh max-w-[1180px] content-center gap-8 px-5 pb-16 pt-28">
             <div className="text-[34px] sm:text-[56px] lg:text-[64px]">
               <SplitFlap text="KEMON ACHEN?" />
@@ -278,6 +279,6 @@ export default function Home() {
           </nav>
         </div>
       </footer>
-    </>
+    </PageFade>
   );
 }

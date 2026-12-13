@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { PageFade } from "./PageFade";
 
 /** Shared frame for /privacy, /terms and /contact: plain, readable, on paper. */
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
   return (
-    <>
+    <PageFade>
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-[760px] items-center px-5 py-4">
           <Link href="/" className="font-display text-lg font-bold tracking-tight">
@@ -23,6 +24,6 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           <Link href="/contact" className="hover:text-ink">Contact</Link>
         </nav>
       </footer>
-    </>
+    </PageFade>
   );
 }

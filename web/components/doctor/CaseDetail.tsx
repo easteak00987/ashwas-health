@@ -23,7 +23,7 @@ function Section({ title, icon, children }: { title: string; icon?: React.ReactN
   );
 }
 
-export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: () => void; toast: (t: string) => void }) {
+export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: () => void; toast: (t: string, ok?: boolean) => void }) {
   const [c, setC] = useState<Detail | null>(null);
   const [draft, setDraft] = useState("");
   const [audit, setAudit] = useState<AuditRow[]>([]);
@@ -58,7 +58,7 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
       const d = await post<Detail>(`/cases/${c.id}/${kind}`, { text: kind === "approve" ? draft : undefined });
       setC(d);
       setAudit(await api<AuditRow[]>(`/audit?case_id=${c.id}`));
-      toast(kind === "approve" ? `Case ${c.code} approved. Reply sent to ${c.village_doctor}.` : `Case ${c.code} escalated to RED. Referral sent.`);
+      toast(kind === "approve" ? `Case ${c.code} approved. Reply sent to ${c.village_doctor}.` : `Case ${c.code} escalated to RED. Referral sent.`, kind === "approve");
       onChanged();
     } catch (e) {
       setError(String(e));
