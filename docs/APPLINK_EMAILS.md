@@ -7,7 +7,6 @@ Fill in once:
 | Placeholder | What to put |
 | --- | --- |
 | `[Recipient address]` | The approval address AppQuest 2.0 / Applink gave the teams |
-| `[SP username]` | The username you registered at dev.applink.com.bd |
 | `[Application ID]` | `APP_…` from the portal, if already shown |
 | `[Organisation / university]` | As entered on the SP profile |
 | `[Contact name]`, `[Contact phone]` | The team lead's name and phone number |
@@ -28,7 +27,7 @@ We are team **FOUR04**, taking part in **AppQuest 2.0** in the **Intra Universit
 
 - Team name: FOUR04 (4 members)
 - Track: Intra University
-- SP username: [SP username]
+- SP username: ashwas
 - Organisation / university: [Organisation / university]
 - Project title: **Ashwas**
 - Application name: Ashwas
@@ -55,7 +54,7 @@ Team **FOUR04** (AppQuest 2.0, **Intra University** track) requests approval of 
 
 - Team name: FOUR04
 - Track: Intra University
-- SP username: [SP username]
+- SP username: ashwas
 - Application name: Ashwas
 - Application ID: [Application ID]
 - Project title: **Ashwas**

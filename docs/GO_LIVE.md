@@ -11,7 +11,7 @@ How to move Ashwas from the built-in mock to the real Applink platform. The code
 
 | Item | Where it comes from |
 | --- | --- |
-| Applink service-provider (SP) account | https://dev.applink.com.bd ("Register as a New User"), then the SP account approval email (see `docs/APPLINK_EMAILS.md`) |
+| Applink service-provider (SP) account | https://user.applink.com.bd ("Register as a New User"; the same site is where you log in), then the SP account approval email (see `docs/APPLINK_EMAILS.md`) |
 | An Applink application with SMS, USSD, Subscription, OTP and CaaS enabled | Created in the portal, then the app approval email |
 | `applicationId` (`APP_…`) and the API key | Shown on the app / emailed to the SP account's address on approval |
 | A server with a **static public IP** and **HTTPS** | Any VM. Serverless hosts with changing IPs will fail with `E1303` |

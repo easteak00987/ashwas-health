@@ -100,7 +100,7 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - Real facility names and phone numbers for `backend/data/facilities.json`.
 
 - Before going live on Applink: work through "Still to do before going live" in docs/APPLINK.md (STOP / UNSUB handling, OTP rate limiting, persistent callback de-duplication, a first manual call with the real credentials).
-- Approval emails (`docs/APPLINK_EMAILS.local.md` on the lead's machine, `docs/APPLINK_EMAILS.md` in the repo) still need: the recipient address, the SP username, the SMS keyword, confirmation of the organisation (AUST), and Banglalink test numbers (only the lead's number is Banglalink). Server IP and domain come later. After approval, put the applicationId and API key in `.env` and follow `docs/GO_LIVE.md`.
+- SP account `ashwas` registered at user.applink.com.bd by the team lead (phone verified by OTP); profile completion and approval pending. Approval emails (`docs/APPLINK_EMAILS.local.md` on the lead's machine, `docs/APPLINK_EMAILS.md` in the repo) still need: the recipient address, the SMS keyword, and Banglalink test numbers (only the lead's number is Banglalink). Server IP and domain come later. After approval, put the applicationId and API key in `.env` and follow `docs/GO_LIVE.md`.
 - Real doctor authentication before any real patient data: the dashboard login is a demo picker.
 - Add sources for the landing page figures (495,000 village doctors; 145,000 formal health workers; about 7 physicians per 10,000 people). They come from the project brief.
 
