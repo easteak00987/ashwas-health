@@ -6,7 +6,9 @@ conditional UPDATE before its SMS goes out, so two ticks at once still send ever
 import logging
 import time
 
-from sqlalchemy import text
+from sqlalchemy import text, delete
+from datetime import datetime, timedelta
+from app.db.models import LoginCode, AuthSession, Outbox
 
 from app import config
 from app.db.session import session
@@ -21,6 +23,11 @@ def reminder_tick() -> None:
     with session() as s:
         if config.DATABASE_URL.startswith("postgresql") and not s.scalar(text(f"select pg_try_advisory_xact_lock({TICK_LOCK})")):
             return  # another process is ticking right now
+        now = datetime.now()
+        s.execute(delete(AuthSession).where(AuthSession.expires_at < now))
+        s.execute(delete(LoginCode).where(LoginCode.expires_at < now - timedelta(hours=1)))
+        if config.SANDBOX:
+            s.execute(delete(Outbox).where(Outbox.created_at < now - timedelta(days=1)))
         kemon_achen.tick(s)  # commits, which releases the lock
 
 

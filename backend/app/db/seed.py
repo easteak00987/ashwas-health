@@ -26,6 +26,8 @@ def has_real_data() -> bool:
 
 
 def seed() -> None:
+    if engine.dialect.name != "sqlite":
+        raise RuntimeError("Database reset is restricted to local SQLite.")
     if not config.SANDBOX:
         raise RuntimeError("seeding wipes the database: it runs only with APP_ENV=sandbox")
     if has_real_data():

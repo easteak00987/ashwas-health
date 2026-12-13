@@ -8,9 +8,10 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.db.protected import demo_scope
 from app.db.models import FollowUp
 from app.kemon_achen.followup import unusual
 from app import audit, auth, clock, config, privacy
@@ -171,7 +172,7 @@ async def applink_notify(request: Request, s: Session = DB):
 @router.get("/status")
 def status(response: Response, s: Session = DB):
     try:
-        s.execute(text("select 1"))
+        s.execute(select(User.id).limit(1))
         db = "ok"
     except Exception:
         db, response.status_code = "down", 503
@@ -278,6 +279,10 @@ def admin_decide(user_id: int, body: DecisionBody, s: Session = DB, admin: User 
     audit.log(s, "system", f"doctor {u.name} (BMDC {u.bmdc}) {u.status}", {"user_id": u.id}, actor=admin.name or "admin")
     client(s).send_sms(u.phone, f"Ashwas: your doctor account is approved. Sign in at {config.SITE_URL}/doctor to review cases."
                        if body.approve else "Ashwas: your doctor account was not approved. Reply to the Ashwas team if this is a mistake.")
+    if config.SANDBOX:
+        for item in s.new:
+            if isinstance(item, Outbox) and item.to == u.phone and u.demo_owner:
+                item.demo_owner = u.demo_owner
     s.commit()
     return {**auth.me(u), "phone": auth.masked(u.phone)}
 
@@ -335,7 +340,7 @@ def account_phone_verify(body: CodeBody, s: Session = DB, user: User = ANYONE):
 
 @demo.get("/outbox")
 def outbox(phone: str | None = None, after_id: int = 0, s: Session = DB):
-    q = select(Outbox).where(Outbox.id > after_id).order_by(Outbox.id)
+    q = select(Outbox).where(Outbox.id > after_id, Outbox.demo_owner == demo_scope.get()).order_by(Outbox.id)
     if phone:
         q = q.where(Outbox.to == phone)
     return [{"id": o.id, "to": o.to, "text": o.text, "channel": o.channel, "session_id": o.session_id,
@@ -355,6 +360,9 @@ def scenarios():
 
 @demo.post("/reset")
 def demo_reset():
+    from app.db.session import engine
+    if engine.dialect.name != "sqlite":
+        raise HTTPException(403, "Reset is disabled for hosted databases.")
     from app.db.seed import seed
 
     seed()
@@ -379,7 +387,7 @@ def demo_advance(body: AdvanceBody, s: Session = DB):
 @demo.post("/approve")
 def demo_approve(s: Session = DB):
     """The scenario player's "doctor approves" step: the newest case waiting for review, as the first sandbox doctor."""
-    case_id = s.scalar(select(Case.id).where(Case.status == "amber_pending").order_by(Case.id.desc()))
+    case_id = s.scalar(select(Case.id).where(Case.status == "amber_pending", Case.demo_owner == demo_scope.get()).order_by(Case.id.desc()))
     if not case_id:
         raise HTTPException(409, "no case is waiting for review")
     doctor = s.scalar(select(User).where(User.role == "doctor", User.is_sandbox.is_(True), User.status == "approved")
@@ -485,6 +493,9 @@ def kemon_patients(s: Session = DB, user: User = ANYONE):
 @router.get("/kemon/patients/{patient_id}")
 def kemon_patient(patient_id: int, s: Session = DB, user: User = ANYONE):
     p = patient_for(s, user, patient_id)
+    audit.log(s, "access", "Patient record opened", {"user_id": user.id, "patient_id": p.id},
+              actor=f"{user.role} #{user.id}")
+    s.commit()
     now = clock.now()
     start = (now - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
     scheds = s.scalars(select(Schedule).where(Schedule.patient_id == p.id, Schedule.due_at >= start,
@@ -523,7 +534,7 @@ VERDICT_ORDER = sql_case({"RED": 0, "AMBER": 1, "GREEN": 2}, value=Case.verdict,
 def case_row(c: Case, vd: VillageDoctor | None) -> dict:
     x = c.extraction or {}
     p = x.get("patient", {})
-    return {"id": c.id, "code": c.code, "status": c.status, "verdict": c.verdict, "raw_text": c.raw_text,
+    return {"id": c.id, "code": c.code, "status": c.status, "verdict": c.verdict, "raw_text": redact(c.raw_text),
             "village_doctor": vd.name if vd else "", "union": vd.union if vd else "",
             "patient": p, "symptoms": [s["name"] for s in x.get("symptoms", [])],
             "danger_signs": x.get("danger_signs_reported", []),
@@ -535,14 +546,28 @@ def case_row(c: Case, vd: VillageDoctor | None) -> dict:
 def list_cases(status: str | None = None, s: Session = DB, _: User = STAFF):
     q = select(Case, VillageDoctor).join(VillageDoctor).where(Case.status != "clarifying") \
         .order_by(VERDICT_ORDER, Case.id.desc())
+    if _.role == "doctor":
+        q = q.where(visible_case(_))
     if status:
         q = q.where(Case.status == status)
     return [case_row(c, vd) for c, vd in s.execute(q)]
 
 
+def visible_case(user):
+    # Shared triage queue. Once reviewed, only the reviewer and admins retain access.
+    reviewed = select(ReviewAction.case_id)
+    mine = select(ReviewAction.case_id).where(ReviewAction.doctor_id == user.id)
+    return Case.id.not_in(reviewed) | Case.id.in_(mine)
+
+
 @router.get("/cases/{case_id}")
 def case_detail(case_id: int, s: Session = DB, _: User = STAFF):
-    return get_case(case_id, s)
+    if _.role == "doctor" and not s.scalar(select(Case.id).where(Case.id == case_id, visible_case(_))):
+        raise HTTPException(404)
+    data = get_case(case_id, s)
+    audit.log(s, "access", "Case opened", {"user_id": _.id}, case_id, actor=f"{_.role} #{_.id}")
+    s.commit()
+    return data
 
 
 def get_case(case_id: int, s: Session) -> dict:
@@ -560,7 +585,7 @@ def get_case(case_id: int, s: Session) -> dict:
             "trace": decision(s, c), "ai_summary": c.ai_summary, "draft_reply": c.draft_reply, "final_reply": c.final_reply,
             "rule_hits": [{"id": h.rule_id, "verdict": h.verdict, "description": h.description, "source": h.source}
                           for h in hits],
-            "messages": [{"direction": m.direction, "text": m.text, "at": m.created_at.isoformat(timespec="seconds")}
+            "messages": [{"direction": m.direction, "text": redact(m.text), "at": m.created_at.isoformat(timespec="seconds")}
                          for m in msgs],
             "review": [{"action": a.action, "doctor": d.name, "bmdc": d.bmdc, "text": a.reply_text,
                         "at": a.created_at.isoformat(timespec="seconds")} for a, d in actions],
@@ -601,6 +626,8 @@ def escalate(case_id: int, s: Session = DB, doctor: User = DOCTOR):
 @router.get("/audit")
 def audit_log(case_id: int | None = None, limit: int = 200, s: Session = DB, _: User = STAFF):
     q = select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 1000))
+    if _.role == "doctor":
+        q = q.where(AuditLog.case_id.in_(select(Case.id).where(visible_case(_))))
     if case_id:
         q = q.where(AuditLog.case_id == case_id)
     return [{"id": a.id, "kind": a.kind, "actor": a.actor, "summary": mask(a.summary), "case_id": a.case_id, "at": a.created_at.isoformat(timespec="seconds")} for a in s.scalars(q)]
@@ -652,13 +679,13 @@ def signals(s: Session = DB, _: User = STAFF):
 def decision(s, case):
     detail = s.scalar(select(AuditLog.detail).where(AuditLog.kind=="decision",
                       AuditLog.case_id==case.id).order_by(AuditLog.id.desc()).limit(1))
-    return {**detail, "code":case.code, "sms":case.raw_text, "verdict":case.verdict or "Pending",
+    return {**detail, "code":case.code, "sms":redact(case.raw_text), "verdict":case.verdict or "Pending",
             "reply":case.final_reply or detail["reply"]} if detail else None
 
 
 @demo.get("/decision/{code}")
 def sandbox_trace(code: str, s: Session = DB):
-    case = s.scalar(select(Case).where(Case.code==code))
+    case = s.scalar(select(Case).where(Case.code==code, Case.demo_owner==demo_scope.get()))
     return decision(s, case) if case else None
 
 

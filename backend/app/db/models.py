@@ -1,10 +1,11 @@
 """SQLite tables (SQLAlchemy 2). Postgres-ready: only portable column types are used."""
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.clock import now
+from app.db.protected import Protected, demo_scope
 
 
 class Base(DeclarativeBase):
@@ -27,8 +28,8 @@ class VillageDoctor(Base):
     __tablename__ = "village_doctors"
     id: Mapped[int] = pk()
     code: Mapped[str] = mapped_column(String(16), unique=True)
-    name: Mapped[str] = mapped_column(String(80))
-    phone: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(Protected("VillageDoctor.name"))
+    phone: Mapped[str] = mapped_column(Protected("VillageDoctor.phone", searchable=True), unique=True)
     union: Mapped[str] = mapped_column(String(80), default="")
     upazila: Mapped[str] = mapped_column(String(80), default="", server_default="")
     created_at: Mapped[datetime] = created()
@@ -37,8 +38,8 @@ class VillageDoctor(Base):
 class Patient(Base):
     __tablename__ = "patients"
     id: Mapped[int] = pk()
-    name: Mapped[str] = mapped_column(String(80), default="")
-    phone: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(Protected("Patient.name"), default="")
+    phone: Mapped[str] = mapped_column(Protected("Patient.phone", searchable=True), unique=True)
     age_years: Mapped[float | None] = mapped_column(Float, nullable=True)
     sex: Mapped[str | None] = mapped_column(String(1), nullable=True)
     village_doctor_id: Mapped[int | None] = fk("village_doctors")
@@ -50,18 +51,19 @@ class FamilyContact(Base):
     __tablename__ = "family_contacts"
     id: Mapped[int] = pk()
     patient_id: Mapped[int] = fk("patients", nullable=False)
-    name: Mapped[str] = mapped_column(String(80), default="")
-    phone: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(Protected("FamilyContact.name"), default="")
+    phone: Mapped[str] = mapped_column(Protected("FamilyContact.phone", searchable=True))
     relation: Mapped[str] = mapped_column(String(32), default="family")
 
 
 class User(Base):
     """An account for the web app. Doctors are MBBS reviewers; family users see only their own relatives."""
     __tablename__ = "users"
+    demo_owner: Mapped[str | None] = mapped_column(String(64), nullable=True, default=lambda: demo_scope.get())
     id: Mapped[int] = pk()
     role: Mapped[str] = mapped_column(String(10))  # admin | doctor | family
-    name: Mapped[str] = mapped_column(String(80), default="")
-    phone: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(Protected("User.name"), default="")
+    phone: Mapped[str] = mapped_column(Protected("User.phone", searchable=True), unique=True)
     bmdc: Mapped[str] = mapped_column(String(32), default="")
     status: Mapped[str] = mapped_column(String(10), default="approved")  # pending | approved | rejected
     is_sandbox: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -82,7 +84,7 @@ class LoginCode(Base):
     """One-time sign-in code sent by SMS. Stored hashed; at most 5 tries."""
     __tablename__ = "login_codes"
     id: Mapped[int] = pk()
-    phone: Mapped[str] = mapped_column(String(32), index=True)
+    phone: Mapped[str] = mapped_column(Protected("LoginCode.phone", searchable=True), index=True)
     code_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
@@ -92,6 +94,7 @@ class LoginCode(Base):
 
 class Case(Base):
     __tablename__ = "cases"
+    demo_owner: Mapped[str | None] = mapped_column(String(64), nullable=True, default=lambda: demo_scope.get())
     id: Mapped[int] = pk()
     code: Mapped[str] = mapped_column(String(12), unique=True)  # referral code, /r/<code>
     village_doctor_id: Mapped[int] = fk("village_doctors", nullable=False)
@@ -99,17 +102,17 @@ class Case(Base):
     # clarifying | green | amber_pending | approved | red | closed
     status: Mapped[str] = mapped_column(String(20), default="clarifying")
     verdict: Mapped[str | None] = mapped_column(String(8), nullable=True)
-    raw_text: Mapped[str] = mapped_column(Text, default="")
+    raw_text: Mapped[str] = mapped_column(Protected("Case.raw_text"), default="")
     clarify_rounds: Mapped[int] = mapped_column(Integer, default=0)
     pending_field: Mapped[str | None] = mapped_column(String(16), nullable=True)  # the question we asked
-    answers: Mapped[list] = mapped_column(JSON, default=list)  # labelled answers to clarifying questions
-    family_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)  # number found in the message
-    extraction: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    plan: Mapped[list | None] = mapped_column(JSON, nullable=True)  # allowed plan items
-    notes: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    ai_summary: Mapped[str] = mapped_column(Text, default="")
-    draft_reply: Mapped[str] = mapped_column(Text, default="")
-    final_reply: Mapped[str] = mapped_column(Text, default="")
+    answers: Mapped[list] = mapped_column(Protected("Case.answers", structured=True), default=list)  # labelled answers to clarifying questions
+    family_phone: Mapped[str | None] = mapped_column(Protected("Case.family_phone", searchable=True), nullable=True)  # number found in the message
+    extraction: Mapped[dict | None] = mapped_column(Protected("Case.extraction", structured=True), nullable=True)
+    plan: Mapped[list | None] = mapped_column(Protected("Case.plan", structured=True), nullable=True)  # allowed plan items
+    notes: Mapped[list | None] = mapped_column(Protected("Case.notes", structured=True), nullable=True)
+    ai_summary: Mapped[str] = mapped_column(Protected("Case.ai_summary"), default="")
+    draft_reply: Mapped[str] = mapped_column(Protected("Case.draft_reply"), default="")
+    final_reply: Mapped[str] = mapped_column(Protected("Case.final_reply"), default="")
     facility_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
     ref_token: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)  # /r/<token> for the hospital
     ref_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -124,7 +127,7 @@ class FollowUp(Base):
     kind: Mapped[str] = mapped_column(String(10))
     due_at: Mapped[datetime] = mapped_column(DateTime)
     state: Mapped[str] = mapped_column(String(10), default="pending")
-    value: Mapped[str] = mapped_column(Text, default="")
+    value: Mapped[str] = mapped_column(Protected("FollowUp.value"), default="")
 
 
 class CaseMessage(Base):
@@ -132,7 +135,7 @@ class CaseMessage(Base):
     id: Mapped[int] = pk()
     case_id: Mapped[int] = fk("cases", nullable=False)
     direction: Mapped[str] = mapped_column(String(3))  # in | out
-    text: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Protected("CaseMessage.text"))
     created_at: Mapped[datetime] = created()
 
 
@@ -140,7 +143,7 @@ class ExtractionRow(Base):
     __tablename__ = "extractions"
     id: Mapped[int] = pk()
     case_id: Mapped[int] = fk("cases", nullable=False)
-    data: Mapped[dict] = mapped_column(JSON)
+    data: Mapped[dict] = mapped_column(Protected("ExtractionRow.data", structured=True))
     source: Mapped[str] = mapped_column(String(16))  # llm | fallback
     model: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = created()
@@ -151,8 +154,8 @@ class VerdictRow(Base):
     id: Mapped[int] = pk()
     case_id: Mapped[int] = fk("cases", nullable=False)
     verdict: Mapped[str] = mapped_column(String(8))
-    plan: Mapped[list] = mapped_column(JSON, default=list)
-    notes: Mapped[list] = mapped_column(JSON, default=list)
+    plan: Mapped[list] = mapped_column(Protected("VerdictRow.plan", structured=True), default=list)
+    notes: Mapped[list] = mapped_column(Protected("VerdictRow.notes", structured=True), default=list)
     created_at: Mapped[datetime] = created()
 
 
@@ -174,7 +177,7 @@ class ReviewAction(Base):
     case_id: Mapped[int] = fk("cases", nullable=False)
     doctor_id: Mapped[int] = fk("users", nullable=False)
     action: Mapped[str] = mapped_column(String(16))  # approve | edit | escalate
-    reply_text: Mapped[str] = mapped_column(Text, default="")
+    reply_text: Mapped[str] = mapped_column(Protected("ReviewAction.reply_text"), default="")
     created_at: Mapped[datetime] = created()
 
 
@@ -191,9 +194,9 @@ class PrescriptionItem(Base):
     __tablename__ = "prescription_items"
     id: Mapped[int] = pk()
     prescription_id: Mapped[int] = fk("prescriptions", nullable=False)
-    generic: Mapped[str] = mapped_column(String(40))
-    brand: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    dose_text: Mapped[str] = mapped_column(String(80))
+    generic: Mapped[str] = mapped_column(Protected("PrescriptionItem.generic"))
+    brand: Mapped[str | None] = mapped_column(Protected("PrescriptionItem.brand"), nullable=True)
+    dose_text: Mapped[str] = mapped_column(Protected("PrescriptionItem.dose_text"))
     times_per_day: Mapped[float] = mapped_column(Float, default=1)
     days: Mapped[float] = mapped_column(Float, default=1)
 
@@ -213,7 +216,7 @@ class Checkin(Base):
     id: Mapped[int] = pk()
     patient_id: Mapped[int] = fk("patients", nullable=False)
     schedule_id: Mapped[int | None] = fk("schedules")
-    answer: Mapped[str] = mapped_column(String(160))
+    answer: Mapped[str] = mapped_column(Protected("Checkin.answer"))
     category: Mapped[str] = mapped_column(String(24))  # taken | fine | unwell | symptom:<name> | other
     created_at: Mapped[datetime] = created()
 
@@ -223,8 +226,8 @@ class Vital(Base):
     id: Mapped[int] = pk()
     patient_id: Mapped[int] = fk("patients", nullable=False)
     kind: Mapped[str] = mapped_column(String(8))  # bp | sugar
-    value1: Mapped[float] = mapped_column(Float)
-    value2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    value1: Mapped[float] = mapped_column(Protected("Vital.value1", structured=True))
+    value2: Mapped[float | None] = mapped_column(Protected("Vital.value2", structured=True), nullable=True)
     verdict: Mapped[str] = mapped_column(String(8), default="GREEN")
     created_at: Mapped[datetime] = created()
 
@@ -235,8 +238,8 @@ class Alert(Base):
     patient_id: Mapped[int | None] = fk("patients")
     case_id: Mapped[int | None] = fk("cases")
     level: Mapped[str] = mapped_column(String(8))
-    to_phone: Mapped[str] = mapped_column(String(32))
-    text: Mapped[str] = mapped_column(Text)
+    to_phone: Mapped[str] = mapped_column(Protected("Alert.to_phone", searchable=True))
+    text: Mapped[str] = mapped_column(Protected("Alert.text"))
     created_at: Mapped[datetime] = created()
 
 
@@ -253,7 +256,7 @@ class Subscription(Base):
     """Mock of Applink subscription state."""
     __tablename__ = "subscriptions"
     id: Mapped[int] = pk()
-    phone: Mapped[str] = mapped_column(String(32))
+    phone: Mapped[str] = mapped_column(Protected("Subscription.phone", searchable=True))
     kind: Mapped[str] = mapped_column(String(20))  # village_doctor | kemon_achen
     status: Mapped[str] = mapped_column(String(12), default="active")
     created_at: Mapped[datetime] = created()
@@ -264,7 +267,7 @@ class Charge(Base):
     __tablename__ = "charges"
     id: Mapped[int] = pk()
     case_id: Mapped[int | None] = fk("cases")
-    phone: Mapped[str] = mapped_column(String(64))
+    phone: Mapped[str] = mapped_column(Protected("Charge.phone", searchable=True))
     amount: Mapped[str] = mapped_column(String(12))  # Applink sends and takes amounts as strings, e.g. "10.00"
     external_trx_id: Mapped[str] = mapped_column(String(40), unique=True)
     reference: Mapped[str] = mapped_column(String(64), default="")  # requestCorrelator from /caas/direct/debit
@@ -294,26 +297,27 @@ class AuditLog(Base):
     case_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     actor: Mapped[str] = mapped_column(String(80), default="system")
     summary: Mapped[str] = mapped_column(Text)
-    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    detail: Mapped[dict | None] = mapped_column(Protected("AuditLog.detail", structured=True), nullable=True)
     created_at: Mapped[datetime] = created()
 
 
 class Outbox(Base):
     """Mock Applink: every message Ashwas sends lands here; the phone simulator reads it."""
     __tablename__ = "outbox"
+    demo_owner: Mapped[str | None] = mapped_column(String(64), nullable=True, default=lambda: demo_scope.get())
     id: Mapped[int] = pk()
-    to: Mapped[str] = mapped_column(String(32))
-    text: Mapped[str] = mapped_column(Text)
+    to: Mapped[str] = mapped_column(Protected("Outbox.to", searchable=True))
+    text: Mapped[str] = mapped_column(Protected("Outbox.text"))
     channel: Mapped[str] = mapped_column(String(8), default="sms")  # sms | flash | ussd | otp
-    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    session_id: Mapped[str | None] = mapped_column(Protected("Outbox.session_id", searchable=True), nullable=True)
     ussd_op: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = created()
 
 
 class UssdSession(Base):
     __tablename__ = "ussd_sessions"
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    phone: Mapped[str] = mapped_column(String(32))
+    id: Mapped[str] = mapped_column(Protected("UssdSession.id", searchable=True), primary_key=True)
+    phone: Mapped[str] = mapped_column(Protected("UssdSession.phone", searchable=True))
     state: Mapped[str] = mapped_column(String(32), default="root")
-    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    data: Mapped[dict] = mapped_column(Protected("UssdSession.data", structured=True), default=dict)
     created_at: Mapped[datetime] = created()

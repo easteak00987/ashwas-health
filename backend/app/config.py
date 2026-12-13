@@ -8,6 +8,7 @@ BACKEND_DIR = ROOT / "backend"
 DATA_DIR = BACKEND_DIR / "data"
 
 load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env.privacy", interpolate=False)
 
 
 def env(name: str, default: str = "") -> str:
@@ -37,6 +38,12 @@ APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS 
 APPLINK_USSD_PUSH_ENABLED = env("APPLINK_USSD_PUSH_ENABLED", "false").lower() == "true"
 # The sandbox gets its own file by default; production must name its database explicitly.
 DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'ashwas_sandbox.db').as_posix()}" if SANDBOX else "")
+if env("ASHWAS_USE_SUPABASE") == "true" and not env("DATABASE_URL"):
+    from app.db.supabase import connection_url
+
+    if not SANDBOX:
+        raise RuntimeError("Use a separate production database. This Supabase project contains demo accounts.")
+    DATABASE_URL = connection_url(ROOT, runtime=True)
 # Sandbox: fictional facilities. Production: the real list (see docs/DATA_SOURCES.md).
 FACILITIES_FILE = env("FACILITIES_FILE", "facilities.sandbox.json" if SANDBOX else "facilities.json")
 RULES_VERSION = (DATA_DIR / "rules" / "VERSION").read_text(encoding="utf-8").strip()

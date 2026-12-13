@@ -13,6 +13,8 @@ from app import config
 from app.logs import request_id, scrub_event, setup_logging
 from app.api import demo, router
 from app.db.models import Base, User
+from app.db.protected import demo_scope, cipher
+from hashlib import sha256
 from app.db.session import engine, init_db, session
 from app.worker import reminder_tick
 
@@ -22,6 +24,8 @@ MAX_BODY = 64 * 1024  # bytes; an SMS case is a few hundred
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if engine.dialect.name == "postgresql":
+        cipher()
     if problems := config.live_config_problems():
         raise RuntimeError("APPLINK_MODE=live, but " + "; ".join(problems) + ". Use APPLINK_MODE=mock until then.")
     if not config.SANDBOX and config.LLM_PROVIDER == "gemini" and config.GEMINI_FREE:
@@ -29,11 +33,11 @@ async def lifespan(app: FastAPI):
         warnings.warn("Free Gemini disabled in production. Verify paid data terms before enabling.")
     if problems := config.production_problems():
         raise RuntimeError("APP_ENV=production, but " + "; ".join(problems) + ".")
-    if config.SANDBOX:
+    if config.SANDBOX and engine.dialect.name == "sqlite":
         from app.db.seed import seed
 
         if schema_outdated():
-            seed()  # sandbox database only: rebuild it when the models changed since it was created
+            raise RuntimeError("Sandbox schema needs migration. Back up before upgrading.")
         init_db()
         with session() as s:
             if not s.scalar(select(User.id).limit(1)):  # fresh clone: load the sandbox data
@@ -53,6 +57,10 @@ async def lifespan(app: FastAPI):
 
 def schema_outdated() -> bool:
     insp = inspect(engine)
+    if engine.dialect.name == "postgresql":
+        columns = insp.get_multi_columns(filter_names=list(Base.metadata.tables))
+        return any(set(table.columns.keys()) - {col["name"] for col in columns.get((None, table.name), [])}
+                   for table in Base.metadata.sorted_tables)
     for table in Base.metadata.sorted_tables:
         if insp.has_table(table.name):
             have = {c["name"] for c in insp.get_columns(table.name)}
@@ -92,7 +100,19 @@ def create_app() -> FastAPI:
         if int(request.headers.get("content-length") or 0) > MAX_BODY:
             response = JSONResponse({"detail": "Request too large."}, status_code=413)
         else:
-            response = await call_next(request)
+            token = request.cookies.get("ashwas_demo") if config.SANDBOX else None
+            new_scope = config.SANDBOX and not token
+            if new_scope:
+                token = secrets.token_urlsafe(32)
+            ctx = demo_scope.set(sha256(token.encode()).hexdigest() if token else None)
+            try:
+                response = await call_next(request)
+            finally:
+                demo_scope.reset(ctx)
+            if new_scope:
+                response.set_cookie("ashwas_demo", token, httponly=True, samesite="strict",
+                                    secure=config.SITE_URL.startswith("https://"), max_age=86400)
+            response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Request-ID"] = rid
         return response
 

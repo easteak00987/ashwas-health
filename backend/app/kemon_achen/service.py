@@ -195,8 +195,8 @@ def check_missed(s: Session, p: Patient, now: datetime) -> None:
     last_reply = s.scalar(select(Checkin.created_at).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()))
     since = last_reply or first_reminder(s, p) or now
     if vd and now - since >= timedelta(days=2):
-        already = s.scalar(select(Alert.id).where(Alert.patient_id == p.id, Alert.to_phone == vd.phone,
-                                                  Alert.created_at >= since, Alert.text.contains("2 din")))
+        already = any("2 din" in body for body in s.scalars(select(Alert.text).where(
+            Alert.patient_id == p.id, Alert.to_phone == vd.phone, Alert.created_at >= since)))
         if not already:
             alert(s, p, "AMBER", f"Kemon Achen: {p.name} ({p.phone}) 2 din dhore kono uttor denni. Khoj nin.", vd_only=True)
 

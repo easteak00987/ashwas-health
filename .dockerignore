@@ -4,6 +4,7 @@
 **/__pycache__
 **/*.db
 .env
+.env.*
 .git
 .design
 CLAUDE.local.md
