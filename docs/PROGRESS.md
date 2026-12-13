@@ -56,7 +56,7 @@ Every item of the final audit checked by code, a test, or a measurement at 360/3
 | C17 svh instead of vh | fixed | Scroll story height 90vh → 90svh; no 100vh or h-screen | web/components/landing/ScrollStory.tsx |
 | C18 Tinted shadows | fixed | Accent drag handle and dark toast use tinted shadows; 999 button already tinted | web/components/landing/BeforeAfter.tsx, web/app/doctor/page.tsx |
 | C19 Hanging quotes | already fine | The site shows no quotations | - |
-| D1 Lighthouse mobile ≥ 90 | needs a human | Local runs 77–82 (accessibility, best practices, SEO 100). GSAP and Lenis now load after first paint. The rest is the six fonts painted in the first screen; see Needs the team | web/components/landing/gsap.ts |
+| D1 Lighthouse mobile ≥ 90 | decided: keep | Local runs 77–82 (accessibility, best practices, SEO 100). GSAP and Lenis now load after first paint. The rest is the six fonts painted in the first screen; see Needs the team | web/components/landing/gsap.ts |
 | D2 Broken links | already fine | linkinator over the built site: 38 links OK; the site has no external links | - |
 | D3 Contrast and axe | fixed | axe on every page and the open case and referral views at 360 and 1440 px: 0 serious. Fixed red text and the 999 button (4.37 → about 5.7) | web/app/globals.css |
 | D4 Images | already fine | No raster images; icons and share images are generated | - |
@@ -77,7 +77,7 @@ Every item of the final audit checked by code, a test, or a measurement at 360/3
 
 ### Needs a human (final audit)
 
-- **D1 Lighthouse 90.** Reaching it needs a visible change. The options, smallest first: (1) draw the one Bangla word in the header as an SVG instead of loading Hind Siliguri (two font files) on the landing; (2) set the hero fonts to font-display optional, so slow phones keep the fallback font for that visit; (3) render the split-flap in a system monospace font. Pick one, or accept the current score.
+- **D1 Lighthouse 90: decided 2026-12-14, keep the current score (77–82).** Reaching 90 needed a visible change (Bangla header word as an SVG, font-display optional, or a system monospace split-flap); the team chose to keep the design. Real load on a normal connection is about 0.46 s.
 - Keys and settings: Turnstile keys, SENTRY_DSN, Plausible domain, SITE_URL, APPLINK_ALLOWED_IPS (see LAUNCH_CHECKLIST.md).
 - An outside penetration test before real patients.
 
