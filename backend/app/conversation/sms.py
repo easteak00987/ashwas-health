@@ -3,7 +3,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, config
 from app.applink.client import client
 from app.conversation import check
 from app.db.models import Subscription, VillageDoctor
@@ -49,13 +49,15 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
     s.commit()
 
 
-def register(s: Session, phone: str, text: str, vd: VillageDoctor | None) -> None:
+def register(s: Session, phone: str, text: str, vd: VillageDoctor | None,
+             form: tuple[str, str, str] | None = None) -> None:
+    """REG <name> <union> <upazila> by SMS, or `form` = (name, union, upazila) from the web sign-up."""
     api = client(s)
     words = text.split()[1:]
-    if len(words) < 2:
+    if not form and len(words) < 2:
         api.send_sms(phone, HELP)
         return
-    name, union, upazila = directory.split_place(words)
+    name, union, upazila = (form[0].split(), form[1], form[2]) if form else directory.split_place(words)
     known = directory.locate(union, upazila) is not None
     if vd:  # registering again updates the place, so a village doctor can correct it
         vd.union, vd.upazila = union.title(), upazila.title()
@@ -66,7 +68,8 @@ def register(s: Session, phone: str, text: str, vd: VillageDoctor | None) -> Non
     n = s.scalar(select(func.count()).select_from(VillageDoctor)) + 1
     vd = VillageDoctor(code=f"VD-{n:03d}", name=" ".join(name).title(), phone=phone, union=union.title(), upazila=upazila.title())
     s.add(vd)
-    s.add(Subscription(phone=phone, kind="village_doctor"))  # mock: auto-subscribed (live: Applink subscription)
+    s.add(Subscription(phone=phone, kind="village_doctor",
+                       status="active" if config.APPLINK_MODE == "mock" else "pending"))
     audit.log(s, "system", f"village doctor registered: {vd.name}, {vd.union} {vd.upazila}".strip(), {"code": vd.code})
     api.send_sms(phone, f"Ashwas e shagotom {vd.name}. ID {vd.code}. Case pathan: rogir boyosh, ojon, lokkhon, ki oshudh diben."
                  + ("" if known else NO_PLACE))

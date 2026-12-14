@@ -6,9 +6,11 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
+COPY supabase-ca.crt /app/supabase-ca.crt
+ENV TZ=Asia/Dhaka
 RUN useradd --system --uid 10001 ashwas && chown -R ashwas /app
 USER ashwas
 ENV PATH="/app/backend/.venv/bin:$PATH"
 EXPOSE 8000
 # Migrations run first on every start; seed data is never loaded outside APP_ENV=sandbox.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips=${TRUSTED_PROXIES:-127.0.0.1}"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers --forwarded-allow-ips=${TRUSTED_PROXIES:-127.0.0.1}"]

@@ -33,6 +33,11 @@ def reminder_tick() -> None:
 
 def main(interval: float = 60) -> None:
     setup_logging()
+    problems = config.live_config_problems() + config.production_problems()
+    if problems:
+        raise RuntimeError("; ".join(problems))
+    from app.db.session import verify_database
+    verify_database()
     log.info("reminder worker started", extra={"interval_s": interval})
     while True:
         started = time.monotonic()

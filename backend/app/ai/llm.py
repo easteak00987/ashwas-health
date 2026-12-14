@@ -50,7 +50,7 @@ def provider() -> str:
 
 def allowed(p: str) -> bool:
     """Free-tier Gemini may train on what it is sent, so it only ever sees the sandbox."""
-    return bool(p) and not (p == "gemini" and config.GEMINI_FREE and not config.SANDBOX)
+    return bool(p) and not (p == "gemini" and config.GEMINI_FREE and (not config.SANDBOX or config.APPLINK_TESTING))
 
 
 def providers() -> list[str]:

@@ -61,7 +61,7 @@ class User(Base):
     __tablename__ = "users"
     demo_owner: Mapped[str | None] = mapped_column(String(64), nullable=True, default=lambda: demo_scope.get())
     id: Mapped[int] = pk()
-    role: Mapped[str] = mapped_column(String(10))  # admin | doctor | family
+    role: Mapped[str] = mapped_column(String(10))  # admin | doctor | family | village (village doctor)
     name: Mapped[str] = mapped_column(Protected("User.name"), default="")
     phone: Mapped[str] = mapped_column(Protected("User.phone", searchable=True), unique=True)
     bmdc: Mapped[str] = mapped_column(String(32), default="")

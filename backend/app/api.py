@@ -15,15 +15,16 @@ from app.db.protected import demo_scope
 from app.db.models import FollowUp
 from app import signals as signals_mod
 from app import audit, auth, clock, config, privacy
-from app.applink.client import client
+from app.applink.client import allowed_test_number, client
 from app.ai import llm
 from app.ai.llm import redact
 from app.logs import mask
 from app.auth import client_ip, require_role
 from app.config import DATA_DIR
 from app.applink.client import phone_from
+from app.conversation import check
 from app.conversation.sms import handle_sms
-from app.db.models import (Alert, AuditLog, Case, CaseMessage, Charge, Checkin, FamilyContact, Outbox, Patient,
+from app.db.models import (Alert, AuditLog, Case, CaseMessage, Charge, Checkin, Consent, FamilyContact, Outbox, Patient, Prescription,
                            ReviewAction, RuleHitRow, Schedule, Subscription, User, VillageDoctor, Vital)
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
@@ -40,6 +41,7 @@ STAFF = Depends(require_role("doctor", "admin"))
 DOCTOR = Depends(require_role("doctor"))
 ADMIN = Depends(require_role("admin"))
 ANYONE = Depends(require_role("doctor", "admin", "family"))
+VILLAGE = Depends(require_role("village"))
 
 
 # ---------------------------------------------------------------- Applink webhooks
@@ -99,6 +101,8 @@ async def sms_receive(request: Request, s: Session = DB):
         text = text[len(kw) + 1:]
     if not phone or not text:
         raise HTTPException(400, "need sourceAddress/from and message/text")
+    if config.APPLINK_TESTING and not allowed_test_number(phone):
+        raise HTTPException(403, "subscriber not enabled for testing")
     if _inbound(b):
         handle_sms(s, phone, text)
     return ACK
@@ -108,6 +112,8 @@ async def sms_receive(request: Request, s: Session = DB):
 async def ussd_receive(request: Request, s: Session = DB):
     """Applink MO USSD {sessionId, ussdOperation mo-init|mo-cont, sourceAddress, message, requestId}.
     The reply screen goes out through /ussd/send with the same sessionId."""
+    if config.APPLINK_TESTING:
+        raise HTTPException(403, "USSD not enabled for testing")
     auth.limit(f"ussd:{client_ip(request)}", 120, 60)
     b = await _body(request)
     verify_applink(request, b)
@@ -126,8 +132,9 @@ def _subscription_change(s: Session, request: Request, b: dict) -> None:
     verify_applink(request, b, password=True)
     _inbound(b)
     phone, status = phone_from(str(b.get("subscriberId", ""))), str(b.get("status", "")).rstrip(".")
-    sub = s.scalar(select(Subscription).where(Subscription.phone == phone))
-    if sub:
+    if config.APPLINK_TESTING and not allowed_test_number(phone):
+        raise HTTPException(403, "subscriber not enabled for testing")
+    for sub in s.scalars(select(Subscription).where(Subscription.phone == phone)):
         sub.status = "active" if status in ("REGISTERED", "TRIAL") else "inactive"
     audit.log(s, "system", f"subscription {status} for {phone}", {"frequency": b.get("frequency")})
 
@@ -135,6 +142,8 @@ def _subscription_change(s: Session, request: Request, b: dict) -> None:
 def _charge_outcome(s: Session, request: Request, b: dict) -> None:
     """Applink charging notification: settles a review-fee charge (deduped by externalTrxId + status).
     Its published payload has no applicationId: the IP allow-list and our own externalTrxId guard it."""
+    if config.APPLINK_TESTING:
+        raise HTTPException(403, "CaaS not enabled for testing")
     verify_applink(request, b, app_id=False)
     _inbound(b)
     review.settle(s, b)
@@ -178,7 +187,7 @@ def status(response: Response, s: Session = DB):
     except Exception:
         db, response.status_code = "down", 503
     return {"database": db, "ai": "live" if llm.available() else "fallback", "ai_free": llm.provider() == "gemini" and config.GEMINI_FREE, "ai_provider": llm.provider(), "ai_model": llm.model(),
-            "applink": config.APPLINK_MODE, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
+            "applink": config.APPLINK_MODE, "restricted_testing": config.APPLINK_TESTING, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
             "rules_signed_off": config.CLINICAL_RULES_SIGNED_OFF, "now": clock.now().isoformat(timespec="seconds"),
             "time_acceleration": config.SANDBOX and config.DEMO_TIME_ACCELERATION}
 
@@ -195,6 +204,20 @@ class CodeRequest(PhoneBody):
 
 class CodeBody(PhoneBody):
     code: str = Field(pattern=r"^\s*\d{6}\s*$")
+
+
+class VillageForm(BaseModel):
+    name: str = Field(min_length=3, max_length=80)
+    union: str = Field(min_length=2, max_length=60)
+    upazila: str = Field(min_length=2, max_length=60)
+
+
+class VillageSignupBody(CodeRequest, VillageForm):
+    pass
+
+
+class VerifyBody(CodeBody):
+    village: VillageForm | None = None  # village doctor sign-up: registered only once the code proves the phone
 
 
 class SignupBody(CodeRequest):
@@ -234,10 +257,19 @@ def auth_signup(body: SignupBody, request: Request, s: Session = DB):
     return _code_reply(auth.send_code(s, phone))
 
 
+@router.post("/auth/village-signup")
+def auth_village_signup(body: VillageSignupBody, request: Request, s: Session = DB):
+    """A village doctor joins from the web app. Nothing is saved until the code proves the phone."""
+    auth.limit(f"code:{client_ip(request)}", 10, 600)
+    auth.check_turnstile(body.turnstile, client_ip(request))
+    return _code_reply(auth.send_code(s, auth.normalize_phone(body.phone), new_village_doctor=True))
+
+
 @router.post("/auth/verify")
-def auth_verify(body: CodeBody, request: Request, response: Response, s: Session = DB):
+def auth_verify(body: VerifyBody, request: Request, response: Response, s: Session = DB):
     auth.limit(f"verify:{client_ip(request)}", 20, 600)
-    user = auth.check_code(s, auth.normalize_phone(body.phone), body.code)
+    form = body.village and (" ".join(body.village.name.split()), body.village.union.strip(), body.village.upazila.strip())
+    user = auth.check_code(s, auth.normalize_phone(body.phone), body.code, form or None)
     if not user:
         raise HTTPException(400, "That code is wrong or has expired. Ask for a new one.")
     auth.start_session(s, user, response, request)
@@ -647,6 +679,206 @@ def ask(case_id: int, body: AskBody, s: Session = DB, doctor: User = DOCTOR):
         raise HTTPException(409, str(e))
     s.commit()
     return get_case(case_id, s)
+
+
+# ---------------------------------------------------------------- village doctor web app
+# The same functions as the SMS path: a case sent here is checked exactly like one sent by SMS.
+# Replies are still sent by SMS too, so the village doctor is told even with the app closed.
+
+def _vd(s: Session, user: User) -> VillageDoctor:
+    vd = s.scalar(select(VillageDoctor).where(VillageDoctor.phone == user.phone))
+    if not vd:
+        raise HTTPException(404, "No village doctor is registered with this number.")
+    return vd
+
+
+def _own_case(s: Session, vd: VillageDoctor, case_id: int) -> Case:
+    case = s.get(Case, case_id)
+    if not case or case.village_doctor_id != vd.id:
+        raise HTTPException(404, "No such case.")
+    return case
+
+
+def _vd_case(s: Session, c: Case) -> dict:
+    return _vd_history(s, [c])[0]
+
+
+def _vd_history(s: Session, cases: list[Case]) -> list[dict]:
+    """Batch related rows for the already ownership-filtered page of cases."""
+    from collections import defaultdict
+    from app.db.models import PrescriptionItem
+
+    if not cases:
+        return []
+    ids = [case.id for case in cases]
+    messages, actions, medicines = defaultdict(list), defaultdict(list), defaultdict(list)
+    for msg in s.scalars(select(CaseMessage).where(CaseMessage.case_id.in_(ids)).order_by(CaseMessage.id)):
+        messages[msg.case_id].append(msg)
+    for action in s.scalars(select(ReviewAction).where(ReviewAction.case_id.in_(ids))):
+        actions[action.case_id].append(action)
+    charges = {row.case_id: row for row in s.scalars(
+        select(Charge).where(Charge.case_id.in_(ids)).order_by(Charge.id))}
+    prescriptions = {row.case_id: row for row in s.scalars(
+        select(Prescription).where(Prescription.case_id.in_(ids)).order_by(Prescription.id))}
+    pending = [rx.id for rx in prescriptions.values() if rx.status == "pending_dispense"]
+    if pending:
+        for item in s.scalars(select(PrescriptionItem).where(PrescriptionItem.prescription_id.in_(pending))):
+            medicines[item.prescription_id].append(item)
+    patient_ids = {case.patient_id for case in cases if case.patient_id}
+    patients = {row.id: row for row in s.scalars(select(Patient).where(Patient.id.in_(patient_ids)))} if patient_ids else {}
+    waiting = set(s.scalars(select(Consent.patient_id).where(
+        Consent.patient_id.in_(patient_ids), Consent.status == "pending"))) if patient_ids else set()
+    return [_vd_summary(c, messages[c.id], actions[c.id], charges.get(c.id), prescriptions.get(c.id),
+                        patients.get(c.patient_id), medicines, waiting) for c in cases]
+
+
+def _vd_summary(c, msgs, actions, charge, rx, patient, medicines, waiting):
+    asked = max((a.created_at for a in actions if a.action == "ask"), default=None)
+    answered = asked and any(m.direction == "in" and m.created_at >= asked for m in msgs)
+    edited = any(a.action == "edit" for a in actions)
+    fee = charge.status if charge else None
+    if c.status == "clarifying" and c.pending_field:
+        needs = "answer"
+    elif c.status == "amber_pending" and asked and not answered:
+        needs = "doctor_question"
+    elif fee == "otp_sent":
+        needs = "pay"
+    elif rx and rx.status == "pending_dispense":
+        needs = "dispense"
+    elif c.status in ("green", "approved") and c.plan and not edited and not c.patient_id:
+        needs = "kemon_achen"
+    else:
+        needs = None
+    x = c.extraction or {}
+    sandbox_otp = None
+    if fee == "otp_sent" and config.SANDBOX and config.APPLINK_MODE == "mock":  # no SMS leaves the sandbox, so show it
+        from app.applink.client import _mock_otps
+
+        sandbox_otp = _mock_otps.get(charge.reference or "", ("", None))[1]
+    return {"id": c.id, "code": c.code, "status": c.status, "verdict": c.verdict, "needs": needs, "fee": fee,
+            "sandbox_otp": sandbox_otp,
+            "patient": x.get("patient") or {}, "symptoms": [y["name"] for y in x.get("symptoms", [])],
+            "kemon_achen": None if not patient else "waiting" if (
+                not patient.enrolled or patient.id in waiting or not rx or rx.status != "active") else "running",
+            "medicines": [{"name": it.generic, "label": kemon_achen.item_label(it)}
+                          for it in medicines[rx.id]] if needs == "dispense" else [],
+            "created_at": c.created_at.isoformat(timespec="seconds"),
+            "updated_at": c.updated_at.isoformat(timespec="seconds"),
+            "messages": [{"id": m.id, "direction": m.direction, "text": m.text, "at": m.created_at.isoformat(timespec="seconds")}
+                         for m in msgs]}
+
+
+@router.get("/vd/me")
+def vd_me(s: Session = DB, user: User = VILLAGE):
+    vd = _vd(s, user)
+    counts = dict(s.execute(select(Case.verdict, func.count(Case.id)).where(Case.village_doctor_id == vd.id,
+                                                                           Case.verdict.is_not(None)).group_by(Case.verdict)).all())
+    sub = s.scalar(select(Subscription.status).where(Subscription.phone == vd.phone, Subscription.kind == "village_doctor"))
+    return {"name": vd.name, "code": vd.code, "union": vd.union, "upazila": vd.upazila, "subscription": sub or "none",
+            "cases": counts, "learning": learning.record(s, vd.id)}
+
+
+@router.get("/vd/cases")
+def vd_cases(s: Session = DB, user: User = VILLAGE):
+    vd = _vd(s, user)
+    cases = list(s.scalars(select(Case).where(Case.village_doctor_id == vd.id).order_by(Case.id.desc()).limit(50)))
+    return _vd_history(s, cases)
+
+
+class VdText(BaseModel):
+    text: str = Field(min_length=2, max_length=480)
+
+
+class VdNewCase(VdText):
+    close_open: bool = False  # the village doctor chose to drop an unanswered question and start a new case
+
+
+@router.post("/vd/cases")
+def vd_new_case(body: VdNewCase, s: Session = DB, user: User = VILLAGE):
+    vd = _vd(s, user)
+    open_case = s.scalar(select(Case).where(Case.village_doctor_id == vd.id, Case.status == "clarifying"))
+    if open_case and not body.close_open:
+        raise HTTPException(409, f"Case {open_case.code} is waiting for your answer. Answer it, or start a new case anyway.")
+    if open_case:
+        open_case.status, open_case.pending_field = "closed", None
+        audit.log(s, "system", "patient # case closed: the village doctor started a new case", case_id=open_case.id, actor=vd.name)
+    case = check.handle_case_message(s, vd, " ".join(body.text.split()))
+    s.commit()
+    return _vd_case(s, case)
+
+
+@router.post("/vd/cases/{case_id}/reply")
+def vd_reply(case_id: int, body: VdText, s: Session = DB, user: User = VILLAGE):
+    """An answer to Ashwas's clarifying question, or to the MBBS doctor's question."""
+    vd = _vd(s, user)
+    case = _own_case(s, vd, case_id)
+    text = " ".join(body.text.split())
+    needs = _vd_case(s, case)["needs"]
+    if needs == "answer":
+        check.handle_case_message(s, vd, text)  # the open clarifying case is this one: only one is ever open
+    elif needs != "doctor_question" or not review.answer(s, vd, f"{case.code} {text}"):
+        raise HTTPException(409, "This case is not waiting for an answer.")
+    s.commit()
+    return _vd_case(s, s.get(Case, case_id))
+
+
+class VdEnrol(BaseModel):
+    patient_phone: str = Field(pattern=r"^\s*01[3-9]\d{8}\s*$")
+    family_phone: str = Field(pattern=r"^\s*01[3-9]\d{8}\s*$")
+    patient_name: str = Field("", max_length=60)
+
+
+@router.post("/vd/cases/{case_id}/kemon-achen")
+def vd_enrol(case_id: int, body: VdEnrol, s: Session = DB, user: User = VILLAGE):
+    vd = _vd(s, user)
+    case = _own_case(s, vd, case_id)
+    if _vd_case(s, case)["needs"] != "kemon_achen":
+        raise HTTPException(409, "Kemon Achen can start only on a final plan that the doctor did not rewrite, once.")
+    p, f = body.patient_phone.strip(), body.family_phone.strip()
+    if p == f:
+        raise HTTPException(400, "The family number must be different from the patient's.")
+    kemon_achen.start_enrolment(s, vd, f"KA {p} {f} {' '.join(body.patient_name.split())}", case=case)
+    s.commit()
+    return _vd_case(s, case)
+
+
+class VdDispense(BaseModel):
+    given: list[str] = Field(min_length=1, max_length=20)  # the medicines actually handed over
+
+
+@router.post("/vd/cases/{case_id}/dispense")
+def vd_dispense(case_id: int, body: VdDispense, s: Session = DB, user: User = VILLAGE):
+    vd = _vd(s, user)
+    case = _own_case(s, vd, case_id)
+    rx = s.scalar(select(Prescription).where(Prescription.case_id == case.id, Prescription.status == "pending_dispense")
+                  .order_by(Prescription.id.desc()))
+    if not rx:
+        raise HTTPException(409, "Nothing is waiting to be confirmed on this case.")
+    names = {it.generic for it in kemon_achen.items_of(s, rx)}  # DISP matches single words, and brands can have spaces
+    given = [g for g in body.given if g in names]
+    if not given:
+        raise HTTPException(400, "Tick at least one medicine from the list.")
+    kemon_achen.confirm_dispense(s, vd, "DISP OK" if set(given) == names else "DISP " + " ".join(given), rx=rx)
+    s.commit()
+    return _vd_case(s, case)
+
+
+class VdPay(BaseModel):
+    otp: str = Field(pattern=r"^\s*\d{4,8}\s*$")
+
+
+@router.post("/vd/cases/{case_id}/pay")
+def vd_pay(case_id: int, body: VdPay, s: Session = DB, user: User = VILLAGE):
+    vd = _vd(s, user)
+    case = _own_case(s, vd, case_id)
+    if _vd_case(s, case)["fee"] != "otp_sent":
+        raise HTTPException(409, "No fee is waiting on this case.")
+    review.pay(s, vd, f"PAY {body.otp.strip()}", case_id=case.id)
+    s.commit()
+    row = _vd_case(s, case)
+    if row["fee"] == "otp_sent":
+        raise HTTPException(400, "That OTP did not match. Check the Applink SMS and try again.")
+    return row
 
 
 @router.post("/cases/{case_id}/escalate")

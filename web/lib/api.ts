@@ -51,7 +51,18 @@ export type CaseDetail = CaseRow & {
   facility: { name: string; phone: string; type: string } | null;
 };
 
-export type Me = { id: number; role: "admin" | "doctor" | "family"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" | "closed" };
+export type Me = { id: number; role: "admin" | "doctor" | "family" | "village"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" | "closed" };
+export type VdNeeds = "answer" | "doctor_question" | "pay" | "dispense" | "kemon_achen" | null;
+export type VdCase = {
+  id: number; code: string; status: string; verdict: Verdict | null; needs: VdNeeds; fee: string | null; sandbox_otp: string | null;
+  patient: { age_years?: number | null; age_months?: number | null; sex?: "M" | "F" | null; weight_kg?: number | null };
+  symptoms: string[]; kemon_achen: "waiting" | "running" | null; medicines: { name: string; label: string }[]; created_at: string; updated_at: string;
+  messages: { id: number; direction: "in" | "out"; text: string; at: string }[];
+};
+export type VdMe = {
+  name: string; code: string; union: string; upazila: string; subscription: string; cases: Partial<Record<Verdict, number>>;
+  learning: { topic: string; title: string; mistakes: number; right_since_last: number; repeated_after_lesson: number }[];
+};
 export type AuditRow = { id: number; kind: string; actor: string; summary: string; case_id: number | null; at: string };
 
 export type KaPatientRow = {

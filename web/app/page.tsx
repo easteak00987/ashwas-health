@@ -296,6 +296,7 @@ export default function Home() {
           <nav aria-label="Product" className="grid content-start gap-2 text-sm">
             <span className="text-[13px] font-semibold uppercase tracking-[0.16em] text-paper/50">Product</span>
             <Link href="/try" className="hover:text-paper">Try Ashwas</Link>
+            <Link href="/vd" className="hover:text-paper">Village doctor app</Link>
             <Link href="/doctor" className="hover:text-paper">Ashwas Doctor</Link>
             <Link href="/family" className="hover:text-paper">Family view</Link>
           </nav>

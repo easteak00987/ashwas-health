@@ -48,11 +48,15 @@ function useTurnstile() {
 }
 
 /** Phone number, then the 6-digit code sent by SMS. Doctors can also ask for an account here. */
-export function SignIn({ title, intro, allowSignup = false, onDone }: { title: string; intro: string; allowSignup?: boolean; onDone: () => void }) {
+export function SignIn({ title, intro, allowSignup = false, village = false, onDone }: {
+  title: string; intro: string; allowSignup?: boolean; village?: boolean; onDone: () => void;
+}) {
   const [mode, setMode] = useState<Mode>("signin");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [bmdc, setBmdc] = useState("");
+  const [union, setUnion] = useState("");
+  const [upazila, setUpazila] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [sandboxCode, setSandboxCode] = useState("");
@@ -68,7 +72,8 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
     setError("");
     try {
       const extra = TURNSTILE_KEY ? { turnstile: turnstileToken } : {};
-      const r = await post<{ sent: boolean; sandbox_code?: string }>(mode === "signup" ? "/auth/signup" : "/auth/code", mode === "signup" ? { phone, name, bmdc, ...extra } : { phone, ...extra });
+      const [path, body] = mode === "signin" ? ["/auth/code", { phone }] : village ? ["/auth/village-signup", { phone, name, union, upazila }] : ["/auth/signup", { phone, name, bmdc }];
+      const r = await post<{ sent: boolean; sandbox_code?: string }>(path, { ...body, ...extra });
       setSent(true);
       setSandboxCode(r.sandbox_code ?? "");
       if (r.sandbox_code) setCode(r.sandbox_code);
@@ -85,7 +90,7 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
     setBusy(true);
     setError("");
     try {
-      await post("/auth/verify", { phone, code });
+      await post("/auth/verify", { phone, code, ...(village && mode === "signup" ? { village: { name, union, upazila } } : {}) });
       onDone();
     } catch (err) {
       setError(message(err));
@@ -99,11 +104,20 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
 
   return (
     <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-      <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? "Ask for a doctor account" : title}</h1>
-      <p className="mt-2 text-muted">{mode === "signup" ? "An admin checks your BMDC registration before you can review cases." : intro}</p>
+      <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? (village ? "Join Ashwas Check" : "Ask for a doctor account") : title}</h1>
+      <p className="mt-2 text-muted">{mode === "signup" ? (village ? "The same as texting REG by SMS. Your account is made once the code proves this is your phone." : "An admin checks your BMDC registration before you can review cases.") : intro}</p>
       {!sent ? (
         <form onSubmit={requestCode} className="mt-6 grid gap-4">
-          {mode === "signup" && (
+          {mode === "signup" && village && (
+            <>
+              <label className="text-sm font-medium">Full name<input required minLength={3} maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-sm font-medium">Union<input required minLength={2} maxLength={60} value={union} onChange={(e) => setUnion(e.target.value)} className={field} /></label>
+                <label className="text-sm font-medium">Upazila<input required minLength={2} maxLength={60} value={upazila} onChange={(e) => setUpazila(e.target.value)} className={field} /></label>
+              </div>
+            </>
+          )}
+          {mode === "signup" && !village && (
             <>
               <label className="text-sm font-medium">Full name<input required minLength={3} maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
               <label className="text-sm font-medium">BMDC registration number<input required minLength={3} maxLength={20} value={bmdc} onChange={(e) => setBmdc(e.target.value)} className={`${field} code`} /></label>
@@ -133,9 +147,9 @@ export function SignIn({ title, intro, allowSignup = false, onDone }: { title: s
       {error && <p role="alert" className="mt-4 text-sm text-verdict-red-strong">{error}</p>}
       {allowSignup && !sent && (
         <p className="mt-8 text-sm text-muted">
-          {mode === "signin" ? "New MBBS doctor? " : "Already have an account? "}
+          {mode === "signin" ? (village ? "New village doctor? " : "New MBBS doctor? ") : "Already have an account? "}
           <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="text-primary underline underline-offset-2">
-            {mode === "signin" ? "Ask for an account" : "Sign in"}
+            {mode === "signin" ? (village ? "Join Ashwas" : "Ask for an account") : "Sign in"}
           </button>
         </p>
       )}
