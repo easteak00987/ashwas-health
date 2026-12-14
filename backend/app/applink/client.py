@@ -128,7 +128,8 @@ class LiveApplink:
         body = {"applicationId": config.APPLINK_APP_ID, "password": config.APPLINK_API_KEY, **body}
         try:
             if config.APPLINK_PROXY_URL:
-                with httpx.Client(proxy=config.APPLINK_PROXY_URL, trust_env=False, timeout=15) as connection:
+                with httpx.Client(proxy=config.APPLINK_PROXY_URL, trust_env=False,
+                                  timeout=httpx.Timeout(45, connect=25)) as connection:
                     data = connection.post(f"{self.base}{path}", json=body).json()
             else:
                 data = httpx.post(f"{self.base}{path}", json=body, timeout=15, trust_env=False).json()
@@ -167,8 +168,20 @@ class LiveApplink:
     def subscription_status(self, to):
         """REGISTERED / TRIAL are usable; INITIAL, REG_PENDING, UNREGISTERED are not. Applink has no getStatus."""
         data = self._post("/subscription/getSubscriberChargingInfo", {"subscriberIds": [to_tel(to)]})
-        entry = (data.get("destinationResponses") or [{}])[0]
-        return str(entry.get("subscriptionStatus", "UNKNOWN")).rstrip(".")  # samples end with a dot
+        # Banglalink returns subscriberInfo in Limited Production. Older
+        # examples use destinationResponses. A successful lookup alone is
+        # not evidence that a subscriber is registered.
+        if data.get("statusCode") != SUCCESS:
+            return "UNKNOWN"
+        rows = data.get("subscriberInfo") or data.get("destinationResponses")
+        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+            return "UNKNOWN"
+        entry = rows[0]
+        if entry.get("statusCode", SUCCESS) != SUCCESS:
+            return "UNKNOWN"
+        if "subscriberId" in entry and to_tel(str(entry["subscriberId"])) != to_tel(to):
+            return "UNKNOWN"
+        return str(entry.get("subscriptionStatus") or "UNKNOWN").strip().rstrip(".")
 
     def caas_start(self, to, amount, trx_id):
         """Reserves the charge and makes Applink send the subscriber an OTP. P1003 = OTP sent, nothing paid yet."""
