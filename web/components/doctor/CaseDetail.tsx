@@ -1,7 +1,7 @@
 "use client";
 
 import { Decision } from "@/components/Decision";
-import { AlertTriangle, BookOpen, Check, Pill, Printer, Send, ShieldAlert } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, MessageSquare, Pill, Printer, Send, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SmsBubble } from "@/components/SmsBubble";
 import { CardSkeleton, ConfirmButton, CopyButton, Loading, Tel } from "@/components/ui";
@@ -25,10 +25,12 @@ function Section({ title, icon, children }: { title: string; icon?: React.ReactN
   );
 }
 
-export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: () => void; toast: (t: string, ok?: boolean) => void }) {
+export function CaseDetail({ id, version, onChanged, toast }: { id: number; version?: string; onChanged: () => void; toast: (t: string, ok?: boolean) => void }) {
   const [c, setC] = useState<Detail | null>(null);
   const [test,setTest] = useState("");
-  const [draft, setDraft] = useState("");
+  const [mode, setMode] = useState<"draft" | "own">("draft");
+  const [plan, setPlan] = useState("");
+  const [question, setQuestion] = useState("");
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,8 +41,6 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
       ([d, a]) => {
         if (!alive) return;
         setC(d);
-        setTest("");
-        setDraft(d.draft_reply);
         setAudit(a);
       },
       (e) => alive && setError(String(e)),
@@ -48,14 +48,31 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, version]); // version: the case's updated_at, so an answer from the village doctor shows up
+
+  async function ask() {
+    if (!c || !question.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      setC(await post<Detail>(`/cases/${c.id}/ask`, { text: question.trim() }));
+      setAudit(await api<AuditRow[]>(`/audit?case_id=${c.id}`));
+      setQuestion("");
+      toast(`Question sent to ${c.village_doctor} by SMS. The case is now yours; their answer appears here.`, true);
+      onChanged();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(kind: "approve" | "escalate") {
     if (!c) return;
     setBusy(true);
     setError("");
     try {
-      const d = await post<Detail>(`/cases/${c.id}/${kind}`, { text: kind === "approve" ? draft : undefined, test: kind==="approve" && !edited && test ? test : undefined, days: test==="bp"?7:90 });
+      const d = await post<Detail>(`/cases/${c.id}/${kind}`, { text: kind === "approve" && edited ? plan : undefined, test: kind==="approve" && !edited && test ? test : undefined, days: test==="bp"?7:90 });
       setC(d);
       setAudit(await api<AuditRow[]>(`/audit?case_id=${c.id}`));
       toast(kind === "approve" ? `Case ${c.code} approved. Reply sent to ${c.village_doctor}.` : `Case ${c.code} escalated to RED. Referral sent.`, kind === "approve");
@@ -71,7 +88,8 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
   if (!c) return <Loading label="Loading case"><CardSkeleton lines={6} className="p-5" /></Loading>;
 
   const pending = c.status === "amber_pending";
-  const edited = draft.trim() !== c.draft_reply.trim();
+  const edited = mode === "own";
+  const thread = c.messages.slice(1); // the first message is the case itself, shown above
   const vitals = Object.entries(c.extraction?.vitals ?? {}).filter(([, v]) => v != null);
 
   return (
@@ -164,30 +182,66 @@ export function CaseDetail({ id, onChanged, toast }: { id: number; onChanged: ()
         )}
       </Section>
 
+      {(pending || thread.length > 1) && (
+        <Section title={`Conversation with ${c.village_doctor}`} icon={<MessageSquare className="size-3.5" aria-hidden />}>
+          <ol className="grid max-w-xl gap-2" aria-label="SMS between Ashwas and the village doctor">
+            {thread.map((m, i) => (
+              <li key={i} className={`max-w-[85%] rounded-[14px] px-3 py-2 text-[14px] leading-snug ${m.direction === "in" ? "justify-self-start bg-line/60" : "justify-self-end bg-primary-soft"}`}>
+                <span className="mb-0.5 block text-[12px] text-muted">{m.direction === "in" ? c.village_doctor : "Ashwas SMS"} · {m.at.slice(11, 16)}</span>
+                {m.text}
+              </li>
+            ))}
+          </ol>
+          {pending && (
+            <form className="mt-3 flex max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+              <label htmlFor="ask" className="sr-only">Question for the village doctor</label>
+              <input id="ask" value={question} maxLength={300} onChange={(e) => setQuestion(e.target.value)} placeholder={`Ask ${c.village_doctor} before you decide, e.g. Is there chest indrawing?`} className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-line bg-paper px-3 text-[14px] focus:border-primary" />
+              <button disabled={busy || question.trim().length < 3} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-primary px-3 text-sm font-medium text-primary disabled:opacity-50">
+                <Send className="size-4" aria-hidden /> Ask by SMS
+              </button>
+            </form>
+          )}
+          {pending && <p className="mt-1 text-[13px] text-muted">Sent as SMS. They reply with the case code first; asking makes this case yours alone.</p>}
+        </Section>
+      )}
+
       {pending ? (
-        <Section title="Reply to the village doctor">
-          {!edited && <label>Follow-up after enrolment <select className="rounded border p-2" value={test} onChange={e=>setTest(e.target.value)}>
-            <option value="">None</option><option value="bp">BP in 7 days</option><option value="hba1c">HbA1c in 90 days</option>
-          </select></label>}
-          <label htmlFor="draft" className="sr-only">Reply text</label>
-          <textarea
-            id="draft"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={4}
-            className="w-full rounded-[10px] border border-line bg-paper p-3 font-mono text-[13px] leading-relaxed focus:border-primary"
-          />
-          <p className="mt-1 text-[13px] text-muted">
-            {draft.length} characters · {smsParts(draft)} SMS {edited && "· edited: your words are sent as written"}
-          </p>
+        <Section title="Your decision">
+          <div role="radiogroup" aria-label="How to reply" className="mb-3 inline-flex rounded-[10px] bg-primary-soft/60 p-1 text-sm">
+            {(["draft", "own"] as const).map((m) => (
+              <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className="whitespace-nowrap rounded-[8px] px-3 py-1.5 aria-checked:bg-white aria-checked:font-medium aria-checked:shadow-sm">
+                {m === "draft" ? "Approve the AI draft" : "Write your own plan"}
+              </button>
+            ))}
+          </div>
+          {mode === "draft" ? (
+            <>
+              <div className="max-w-md rounded-xl bg-line/50 p-2"><SmsBubble text={c.draft_reply} /></div>
+              <p className="mt-1 text-[13px] text-muted">{c.draft_reply.length} characters · {smsParts(c.draft_reply)} SMS · the rules wrote this plan</p>
+              <label className="mt-2 block text-sm">Follow-up after enrolment <select className="ml-1 rounded border p-2" value={test} onChange={e=>setTest(e.target.value)}>
+                <option value="">None</option><option value="bp">BP in 7 days</option><option value="hba1c">HbA1c in 90 days</option>
+              </select></label>
+            </>
+          ) : (
+            <>
+              <label htmlFor="plan" className="sr-only">Your plan</label>
+              <textarea
+                id="plan"
+                value={plan}
+                onChange={(e) => setPlan(e.target.value)}
+                rows={4}
+                maxLength={400}
+                placeholder="Write as you would on a prescription, e.g. Amoxicillin syrup 250 mg BD x 5 days. Paracetamol 120 mg if fever. Review in 2 days, refer if fast breathing gets worse."
+                className="w-full rounded-[10px] border border-line bg-paper p-3 text-[14px] leading-relaxed focus:border-primary"
+              />
+              <p className="mt-1 text-[13px] text-muted">The AI writes it in plain Banglish for {c.village_doctor}. It may not add, drop or change a medicine or a number; if it tries, your words are sent as written.</p>
+            </>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button onClick={() => act("approve")} disabled={busy || !draft.trim()} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 font-medium text-paper disabled:opacity-50">
+            <button onClick={() => act("approve")} disabled={busy || (edited && plan.trim().length < 3)} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 font-medium text-paper disabled:opacity-50">
               {edited ? <Send className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
-              {edited ? `Approve and send edited reply to ${c.village_doctor}` : `Approve and send to ${c.village_doctor}`}
+              {edited ? `Send your plan to ${c.village_doctor}` : `Approve and send to ${c.village_doctor}`}
             </button>
-            {edited && (
-              <button onClick={() => setDraft(c.draft_reply)} className="min-h-11 rounded-[10px] px-3 text-sm text-muted hover:text-ink">Undo edits</button>
-            )}
             <span className="flex-1" />
             <ConfirmButton
               label={<><ShieldAlert className="size-4" aria-hidden /> Escalate to RED</>}

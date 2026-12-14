@@ -1,5 +1,25 @@
 # Progress
 
+## Doctor and village doctor talk before a decision (2026-12-14)
+
+- **Ask before deciding**: on an AMBER case the MBBS doctor can ask the village doctor a question. It goes by SMS; the village doctor replies `<CASE CODE> <answer>` from any phone, and the answer appears in a conversation thread on the case, with a notification. Asking takes the case, so two doctors never work on it at once, and the 30-minute overdue warning stops (the wait is now on the village doctor).
+- **The doctor's own plan**: the doctor either approves the rule engine's draft or writes their own plan in prescription shorthand. The AI rewrites it in plain Banglish (BD becomes "din e 2 bar"). A checker refuses any rewrite that adds, drops or changes a medicine or a number; then the doctor's words go as written. The AI gets no names or codes.
+- **Notifications**: new AMBER cases, new RED cases and village doctors' answers pop up at the top right of the dashboard, and as desktop notifications when the doctor allows them and the tab is in the background. A RED case pulses red; the village doctor's phone in the simulator glows red with a "Refer now" strip.
+- **Admin**: the existing admin page (doctor approval, patients, audit) now shows each doctor's reviews and the amount owed to them, and every village doctor with subscription, case counts and last case.
+- **Village doctor learning**: when a doctor approves the rules' correction, the village doctor also gets a one-line lesson SMS (`Ashwas CODE shikkha: ...`) with its guideline. Lessons are fixed text in `backend/data/rules/lessons.yaml`, not AI output. The admin page shows, per village doctor and topic (antibiotic choice, dose, same medicine twice, clashing medicines), how many plan mistakes the rules found, and how many later cases where the same mistake was possible had a right plan. Only mistakes in the village doctor's plan count; danger signs, pregnancy, young infants and new long-term illnesses come from the patient and are never counted. RED cases are left out.
+- No database schema change: nothing to migrate on Supabase.
+
+### Decisions
+- **No area-bound doctors.** The queue stays shared nationwide: a Dhaka doctor can answer a Barisal case. Rural districts have the fewest MBBS doctors, so limiting a case to local doctors would make it wait longest exactly where help is scarcest. Advice needs no proximity; the referral facility already comes from the patient's union.
+- **No fixed village doctor to MBBS pairing.** One busy or absent doctor would block every case of that village doctor. Continuity comes from the case instead: once a doctor asks or decides, the case is theirs.
+- **No direct doctor to patient contact.** Applink has no voice API, and the village doctor is the one with the patient. The doctor asks the village doctor.
+- **Money**: the village doctor pays the existing ৳10 Applink charge per doctor-reviewed case (they already charge their patient a visit fee). Of it, ৳7 is owed to the reviewing doctor and ৳3 stays with the platform, plus the village doctor's ৳50 monthly subscription. Doctors pay nothing to join: they are the scarce side. Payouts are outside Applink (monthly bKash or bank transfer by the team); the admin page shows what is owed.
+
+### Needs the team
+- A doctor must check the lesson texts in `lessons.yaml`, like every rule.
+- Decide the doctor share (৳7 of ৳10 is our proposal) and how payouts are made.
+- Doctor duty hours are not modelled; the 30-minute overdue warning covers no one being online.
+
 ## Outbreak signals, patient check-ins and a logic review (2026-12-14)
 
 - **Outbreak signals** (`app/signals.py`): a union is flagged when a symptom's count in the last 7 days is far above the weeks before (EWMA), the symptom is a bigger share of all cases than before (so more village doctors joining is not an outbreak), and, once 3 years of data exist, above the same weeks in earlier years. Resent SMS count once. Village doctors in the union get one SMS per symptom per 7 days. Sandbox visitors only see their own cases. Backtest on OpenDengue V1.4 Bangladesh monthly counts 2013-2026: 6 of 7 epidemic years flagged, 1.7 months before the peak on average, no alarms in the other 7 (`scripts/backtest_signals.py`; the data is downloaded, not committed).

@@ -10,10 +10,12 @@ from app import audit, clock
 from app.ai.schema import Extraction
 from app.applink.client import client
 from app.conversation.check import KA_PROMPT, send_red
-from app.db.models import Alert, Case, Charge, ReviewAction, User, VillageDoctor
+from app.db.models import Alert, Case, CaseMessage, Charge, ReviewAction, RuleHitRow, User, VillageDoctor
+from app.review.learning import lesson
 from app.rules import engine
 
-REVIEW_FEE_BDT = "10.00"  # Applink amounts are strings
+REVIEW_FEE_BDT = "10.00"  # Applink amounts are strings; the village doctor pays it per doctor-reviewed case
+DOCTOR_SHARE_BDT = 7  # of each paid fee, owed to the reviewing doctor; the platform keeps the rest
 
 
 class ReviewError(ValueError):
@@ -33,8 +35,14 @@ def approve(s: Session, case_id: int, doctor_id: int, edited_text: str | None = 
     case, doctor, vd = _load(s, case_id, doctor_id)
     short = doctor.name.split(" (")[0]
     edited = bool(edited_text and edited_text.strip() and edited_text.strip() != case.draft_reply.strip())
-    if edited:
-        text = edited_text.strip()  # the doctor's own words are the authority here
+    if edited:  # the doctor's own plan is the authority; the AI only words it, and the checker holds it to the doctor's text
+        from app.ai.writer import doctor_plan
+
+        text, info = doctor_plan(case.code, short, edited_text)
+        if len(text) > 459:  # three SMS at most
+            raise ReviewError(f"The plan is {len(text) - 459} characters too long for 3 SMS. Please shorten it.")
+        audit.log(s, "llm", f"doctor's plan worded by {info.source}", {"model": info.model, "prompt": info.prompt_version,
+                  "latency_ms": info.latency_ms, "rejected": info.rejected, "doctor_text": edited_text.strip()}, case.id)
     else:
         text = case.draft_reply.replace(f"{case.code}: AMBER.", f"{case.code}: {short} approve korechen.", 1)
         if text == case.draft_reply:
@@ -45,10 +53,37 @@ def approve(s: Session, case_id: int, doctor_id: int, edited_text: str | None = 
               {"bmdc": doctor.bmdc, "edited": edited}, case.id, actor=doctor.name)
     api = client(s)
     api.send_sms(vd.phone, text, case_id=case.id)
+    # the lesson repeats the rules' correction, so it goes only when the doctor approved that correction
+    if not edited and (line := lesson(set(s.scalars(select(RuleHitRow.rule_id).where(RuleHitRow.case_id == case.id))))):
+        api.send_sms(vd.phone, f"Ashwas {case.code} shikkha: {line}", case_id=case.id)
     start_fee(s, case, vd)
     if not edited:  # an edited reply may change the medicines, so Kemon Achen is not offered for it
         api.send_sms(vd.phone, KA_PROMPT, case_id=case.id)
     return case
+
+
+def ask(s: Session, case_id: int, doctor_id: int, question: str) -> Case:
+    """The doctor asks the village doctor before deciding. Asking takes the case: other doctors stop seeing it."""
+    case, doctor, vd = _load(s, case_id, doctor_id)
+    short = doctor.name.split(" (")[0]
+    text = f"Ashwas {case.code}: {short} jante chan: {question.strip()} Uttor: {case.code} <apnar uttor>"
+    s.add(ReviewAction(case_id=case.id, doctor_id=doctor.id, action="ask", reply_text=question.strip()))
+    audit.log(s, "doctor", f"question to the village doctor by {doctor.name} (BMDC {doctor.bmdc})", {"bmdc": doctor.bmdc}, case.id, actor=doctor.name)
+    client(s).send_sms(vd.phone, text, case_id=case.id)
+    return case
+
+
+def answer(s: Session, vd: VillageDoctor, text: str) -> bool:
+    """`<CODE> <answer>` from the village doctor: true if it answered a doctor's open question."""
+    code, _, rest = text.strip().partition(" ")
+    case = s.scalar(select(Case).where(Case.code == code.upper(), Case.village_doctor_id == vd.id, Case.status == "amber_pending"))
+    if not case or not rest.strip() or not s.scalar(select(ReviewAction.id).where(ReviewAction.case_id == case.id, ReviewAction.action == "ask")):
+        return False
+    s.add(CaseMessage(case_id=case.id, direction="in", text=rest.strip()))
+    case.updated_at = clock.now()  # the dashboard sees the case changed and shows the answer
+    audit.log(s, "sms_in", f"village doctor answered the doctor on {case.code}", None, case.id, actor=vd.name)
+    client(s).send_sms(vd.phone, f"Ashwas {case.code}: uttor doctor ke pathano holo. Doctor er siddhanto SMS e asbe.", case_id=case.id)
+    return True
 
 
 def start_fee(s: Session, case: Case, vd: VillageDoctor) -> None:
@@ -121,7 +156,8 @@ def remind_overdue(s: Session) -> None:
     mean refer now, instead of waiting in silence. It stays in the queue; the dashboard shows how long it waited."""
     late = s.scalars(select(Case).where(Case.status == "amber_pending", Case.created_at <= clock.now() - REVIEW_DUE)).all()
     for case in late:
-        if s.scalar(select(Alert.id).where(Alert.case_id == case.id, Alert.level == "OVERDUE")):
+        asked = select(ReviewAction.id).where(ReviewAction.case_id == case.id, ReviewAction.action == "ask")
+        if s.scalar(select(Alert.id).where(Alert.case_id == case.id, Alert.level == "OVERDUE")) or s.scalar(asked):
             continue
         vd = s.get(VillageDoctor, case.village_doctor_id)
         text = (f"Ashwas {case.code}: daktar review e deri hocche. Shash kosto, khete na para, "

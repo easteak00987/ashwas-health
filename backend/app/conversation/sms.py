@@ -36,7 +36,10 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
 
             review.pay(s, vd, text)
         else:
-            check.handle_case_message(s, vd, text)
+            from app.review import service as review
+
+            if not review.answer(s, vd, text):
+                check.handle_case_message(s, vd, text)
     else:
         from app.kemon_achen import service as ka
 

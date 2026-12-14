@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.protected import demo_scope
@@ -23,11 +23,12 @@ from app.auth import client_ip, require_role
 from app.config import DATA_DIR
 from app.applink.client import phone_from
 from app.conversation.sms import handle_sms
-from app.db.models import (Alert, AuditLog, Case, CaseMessage, Checkin, FamilyContact, Outbox, Patient,
+from app.db.models import (Alert, AuditLog, Case, CaseMessage, Charge, Checkin, FamilyContact, Outbox, Patient,
                            ReviewAction, RuleHitRow, Schedule, Subscription, User, VillageDoctor, Vital)
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
 from app.referral.directory import facilities
+from app.review import learning
 from app.review import service as review
 from app.rules.engine import PlanItem
 
@@ -260,8 +261,29 @@ def auth_me(user: User | None = Depends(auth.current_user)):
 
 @router.get("/admin/doctors")
 def admin_doctors(s: Session = DB, _: User = ADMIN):
-    return [{**auth.me(u), "phone": auth.masked(u.phone), "created_at": u.created_at.isoformat(timespec="seconds")}
+    """Doctors with their work: reviews decided, questions asked, and the share of paid review fees owed to them."""
+    def work(u: User) -> dict:
+        done = select(ReviewAction.case_id).where(ReviewAction.doctor_id == u.id, ReviewAction.action.in_(("approve", "edit")))
+        paid = s.scalar(select(func.count(Charge.id)).where(Charge.case_id.in_(done), Charge.status.in_(("verified", "settled")))) or 0
+        count = lambda *acts: s.scalar(select(func.count(ReviewAction.id)).where(ReviewAction.doctor_id == u.id, ReviewAction.action.in_(acts))) or 0
+        return {"reviews": count("approve", "edit", "escalate"), "questions": count("ask"), "paid_reviews": paid,
+                "earned_bdt": paid * review.DOCTOR_SHARE_BDT}
+    return [{**auth.me(u), "phone": auth.masked(u.phone), "created_at": u.created_at.isoformat(timespec="seconds"), **work(u)}
             for u in s.scalars(select(User).where(User.role == "doctor").order_by(User.id.desc()))]
+
+
+@router.get("/admin/village-doctors")
+def admin_village_doctors(s: Session = DB, _: User = ADMIN):
+    rows = []
+    for vd in s.scalars(select(VillageDoctor).order_by(VillageDoctor.id.desc())):
+        sub = s.scalar(select(Subscription.status).where(Subscription.phone == vd.phone, Subscription.kind == "village_doctor"))
+        cases = s.execute(select(Case.verdict, func.count(Case.id)).where(Case.village_doctor_id == vd.id).group_by(Case.verdict)).all()
+        last = s.scalar(select(func.max(Case.created_at)).where(Case.village_doctor_id == vd.id))
+        rows.append({"id": vd.id, "code": vd.code, "name": vd.name, "phone": auth.masked(vd.phone), "union": vd.union,
+                     "upazila": vd.upazila, "subscription": sub or "none", "cases": {v or "open": n for v, n in cases},
+                     "last_case": last.isoformat(timespec="minutes") if last else None,
+                     "learning": learning.record(s, vd.id)})
+    return rows
 
 
 class DecisionBody(BaseModel):
@@ -607,6 +629,20 @@ def approve(case_id: int, body: ReviewBody, s: Session = DB, doctor: User = DOCT
         review.approve(s, case_id, doctor.id, body.text)
         if body.test:
             s.add(FollowUp(case_id=case_id,kind=body.test,due_at=clock.now()+timedelta(days=body.days)))
+    except review.ReviewError as e:
+        raise HTTPException(409, str(e))
+    s.commit()
+    return get_case(case_id, s)
+
+
+class AskBody(BaseModel):
+    text: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/cases/{case_id}/ask")
+def ask(case_id: int, body: AskBody, s: Session = DB, doctor: User = DOCTOR):
+    try:
+        review.ask(s, case_id, doctor.id, body.text)
     except review.ReviewError as e:
         raise HTTPException(409, str(e))
     s.commit()

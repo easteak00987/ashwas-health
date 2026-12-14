@@ -167,6 +167,41 @@ kbd {
   }
 }
 
+/* RED: an emergency must read as one at a glance. A radar blip behind the siren icon, and a red
+   glow that breathes around the card or the phone. Only transform, opacity and box-shadow animate. */
+.blip {
+  opacity: 0;
+  animation: blip 1.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes blip {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+.red-alert {
+  animation: red-glow 1.2s ease-in-out infinite;
+}
+@keyframes red-glow {
+  0%,
+  100% {
+    box-shadow: 0 18px 40px -14px rgb(12 18 16 / 0.35), 0 0 0 0 color-mix(in srgb, var(--color-verdict-red) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 18px 40px -14px rgb(12 18 16 / 0.35), 0 0 0 6px color-mix(in srgb, var(--color-verdict-red) 28%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blip,
+  .red-alert {
+    animation: none;
+  }
+}
+
 /* Public pages crossfade; the dashboard has no page transitions. */
 ::view-transition {
   pointer-events: none;

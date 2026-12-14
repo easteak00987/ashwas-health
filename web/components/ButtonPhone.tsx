@@ -31,6 +31,13 @@ export function ButtonPhone({
   const [closed, setClosed] = useState<Set<string>>(new Set());
   // The newest Flash SMS that arrived live and has not been closed shows full-screen.
   const flash = messages.findLast((m) => m.channel === "flash" && m.fresh && !closed.has(m.key)) ?? null;
+  // A RED reply that just arrived: the phone glows red and a refer-now strip blinks for a few seconds.
+  const alarm = messages.findLast((m) => !m.out && m.fresh && /^Ashwas \w+: RED!/.test(m.text) && !closed.has(m.key)) ?? null;
+  useEffect(() => {
+    if (!alarm) return;
+    const t = setTimeout(() => setClosed((c) => new Set(c).add(alarm.key)), 8000);
+    return () => clearTimeout(t);
+  }, [alarm]);
   const screen = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -55,7 +62,7 @@ export function ButtonPhone({
 
       <div data-dark
         className={`relative w-[288px] rounded-[44px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-4 pb-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_24px_48px_-24px_rgb(12_18_16/0.55)] transition-[box-shadow] duration-300 ${
-          highlight ? "ring-2 ring-accent ring-offset-4 ring-offset-paper" : ""
+          alarm ? "red-alert ring-2 ring-verdict-red ring-offset-4 ring-offset-paper" : highlight ? "ring-2 ring-accent ring-offset-4 ring-offset-paper" : ""
         }`}
       >
         <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-night/40" aria-hidden />
@@ -130,6 +137,25 @@ export function ButtonPhone({
               )}
             </div>
           )}
+
+          <AnimatePresence>
+            {alarm && (
+              <motion.div
+                role="alert"
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-x-0 top-5 z-20 flex items-center gap-2 bg-verdict-red px-3 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-white shadow-[0_8px_18px_-8px_rgb(120_20_20/0.7)]"
+              >
+                <span className="relative grid size-3 place-items-center" aria-hidden>
+                  <span className="blip absolute inset-0 rounded-full bg-white" />
+                  <span className="relative size-2 rounded-full bg-white" />
+                </span>
+                Refer now · 999
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <AnimatePresence>
             {flash && (

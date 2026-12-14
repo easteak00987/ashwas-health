@@ -34,3 +34,21 @@ def check_reply(text: str, result: Result, x: Extraction, extra: set[str] = froz
         if fmt(float(n)) not in plan_numbers:
             problems.append(f"dose {n} {unit} not in the allowed plan")
     return sorted(set(problems))
+
+
+def check_rewrite(original: str, text: str) -> list[str]:
+    """A rewrite of the doctor's plan may name only the medicines and numbers the doctor wrote."""
+    def generics(t: str) -> set[str]:
+        t = t.lower()
+        return {d.generic for d in db.all_drugs() for name in {d.brand, d.generic}
+                if re.search(rf"(?<![a-z]){re.escape(name.lower())}(?![a-z])", t)}
+
+    def numbers(t: str) -> set[str]:
+        return {fmt(float(n)) for n in re.findall(r"\d+(?:\.\d+)?", t)}
+
+    problems = [f"mentions {g}, not in the doctor's plan" for g in generics(text) - generics(original)]
+    times = {"od": "1", "bd": "2", "bid": "2", "tds": "3", "tid": "3", "qds": "4", "qid": "4"}  # written out as "din e 2 bar"
+    allowed = numbers(original) | {times[w] for w in re.findall(r"[a-z]+", original.lower()) if w in times}
+    problems += [f"number {n} not in the doctor's plan" for n in numbers(text) - allowed]
+    problems += [f"drops {g} from the doctor's plan" for g in generics(original) - generics(text)]
+    return sorted(problems)

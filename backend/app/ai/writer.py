@@ -11,7 +11,7 @@ from app.ai import llm
 from app.ai.extract import prompt
 from app.ai.schema import Extraction
 from app.referral import directory
-from app.rules.checker import check_reply
+from app.rules.checker import check_reply, check_rewrite
 from app.rules.engine import Result, fmt
 
 REASONS = {
@@ -91,6 +91,25 @@ def write_reply(code: str, result: Result, x: Extraction, facility: dict | None 
         info.source, info.rejected = "template", problems
         return template, info
     return text, info
+
+
+def doctor_plan(code: str, doctor: str, plan: str) -> tuple[str, WriteInfo]:
+    """The MBBS doctor's own plan, worded for the village doctor. If the rewrite changes a medicine
+    or a number, the doctor's words are sent as written."""
+    head = f"Ashwas {code}: {doctor} er poramorsho: "
+    own = head + plan.strip()
+    if not llm.available():
+        return own, WriteInfo(source="template")
+    text, meta = llm.complete_text(prompt("doctor_plan_v1.txt"), f"plan: {plan}")  # no names or codes to the AI
+    info = WriteInfo(source="llm", model=meta.model, prompt_version="doctor_plan_v1", latency_ms=meta.latency_ms)
+    if text is None:
+        info.source, info.rejected = "template", [meta.error]
+        return own, info
+    text = text.encode("ascii", "ignore").decode().strip()[:459 - len(head)]
+    if problems := check_rewrite(plan, text):
+        info.blocked, info.source, info.rejected = True, "template", problems
+        return own, info
+    return head + text, info
 
 
 def doctor_summary(x: Extraction, result: Result, village_doctor: str = "") -> str:

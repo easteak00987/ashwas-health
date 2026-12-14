@@ -8,6 +8,7 @@ import { RulesFooter } from "@/components/doctor/RulesFooter";
 import { useStatus } from "@/lib/status";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
+import { ALERT_MS, CaseAlerts, type CaseAlert } from "@/components/doctor/CaseAlerts";
 import { Signals, signalCount, type SignalData } from "@/components/doctor/Signals";
 import { SignIn, useMe } from "@/components/SignIn";
 import { AccountPanel, CardSkeleton, Loading } from "@/components/ui";
@@ -29,19 +30,39 @@ export default function DoctorPage() {
   const [verdict, setVerdict] = useState<Verdict | "">("");
   const [selected, setSelected] = useState<number | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string; ok?: boolean }[]>([]);
-  const seen = useRef<Set<number> | null>(null); // case ids already shown; null until the first load
+  const seen = useRef<Map<number, string> | null>(null); // case id -> updated_at already shown; null until the first load
+  const [alerts, setAlerts] = useState<CaseAlert[]>([]);
+  const [desktop, setDesktop] = useState<NotificationPermission | "unsupported">(() =>
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported");
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
+
+  function notify(list: Omit<CaseAlert, "id">[]) {
+    for (const a of list) {
+      const id = Date.now() + Math.random();
+      setAlerts((all) => [{ ...a, id }, ...all].slice(0, 4));
+      setTimeout(() => setAlerts((all) => all.filter((x) => x.id !== id)), ALERT_MS[a.kind]);
+      if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(a.title, { body: a.body, tag: `case-${a.caseId}` });
+    }
+  }
 
   const load = useCallback(() => {
     api<{code:string;test:string;result:string}[]>("/followups").then(setResults,()=>setResults([]));
     api<CaseRow[]>("/cases").then((cs) => {
-      const arrived = seen.current ? cs.filter((c) => !seen.current!.has(c.id) && c.status === "amber_pending") : [];
-      seen.current = new Set(cs.map((c) => c.id));
-      if (arrived.length) {
+      const before = seen.current;
+      seen.current = new Map(cs.map((c) => [c.id, c.updated_at]));
+      if (before) {
+        const arrived = cs.filter((c) => !before.has(c.id) && (c.status === "amber_pending" || c.status === "red"));
+        const answered = cs.filter((c) => c.status === "amber_pending" && before.has(c.id) && before.get(c.id) !== c.updated_at);
+        const where = (c: CaseRow) => `${patientLine(c.patient)} · ${c.village_doctor}, ${c.union}`;
+        notify([
+          ...arrived.map((c) => c.status === "red"
+            ? { caseId: c.id, kind: "red" as const, title: `Emergency in ${c.union}: refer-now sent`, body: `${where(c)} · ${[...c.danger_signs].map(pretty).join(", ")}` }
+            : { caseId: c.id, kind: "amber" as const, title: `New case to review · ${c.code}`, body: where(c) }),
+          ...answered.map((c) => ({ caseId: c.id, kind: "answer" as const, title: `${c.village_doctor} answered · ${c.code}`, body: "Their reply is in the conversation." })),
+        ]);
         setFresh(new Set(arrived.map((c) => c.id)));
-        setTimeout(() => setFresh(new Set()), 2500);
-        toast(arrived.length === 1 ? `New AMBER case ${arrived[0].code}: ${patientLine(arrived[0].patient)}` : `${arrived.length} new AMBER cases`);
+        if (arrived.length) setTimeout(() => setFresh(new Set()), 2500);
       }
       setCases(cs);
       setError("");
@@ -136,6 +157,11 @@ export default function DoctorPage() {
             ))}
           </div>
           <div className="ml-auto flex items-center gap-2 text-sm">
+            {desktop === "default" && (
+              <button onClick={() => Notification.requestPermission().then(setDesktop)} className="min-h-9 whitespace-nowrap rounded-full border border-line bg-white px-3 text-[13px]">
+                Alert me when this tab is in the background
+              </button>
+            )}
             <span className="text-right leading-tight">
               <span className="block font-medium">{doctor.name}</span>
               {doctor.bmdc && <span className="code text-[13px] text-muted">BMDC {doctor.bmdc}</span>}
@@ -210,7 +236,7 @@ export default function DoctorPage() {
                 </motion.ul>
               )}
             </section>
-            <div>{activeId ? <CaseDetail key={activeId} id={activeId} onChanged={load} toast={toast} /> : null}</div>
+            <div>{activeId ? <CaseDetail key={activeId} id={activeId} version={cases?.find((c) => c.id === activeId)?.updated_at} onChanged={load} toast={toast} /> : null}</div>
           </div>
         ) : tab === "kemon" ? (
           <KemonAchenList />
@@ -224,6 +250,7 @@ export default function DoctorPage() {
       </main>
       <RulesFooter status={status} />
 
+      <CaseAlerts alerts={alerts} onClose={(id) => setAlerts((all) => all.filter((x) => x.id !== id))} onOpen={(caseId) => { setTab("queue"); setFilter("all"); setSelected(caseId); }} />
       <div className="pointer-events-none fixed bottom-5 right-5 z-50 grid gap-2" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => (

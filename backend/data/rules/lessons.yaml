@@ -1,0 +1,31 @@
+# NOT YET CLINICALLY VERIFIED: every lesson here must be checked by a qualified doctor
+# against Bangladesh national guidelines and WHO IMCI before any real use.
+#
+# Lessons for the village doctor. Only rules that find a mistake in the village doctor's PLAN are here.
+# Rules about the patient's condition (danger signs, pregnancy, young infant, a new long-term illness)
+# are not mistakes and are never counted against anyone.
+# Each topic: the rules that find the mistake, and one ASCII SMS line (sent after a doctor approves the case).
+
+antibiotic:
+  title: Antibiotic choice
+  rules: [AMBER_PNEUMONIA_WRONG_ANTIBIOTIC, AMBER_PNEUMONIA_NO_ANTIBIOTIC, AMBER_WATCH_ANTIBIOTIC, AMBER_ANTIBIOTIC_NO_INDICATION]
+  lesson:
+    AMBER_PNEUMONIA_WRONG_ANTIBIOTIC: "Shishur druto shash = pneumonia lokkhon. Prothom antibiotic amoxicillin (WHO IMCI)."
+    AMBER_PNEUMONIA_NO_ANTIBIOTIC: "Shishur druto shash = pneumonia lokkhon. Antibiotic lagbe, prothome amoxicillin (WHO IMCI)."
+    AMBER_WATCH_ANTIBIOTIC: "Watch group er antibiotic prothom pochhondo noy; dorkar holei, doctor er poramorshe (WHO AWaRe)."
+    AMBER_ANTIBIOTIC_NO_INDICATION: "Kaaron chhara antibiotic noy. Sadharon jor ba sordi te antibiotic lage na (WHO AWaRe)."
+dose:
+  title: Dose
+  rules: [AMBER_DOSE_OUT_OF_RANGE]
+  lesson:
+    AMBER_DOSE_OUT_OF_RANGE: "Shishur dose ojon (kg) diye hisab korun, ar din er sorbochcho dose par korben na."
+duplicate:
+  title: Same medicine twice
+  rules: [AMBER_DUPLICATE]
+  lesson:
+    AMBER_DUPLICATE: "Alada brand holeo generic eki hote pare. Generic nam dekhe eki oshudh duibar deben na."
+interaction:
+  title: Medicines that clash
+  rules: [AMBER_INTERACTION]
+  lesson:
+    AMBER_INTERACTION: "Kichhu oshudh eksathe bipod. Notun oshudh dewar age rogi ar ki khachhe jiggesh korun."

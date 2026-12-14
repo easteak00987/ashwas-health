@@ -154,3 +154,70 @@ def test_signals_ignore_growth_in_users(fresh_db):
         s.flush()
         fever = next(x for x in signals.compute(s)["symptoms"] if x["name"] == "fever")
         assert fever["unusual"] == ["Testpur"]
+
+
+def test_doctor_asks_the_village_doctor_before_deciding(api):
+    sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
+    case = last_case(api)
+    start = inbox(api, VD)[-1]["id"]
+    r = api.post(f"/cases/{case['id']}/ask", json={"text": "Buke tana (chest indrawing) ache ki?"})
+    assert r.status_code == 200 and r.json()["status"] == "amber_pending"
+    q = inbox(api, VD, start)[-1]["text"]
+    assert "Buke tana" in q and case["code"] in q
+    other = sign_in(TestClient(app, base_url="https://testserver"), "01710000092")
+    assert case["id"] not in {c["id"] for c in other.get("/cases").json()}  # asking takes the case
+    sms(api, VD, f"{case['code'].lower()} na, buke tana nai. khete parche.")
+    detail = api.get(f"/cases/{case['id']}").json()
+    thread = [(m["direction"], m["text"]) for m in detail["messages"]]
+    assert ("in", "na, buke tana nai. khete parche.") in thread and sum("jante chan" in t for _, t in thread) == 1
+    assert len(api.get("/cases").json()) == 1  # the answer did not open a new case
+    r = api.post(f"/cases/{case['id']}/approve", json={"text": "Amoxicillin syrup 250 mg BD x 5 din. Napa 120 mg jor hole."})
+    final = [m["text"] for m in inbox(api, VD, start) if "poramorsho" in m["text"]]
+    assert final == [f"Ashwas {case['code']}: Sandbox Doctor 1 er poramorsho: Amoxicillin syrup 250 mg BD x 5 din. Napa 120 mg jor hole."]
+
+
+def test_a_rewrite_may_not_change_the_doctors_plan():
+    from app.rules.checker import check_rewrite
+
+    plan = "Amoxicillin 250 mg BD x 5 din"
+    assert check_rewrite(plan, "Amoxicillin 250 mg din e 2 bar, 5 din") == []
+    assert check_rewrite(plan, "Amoxicillin 500 mg din e 2 bar, 5 din") == ["number 500 not in the doctor's plan"]
+    assert "mentions azithromycin, not in the doctor's plan" in check_rewrite(plan, "Zimax 250 mg 2 bar 5 din")
+    assert "drops amoxicillin from the doctor's plan" in check_rewrite(plan, "250 mg 2 bar 5 din")
+
+
+def test_admin_sees_village_doctors_and_what_each_doctor_is_owed(api):
+    from tests.conftest import SANDBOX_ADMIN
+
+    sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
+    case = last_case(api)
+    api.post(f"/cases/{case['id']}/approve", json={})
+    otp = next(m["text"] for m in inbox(api, VD) if m["text"].startswith("Applink OTP")).split()[2].rstrip(":")
+    sms(api, VD, f"PAY {otp}")
+    admin = sign_in(TestClient(app, base_url="https://testserver"), SANDBOX_ADMIN)
+    me = next(d for d in admin.get("/admin/doctors").json() if d["bmdc"] == "SANDBOX-1")
+    assert (me["reviews"], me["paid_reviews"], me["earned_bdt"]) == (1, 1, 7)
+    vd = admin.get("/admin/village-doctors").json()[0]
+    assert vd["code"] == "VD-001" and vd["subscription"] == "active" and vd["cases"] == {"AMBER": 1}
+    assert [t["topic"] for t in vd["learning"]] == ["antibiotic"]
+    assert "01710000001" not in str(vd)  # phone numbers are masked
+    assert api.get("/admin/village-doctors").status_code == 403  # doctors cannot see it
+
+
+def test_village_doctor_learning_counts_only_plan_mistakes(api, fresh_db):
+    from app.db.models import VillageDoctor
+    from app.db.session import session
+    from app.review.learning import record
+
+    sms(api, VD, "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa")
+    api.post(f"/cases/{last_case(api)['id']}/approve", json={})
+    assert any("shikkha: Shishur druto shash" in m["text"] for m in inbox(api, VD))
+    sms(api, VD, "mohila 25 bochor pregnant jor 2 din dibo napa 500")  # AMBER because of the patient, not a mistake
+    sms(api, VD, "chele 2 bochor 12kg jor 2 din khashi nishshash 46 dibo amoxicillin syp 300mg 2 bar 5 din")
+    assert any("GREEN. Plan thik ache. amoxicillin" in m["text"] for m in inbox(api, VD))
+    with session() as s:
+        vd = s.query(VillageDoctor).filter_by(code="VD-001").one()
+        rows = {r["topic"]: r for r in record(s, vd.id)}
+    assert set(rows) == {"antibiotic"}  # the pregnancy case is not counted
+    assert rows["antibiotic"] == {"topic": "antibiotic", "title": "Antibiotic choice", "mistakes": 1,
+                                  "right_since_last": 1, "repeated_after_lesson": 0}
