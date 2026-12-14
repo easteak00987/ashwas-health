@@ -6,7 +6,7 @@
 .env
 .env.*
 .git
-**/backups
-**/review
+backend/backups
+backend/review
 .design
 CLAUDE.local.md
