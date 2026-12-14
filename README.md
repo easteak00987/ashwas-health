@@ -10,6 +10,8 @@ Ashwas is our AppQuest 2.0 entry (hSenid / Applink with Banglalink). It works on
 
 The AI never makes medical decisions: it reads messy text and writes replies. A deterministic rule engine decides verdicts and doses, and doctors approve every AMBER case.
 
+**Live demo: https://ashwas.vercel.app** (open `/try` for the phone simulator). The demo runs with simulated Applink so anyone can try it; real SMS through Applink reaches only the test SIMs Applink has whitelisted while the app is in Limited Production. The backend on Render's free plan sleeps when idle, so the first request after a pause can take up to a minute.
+
 ## How it fits together
 
 ```
@@ -63,9 +65,9 @@ Everything works with no keys: mock Applink and the offline AI fallback. To use 
 
 ## Tools and disclosure
 
-**AI tools used to build Ashwas.** The code, tests and docs in this repository were written with **Claude Code** (Anthropic's coding agent), working under the team's direction. hSenid's **Applink skill** for AI agents (`hSenidMobileCPaaS/Applink-as-a-Skill`) was used as the reference for Applink's API contracts, and its local mock server to test our live client. The skill is proprietary to hSenid and is not included in this repository.
+**AI tools used to build Ashwas.** The code, tests and docs in this repository were written with **Claude Code** (Anthropic's coding agent) and **OpenAI Codex**, working under the team's direction. hSenid's **Applink skill** for AI agents (`hSenidMobileCPaaS/Applink-as-a-Skill`) was used as the reference for Applink's API contracts, and its local mock server to test our live client. The skill is proprietary to hSenid and is not included in this repository.
 
-**AI inside the running app.** Optional and off by default: with an API key in `.env`, Ashwas calls an LLM (Anthropic Claude by default; OpenAI or Gemini optional) only to read SMS text and write replies. Verdicts and doses always come from the rule engine, and MBBS doctors approve AMBER cases.
+**AI inside the running app.** Optional and off by default: with an API key in `.env`, Ashwas calls an LLM (OpenAI, Anthropic Claude or Gemini; the live demo uses OpenAI with Gemini as fallback) only to read SMS text and write replies. Verdicts and doses always come from the rule engine, and MBBS doctors approve AMBER cases.
 
 **Main open-source libraries** (versions as installed):
 
