@@ -1,4 +1,4 @@
-# DEMO PLACEHOLDER: every clinical statement in this file must be verified by a qualified doctor
+# NOT YET CLINICALLY VERIFIED: every clinical statement in this file must be verified by a qualified doctor
 # against Bangladesh national guidelines and a standard interaction reference before any real use.
 - {a: ibuprofen, b: diclofenac, why: "two NSAIDs together: stomach bleeding and kidney risk"}
 - {a: ibuprofen, b: aspirin, why: "NSAID with aspirin: bleeding risk"}

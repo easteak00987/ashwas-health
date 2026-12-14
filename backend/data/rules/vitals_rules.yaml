@@ -1,7 +1,8 @@
-# DEMO PLACEHOLDER: every clinical number in this file must be verified by a qualified doctor
+# NOT YET CLINICALLY VERIFIED: every clinical number in this file must be verified by a qualified doctor
 # against Bangladesh national guidelines before any real use.
 #
-# Facts: bp_sys, bp_dia, glucose_mmol, high_bp_count (readings >= 160/100 in the last 7 days, this one included)
+# Facts: bp_sys, bp_dia, glucose_mmol, spo2 (%), temp_f,
+#        high_bp_count (readings >= 160/100 in the last 7 days, this one included)
 - id: RED_BP_CRISIS
   source_passage: null
   description: BP 180/120 or higher
@@ -30,3 +31,24 @@
   verdict: AMBER
   message_key: vitals_amber
   source: "WHO PEN: very high blood sugar"
+- id: RED_SPO2_LOW
+  source_passage: null
+  description: Oxygen (pulse oximeter) below 90%
+  condition: {fact: spo2, lt: 90}
+  verdict: RED
+  message_key: vitals_red
+  source: "WHO: hypoxaemia, SpO2 below 90% needs oxygen"
+- id: AMBER_SPO2_LOW
+  source_passage: null
+  description: Oxygen (pulse oximeter) 90-93%
+  condition: {all: [{fact: spo2, gte: 90}, {fact: spo2, lt: 94}]}
+  verdict: AMBER
+  message_key: vitals_amber
+  source: "Ashwas home-reading threshold, awaiting doctor sign-off: SpO2 below 94% needs a clinician's review"
+- id: AMBER_TEMP_HIGH
+  source_passage: null
+  description: Temperature 103 F or higher
+  condition: {fact: temp_f, gte: 103}
+  verdict: AMBER
+  message_key: vitals_amber
+  source: "Ashwas home-reading threshold, awaiting doctor sign-off: fever of 103 F or more needs a clinician's review"

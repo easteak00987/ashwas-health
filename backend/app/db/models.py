@@ -225,7 +225,7 @@ class Vital(Base):
     __tablename__ = "vitals"
     id: Mapped[int] = pk()
     patient_id: Mapped[int] = fk("patients", nullable=False)
-    kind: Mapped[str] = mapped_column(String(8))  # bp | sugar
+    kind: Mapped[str] = mapped_column(String(8))  # bp | sugar | spo2 | temp
     value1: Mapped[float] = mapped_column(Protected("Vital.value1", structured=True))
     value2: Mapped[float | None] = mapped_column(Protected("Vital.value2", structured=True), nullable=True)
     verdict: Mapped[str] = mapped_column(String(8), default="GREEN")

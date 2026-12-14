@@ -8,7 +8,8 @@ from app.ai import llm, quota, knowledge
 from app.ai.evaluate import evaluate
 from app.ai.extract import extract
 from app.main import app
-from app.kemon_achen.followup import rising, unusual
+from app.kemon_achen.followup import rising
+from app.signals import recent_rise, seasonal_rise
 from tests.conftest import sign_in, SANDBOX_ADMIN
 from tests.test_kemon_achen import VD, PATIENT, SON, HTN, sms, inbox
 
@@ -84,5 +85,9 @@ def test_trend_and_signals():
     assert rising(list(range(100,121,3)),10)
     assert not rising([100]*14,10)
     assert not rising([1,2,3],1)
-    assert unusual([0,1,0,0,8])
-    assert not unusual([5]*5)
+    assert recent_rise([0,1,0,0,8])["unusual"]
+    assert not recent_rise([5]*5)["unusual"]
+    assert not recent_rise([0,0,0,0,2])["unusual"]  # under 3 cases is noise
+    assert seasonal_rise(10, [1,2,1]*2) is None  # under 3 years of history
+    assert seasonal_rise(40, [5,8,6,4,9,7,6,5,8])["unusual"]  # far above this time of year
+    assert not seasonal_rise(9, [5,8,6,4,9,7,6,5,8])["unusual"]  # a normal season

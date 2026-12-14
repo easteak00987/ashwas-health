@@ -14,7 +14,7 @@ const STEPS = [
   { title: "The village doctor texts the case", body: "Age, weight, symptoms and the medicine they plan to give, in their own words. Any phone, plain SMS." },
   { title: "Ashwas reads it", body: "The AI turns messy Banglish or Bangla into a structured case and maps brand names to generic drugs." },
   { title: "Rules check the plan", body: "A fixed rule engine checks danger signs, doses, duplicates and the guideline. It decides the verdict, not the AI." },
-  { title: "A real doctor signs off", body: "AMBER cases go to an MBBS doctor, who approves or edits. The reply reaches the village doctor within minutes." },
+  { title: "A real doctor signs off", body: "AMBER cases go to an MBBS doctor, who approves or edits. If no doctor has answered in 30 minutes, the village doctor is told which danger signs mean refer now." },
   { title: "The family stays in the loop", body: "For long-term medicines, Kemon Achen sends a daily Flash SMS. If the patient feels unwell, their son or daughter hears at once." },
 ];
 

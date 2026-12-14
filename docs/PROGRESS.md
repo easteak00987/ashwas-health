@@ -1,5 +1,16 @@
 # Progress
 
+## Outbreak signals, patient check-ins and a logic review (2026-12-14)
+
+- **Outbreak signals** (`app/signals.py`): a union is flagged when a symptom's count in the last 7 days is far above the weeks before (EWMA), the symptom is a bigger share of all cases than before (so more village doctors joining is not an outbreak), and, once 3 years of data exist, above the same weeks in earlier years. Resent SMS count once. Village doctors in the union get one SMS per symptom per 7 days. Sandbox visitors only see their own cases. Backtest on OpenDengue V1.4 Bangladesh monthly counts 2013-2026: 6 of 7 epidemic years flagged, 1.7 months before the peak on average, no alarms in the other 7 (`scripts/backtest_signals.py`; the data is downloaded, not committed).
+- **Kemon Achen by SMS**: after `3`, one question a day that fits the patient's medicine (BP, diabetes, fever/infection), with danger answers going RED; `OSHUDH` and `MENU` commands; `OXY 95` and `JOR 101` readings with rules (SpO2 below 90 RED, 90-93 AMBER, 103 F or more AMBER); AMBER readings tell the patient to rest and measure again, with 16263 and 999.
+- **Logic gaps fixed**: an unanswered clarifying question no longer swallows the next patient's case (closed after 2 hours); an AMBER case unreviewed for 30 minutes tells the village doctor once which danger signs mean refer now; missed doses are marked only from 8 am to 10 pm, so families are not woken at night; the site no longer claims USSD works today.
+
+### Needs the team
+- A doctor to check the new check-in questions, which answers count as danger, and the SpO2 and temperature thresholds.
+- Phone numbers of upazila health officers, so outbreak signals can reach them too.
+- Confirm 16263 (Shasthyo Batayon) is the right number to give patients.
+
 ## Unknown cases and the AI safety net (2026-12-14)
 
 Problem found: when a case matched no rule, the engine answered GREEN. Complaints outside the 19 known symptoms (red eye, leg swelling, weight loss) were dropped before the rules saw them, so "not recognised" looked like "fine".

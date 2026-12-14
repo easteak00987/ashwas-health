@@ -8,7 +8,7 @@ import { RulesFooter } from "@/components/doctor/RulesFooter";
 import { useStatus } from "@/lib/status";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { CaseDetail } from "@/components/doctor/CaseDetail";
-import { Signals } from "@/components/doctor/Signals";
+import { Signals, signalCount, type SignalData } from "@/components/doctor/Signals";
 import { SignIn, useMe } from "@/components/SignIn";
 import { AccountPanel, CardSkeleton, Loading } from "@/components/ui";
 import { api, type AuditRow, type CaseRow, type KaPatientRow, type Verdict } from "@/lib/api";
@@ -55,6 +55,15 @@ export default function DoctorPage() {
     const t = setInterval(load, 3000);
     return () => clearInterval(t);
   }, [load, ready]);
+
+  const [signals, setSignals] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    const check = () => api<SignalData>("/signals").then((d) => setSignals(signalCount(d)), () => {});
+    check();
+    const t = setInterval(check, 60000);
+    return () => clearInterval(t);
+  }, [ready]);
 
   function toast(text: string, ok?: boolean) {
     const id = Date.now() + Math.random();
@@ -122,7 +131,7 @@ export default function DoctorPage() {
           <div role="tablist" aria-label="Dashboard" className="flex flex-wrap gap-1 rounded-[12px] bg-primary-soft/60 p-1 text-sm">
             {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="whitespace-nowrap rounded-[9px] px-3 py-1.5 aria-selected:bg-white aria-selected:font-medium aria-selected:shadow-sm">
-                {TAB_LABEL[t]}{t === "queue" && pendingCount ? ` (${pendingCount})` : ""}
+                {TAB_LABEL[t]}{t === "queue" && pendingCount ? ` (${pendingCount})` : ""}{t === "signals" && signals ? ` (${signals})` : ""}
               </button>
             ))}
           </div>

@@ -1,4 +1,4 @@
-# DEMO PLACEHOLDER: every clinical number in this file must be verified by a qualified doctor
+# NOT YET CLINICALLY VERIFIED: every clinical number in this file must be verified by a qualified doctor
 # against Bangladesh national guidelines and WHO IMCI before any real use.
 #
 # Each rule: id, description, condition, verdict (RED|AMBER), message_key, source.
@@ -145,7 +145,7 @@
   condition: {fact: dose_issue_count, gte: 1}
   verdict: AMBER
   message_key: dose_issue
-  source: "Ashwas dose table (demo, see doses.yaml)"
+  source: "Ashwas dose table (see doses.yaml; awaiting doctor sign-off)"
 - id: AMBER_UNKNOWN_DRUG
   source_passage: null
   description: A planned medicine could not be matched to the drug database
@@ -166,7 +166,7 @@
   condition: {fact: interaction_count, gte: 1}
   verdict: AMBER
   message_key: interaction
-  source: "Ashwas interaction table (demo, see interactions.yaml)"
+  source: "Ashwas interaction table (see interactions.yaml; awaiting doctor sign-off)"
 - id: AMBER_PREGNANCY
   source_passage: null
   description: Patient is pregnant
@@ -224,7 +224,7 @@
   message_key: not_improving
   source: "WHO IMCI follow-up: not improving = reassess"
 
-# Added in review: vital-sign checks on the case itself (demo placeholders, mirror vitals_rules.yaml).
+# Added in review: vital-sign checks on the case itself (awaiting doctor sign-off, mirror vitals_rules.yaml).
 - id: RED_LOW_SUGAR
   source_passage: null
   description: Blood sugar below 4 mmol/L in the case

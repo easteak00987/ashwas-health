@@ -1,15 +1,16 @@
 """MBBS doctor actions on AMBER cases: approve, edit and approve, or escalate to RED; and the review fee."""
 import re
 import secrets
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, clock
 from app.ai.schema import Extraction
 from app.applink.client import client
 from app.conversation.check import KA_PROMPT, send_red
-from app.db.models import Case, Charge, ReviewAction, User, VillageDoctor
+from app.db.models import Alert, Case, Charge, ReviewAction, User, VillageDoctor
 from app.rules import engine
 
 REVIEW_FEE_BDT = "10.00"  # Applink amounts are strings
@@ -110,3 +111,21 @@ def escalate(s: Session, case_id: int, doctor_id: int) -> Case:
     x = Extraction.model_validate(case.extraction or {})
     send_red(s, case, vd, engine.Result("RED", [], [], ["Escalated by doctor"]), x)
     return case
+
+
+REVIEW_DUE = timedelta(minutes=30)  # the time the village doctor is told to expect
+
+
+def remind_overdue(s: Session) -> None:
+    """An AMBER case nobody reviewed in 30 minutes: the village doctor is told once, with the danger signs that
+    mean refer now, instead of waiting in silence. It stays in the queue; the dashboard shows how long it waited."""
+    late = s.scalars(select(Case).where(Case.status == "amber_pending", Case.created_at <= clock.now() - REVIEW_DUE)).all()
+    for case in late:
+        if s.scalar(select(Alert.id).where(Alert.case_id == case.id, Alert.level == "OVERDUE")):
+            continue
+        vd = s.get(VillageDoctor, case.village_doctor_id)
+        text = (f"Ashwas {case.code}: daktar review e deri hocche. Shash kosto, khete na para, "
+                f"khichuni ba oggan hole opekkha na kore UHC te pathan. Ambulance 999.")
+        client(s).send_sms(vd.phone, text, case_id=case.id)
+        s.add(Alert(case_id=case.id, level="OVERDUE", to_phone=vd.phone, text=text, created_at=clock.now()))
+        audit.log(s, "alert", f"review overdue for case {case.code}", case_id=case.id)

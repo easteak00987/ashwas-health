@@ -24,11 +24,35 @@ PHONE = r"01[3-9]\d{8}"
 DOSE_TIMES = {1: [9], 2: [9, 21], 3: [8, 14, 21], 4: [8, 12, 16, 21]}
 MISSED_AFTER = timedelta(hours=6)
 CHECKIN_MENU = "1 bhalo 2 kharap 3 kheyechi"
-SYMPTOM_MENU = "Ki kharap lagche? 1 matha ghora 2 buke betha 3 jor 4 shash kosto 5 onno"
-SYMPTOM_BY_DIGIT = {"1": "dizziness", "2": "chest_pain", "3": "fever", "4": "breathless", "5": "other"}
-DANGER = {"chest_pain", "breathless"}
+# NOT YET CLINICALLY VERIFIED: the questions and which answers count as danger must be checked by a doctor before real use.
+# Each menu: (question, [(words shown, category)]). Categories in DANGER send the RED referral at once.
+MENUS = {
+    "unwell": ("Ki kharap lagche?", [("matha ghora", "dizziness"), ("buke betha", "chest_pain"), ("jor", "fever"),
+                                     ("shash kosto", "breathless"), ("onno", "other")]),
+    "bp": ("Aj kemon achen?", [("bhalo", "fine"), ("matha betha/ghora", "dizziness"), ("buke betha", "chest_pain"),
+                               ("shash kosto", "breathless"), ("hat-pa obosh/kotha jorano", "stroke_sign")]),
+    "sugar": ("Aj kemon achen?", [("bhalo", "fine"), ("khub pipasa/proshrab", "thirst"), ("ghame/kapuni", "shaky"),
+                                  ("oggan bhab", "confused")]),
+    "fever": ("Aj kemon achen?", [("jor komeche", "fine"), ("jor ache", "fever"), ("shash kosto", "breathless"),
+                                  ("khete/pan korte parche na", "cant_drink"), ("khichuni", "convulsion")]),
+}
+DANGER = {"chest_pain", "breathless", "stroke_sign", "confused", "cant_drink", "convulsion"}
 SYMPTOM_WORDS = {"dizziness": "matha ghora", "chest_pain": "buke betha", "fever": "jor", "breathless": "shash kosto",
-                 "unwell": "kharap lagche", "other": "onno somossa"}
+                 "unwell": "kharap lagche", "other": "onno somossa", "stroke_sign": "hat-pa obosh/kotha jorano",
+                 "thirst": "khub pipasa/proshrab", "shaky": "ghame/kapuni", "confused": "oggan bhab",
+                 "cant_drink": "khete/pan korte parche na", "convulsion": "khichuni"}
+# Which daily question a medicine leads to; the first condition found in this order wins.
+CONDITION_DRUGS = {"bp": {"amlodipine", "losartan", "atenolol", "bisoprolol", "hydrochlorothiazide", "enalapril"},
+                   "sugar": {"metformin", "gliclazide", "glimepiride", "insulin"},
+                   "fever": {"paracetamol", "amoxicillin", "azithromycin", "cefixime", "ciprofloxacin", "metronidazole"}}
+HELP_SMS = ("Ashwas: 3=oshudh kheyechi 1=bhalo 2=kharap. Reading: BP 140/90, SUGAR 7.5, OXY 95, JOR 101. "
+            "OSHUDH=oshudher talika. STOP=bondho. Jorure 999")
+READING_PATTERNS = [  # (kind, pattern); a reading sent by SMS is checked by the vitals rules
+    ("bp", r"(?:bp\s*)?(\d{2,3})\s*/\s*(\d{2,3})"),
+    ("sugar", r"(?:sugar|suger|glucose|sug)\s*(\d{1,2}(?:\.\d)?)"),
+    ("spo2", r"(?:oxy|oxygen|spo2|o2)\s*(\d{2,3})%?"),
+    ("temp", r"(?:jor|temp|tap)\s*(\d{2,3}(?:\.\d)?)\s*f?"),
+]
 
 
 # ---------- enrolment (village doctor + patient OTP) ----------
@@ -152,10 +176,13 @@ def claim(s: Session, sc: Schedule, now: datetime) -> bool:
 
 
 def tick(s: Session) -> None:
-    """Send due reminders, mark missed doses, raise alerts, send Friday summaries. Called every minute and on demo time jumps."""
+    """Send due reminders, mark missed doses, raise alerts, send Friday summaries. Called every minute and on sandbox time jumps."""
     now = clock.now()
     api = client(s)
     followup.tick(s, now)
+    from app.review.service import remind_overdue  # review imports the conversation package, which imports this module
+
+    remind_overdue(s)
     due = s.scalars(select(Schedule).where(Schedule.status == "pending", Schedule.due_at <= now)
                     .order_by(Schedule.due_at)).all()
     latest = {}
@@ -163,14 +190,15 @@ def tick(s: Session) -> None:
         latest[(sc.patient_id, sc.item_id)] = sc
     for sc in due:
         if latest[(sc.patient_id, sc.item_id)] is not sc:
-            sc.status = "skipped"  # the demo clock jumped past it: remind only the most recent dose
+            sc.status = "skipped"  # the sandbox clock jumped past it: remind only the most recent dose
             continue
         if not claim(s, sc, now):
             continue  # another tick already sent this dose
         p, it = s.get(Patient, sc.patient_id), s.get(PrescriptionItem, sc.item_id)
         api.send_sms(p.phone, f"Kemon achen? Oshudh: {item_label(it, dose_only=True)}. {CHECKIN_MENU}", flash=True)
 
-    for sc in s.scalars(select(Schedule).where(Schedule.status == "sent", Schedule.sent_at <= now - MISSED_AFTER)).all():
+    quiet = not 8 <= now.hour < 22  # a missed night dose is marked (and the family told) at 8 am, not at 3 am
+    for sc in [] if quiet else s.scalars(select(Schedule).where(Schedule.status == "sent", Schedule.sent_at <= now - MISSED_AFTER)).all():
         sc.status = "missed"
         s.flush()
         check_missed(s, s.get(Patient, sc.patient_id), now)
@@ -237,6 +265,10 @@ def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
         pending = s.scalar(select(Consent.id).where(Consent.patient_id == p.id, Consent.status == "pending"))
         if pending and re.fullmatch(r"\d{4,8}", text.strip()):  # mock OTPs are 4 digits, Applink's 6
             verify_consent(s, p, text.strip())
+        elif p.enrolled and text.strip().upper() in {"MENU", "HELP"}:
+            client(s).send_sms(p.phone, HELP_SMS)
+        elif p.enrolled and text.strip().upper() in {"OSHUDH", "OUSHUDH", "OSUDH"}:
+            client(s).send_sms(p.phone, my_medicines(s, p))
         elif p.enrolled:
             reply = answer(s, p, text, f"sms-{phone}")
             client(s).send_sms(p.phone, reply)
@@ -255,20 +287,41 @@ def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
     return False
 
 
+def menu_text(name: str) -> str:
+    question, options = MENUS[name]
+    return question + " " + " ".join(f"{i} {words}" for i, (words, _) in enumerate(options, 1))
+
+
+def condition_of(s: Session, p: Patient) -> str | None:
+    rx = active_prescription(s, p)
+    generics = {it.generic.lower() for it in items_of(s, rx)} if rx else set()
+    return next((c for c, drugs in CONDITION_DRUGS.items() if generics & drugs), None)
+
+
+def ask(s: Session, p: Patient, state_key: str, menu: str) -> str:
+    s.merge(UssdSession(id=state_key, phone=p.phone, state="symptom_menu",
+                        data={"menu": menu, "day": clock.now().date().isoformat()}))
+    return menu_text(menu)
+
+
 def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
     """One check-in answer (SMS or USSD). Returns the text to show the patient."""
     t = text.strip()
     state = s.get(UssdSession, state_key)
-    # A reading sent by SMS ("165/100", "BP 150/95", "sugar 7.5") is recorded and checked as a reading,
+    if state and state.state == "symptom_menu" and state.data.get("day") != clock.now().date().isoformat():
+        s.delete(state)  # yesterday's question is not an answer to today's "2"
+        state = None
+    # A reading sent by SMS ("165/100", "BP 150/95", "sugar 7.5", "oxy 92") is recorded and checked as a reading,
     # not read as an unclear check-in (which used to alert the family with "onno somossa").
-    if not (state and state.state == "symptom_menu"):
-        if m := re.fullmatch(r"(?:bp\s*)?(\d{2,3})\s*/\s*(\d{2,3})", t, re.I):
-            return record_vital(s, p, "bp", float(m.group(1)), float(m.group(2)))
-        if m := re.fullmatch(r"(?:sugar|suger|glucose|sug)\s*(\d{1,2}(?:\.\d)?)", t, re.I):
-            return record_vital(s, p, "sugar", float(m.group(1)))
-    if state and state.state == "symptom_menu":
+    if not state:
+        for kind, pattern in READING_PATTERNS:
+            if m := re.fullmatch(pattern, t, re.I):
+                return record_vital(s, p, kind, *(float(g) for g in m.groups()))
+    if state:
         s.delete(state)
-        category = SYMPTOM_BY_DIGIT.get(t) or writer.interpret_checkin(t)[0]
+        options = MENUS[state.data.get("menu", "unwell")][1]
+        category = (options[int(t) - 1][1] if t.isdigit() and 1 <= int(t) <= len(options)
+                    else writer.interpret_checkin(t)[0])
     elif t in {"1", "2", "3"}:
         category = {"1": "fine", "2": "unwell", "3": "taken"}[t]
     else:
@@ -277,17 +330,20 @@ def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
 
     sc = s.scalar(select(Schedule).where(Schedule.patient_id == p.id, Schedule.status.in_(["sent", "missed"]))
                   .order_by(Schedule.due_at.desc()))
+    today = datetime.combine(clock.now().date(), time())
+    first_today = category == "taken" and not s.scalar(select(Checkin.id).where(
+        Checkin.patient_id == p.id, Checkin.category == "taken", Checkin.created_at >= today))
     s.add(Checkin(patient_id=p.id, schedule_id=sc.id if sc else None, answer=t[:160], category=category))
 
     if category == "taken":
         if sc:
             sc.status = "taken"
-        return "Dhonnobad! Oshudh kheyechen, note korlam."
+        condition = first_today and condition_of(s, p)  # one question a day, about this patient's illness
+        return "Dhonnobad! Oshudh kheyechen, note korlam." + (f" {ask(s, p, state_key, condition)}" if condition else "")
     if category == "fine":
         return "Shune bhalo laglo. Bhalo thakun."
     if category == "unwell":
-        s.merge(UssdSession(id=state_key, phone=p.phone, state="symptom_menu", data={}))
-        return SYMPTOM_MENU
+        return ask(s, p, state_key, "unwell")
     if category in DANGER:
         facility = nearest(*vd_place(s, p))
         alert(s, p, "RED", f"Ashwas RED: {p.name} jananen {SYMPTOM_WORDS[category]}. Ekhoni hospital e nin: "
@@ -346,8 +402,7 @@ def handle_ussd(s: Session, session_id: str, phone: str, text: str) -> None:
         if t == "1":
             cont("reading", "1 BP\n2 Sugar")
         elif t == "2":
-            rx = active_prescription(s, p)
-            fin("Apnar oshudh:\n" + "\n".join(item_label(it) for it in items_of(s, rx)) if rx else "Kono oshudh nei.")
+            fin(my_medicines(s, p).replace("; ", "\n").replace(": ", ":\n", 1))
         elif t == "3":
             cont("checkin", "Kemon achen?\n" + CHECKIN_MENU.replace(" 2", "\n2").replace(" 3", "\n3"))
         else:
@@ -377,18 +432,28 @@ def handle_ussd(s: Session, session_id: str, phone: str, text: str) -> None:
         fin("Dhonnobad.")
 
 
+def my_medicines(s: Session, p: Patient) -> str:
+    rx = active_prescription(s, p)
+    return "Apnar oshudh: " + "; ".join(item_label(it) for it in items_of(s, rx)) if rx else "Kono oshudh nei."
+
+
+def reading_label(kind: str, v1: float, v2: float | None = None) -> str:
+    return {"bp": f"BP {engine.fmt(v1)}/{engine.fmt(v2)}", "sugar": f"Sugar {engine.fmt(v1)}",
+            "spo2": f"Oxygen {engine.fmt(v1)}%", "temp": f"Jor {engine.fmt(v1)}F"}[kind]
+
+
 def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None = None) -> str:
     now = clock.now()
+    count = 0
     if kind == "bp":
         high = s.scalars(select(Vital).where(Vital.patient_id == p.id, Vital.kind == "bp",
                                              Vital.created_at >= now - timedelta(days=7))).all()
         count = sum(1 for v in high if v.value1 >= 160 or (v.value2 or 0) >= 100) + (v1 >= 160 or v2 >= 100)
-        result = engine.evaluate_vitals("bp", {"bp_sys": v1, "bp_dia": v2}, count)
-        label = f"BP {engine.fmt(v1)}/{engine.fmt(v2)}"
-    else:
-        result = engine.evaluate_vitals("sugar", {"glucose_mmol": v1})
-        label = f"Sugar {engine.fmt(v1)}"
-    rising = result.verdict == "GREEN" and followup.trend(s, p, kind, v1)
+    facts = {"bp": {"bp_sys": v1, "bp_dia": v2}, "sugar": {"glucose_mmol": v1}, "spo2": {"spo2": v1},
+             "temp": {"temp_f": v1}}[kind]
+    result = engine.evaluate_vitals(kind, facts, count)
+    label = reading_label(kind, v1, v2)
+    rising = result.verdict == "GREEN" and kind in ("bp", "sugar") and followup.trend(s, p, kind, v1)
     s.add(Vital(patient_id=p.id, kind=kind, value1=v1, value2=v2, verdict="AMBER" if rising else result.verdict, created_at=now))
     audit.log(s, "rule", f"{label} for {p.name}: {result.verdict}", {"hits": [h.id for h in result.hits]})
     if result.verdict == "RED":
@@ -398,7 +463,8 @@ def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None 
         return f"{label}: bipod. Ekhoni hospital e jan: {facility_label(facility)}. Ambulance 999."
     if result.verdict == "AMBER":
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {label} beshi. Gramer daktar dekhben.", vd_only=True)
-        return f"{label} note holo. Beshi ache, gramer daktar ke janano holo."
+        return (f"{label} beshi. 5 minit bishram niye abar mepe pathan. Gramer daktar ke janano holo. "
+                f"Daktarer poramorsho: 16263. Jorure 999.")
     if rising:
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {kind} trend barche. Review korun.", vd_only=True)
     return f"{label} note holo. Dhonnobad."
@@ -415,8 +481,7 @@ def send_weekly(s: Session, p: Patient) -> str:
     checkins = s.scalars(select(Checkin).where(Checkin.patient_id == p.id, Checkin.created_at >= week)).all()
     unwell = sorted({c.created_at.strftime("%a") for c in checkins if c.category not in ("taken", "fine")})
     vitals = s.scalars(select(Vital).where(Vital.patient_id == p.id, Vital.created_at >= week)).all()
-    readings = [f"BP {engine.fmt(v.value1)}/{engine.fmt(v.value2)}" if v.kind == "bp" else f"Sugar {engine.fmt(v.value1)}"
-                for v in vitals[-3:]]
+    readings = [reading_label(v.kind, v.value1, v.value2) for v in vitals[-3:]]
     rx = active_prescription(s, p)
     meds = [it.brand or it.generic for it in items_of(s, rx)] if rx else []
     text, source = writer.weekly_summary(p.name, taken, len(scheduled), unwell, readings, meds)

@@ -63,10 +63,3 @@ def trend(s, patient, kind, value):
         series.append(mean(daily[day]))
     threshold = float(config.env("TREND_BP_DELTA","10") if kind=="bp" else config.env("TREND_SUGAR_DELTA","2"))
     return rising(series[::-1],threshold)
-
-
-def unusual(counts):
-    baseline = counts[0]
-    for value in counts[1:-1]:
-        baseline = 0.4*value + 0.6*baseline
-    return counts[-1] >= max(3, baseline + 3*(max(1,baseline)**0.5))

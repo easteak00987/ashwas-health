@@ -32,7 +32,7 @@ const AI_DOESNT = [
 
 const PEOPLE = [
   { who: "Village doctor", get: "A guideline check on their plan within a minute, by SMS on any phone, and a safe answer when a case is beyond them.", pays: "Monthly Applink subscription; pricing announced at launch" },
-  { who: "Patient", get: "Daily medicine reminders by Flash SMS and a simple check-in: 1 bhalo, 2 kharap, 3 oshudh kheyechi. BP and sugar by USSD.", pays: "Nothing to install; consent by OTP" },
+  { who: "Patient", get: "Daily medicine reminders by Flash SMS and a simple check-in: 1 bhalo, 2 kharap, 3 oshudh kheyechi. Home readings (BP, sugar, oxygen, temperature) by SMS.", pays: "Nothing to install; consent by OTP" },
   { who: "Son or daughter", get: "An SMS when a parent misses medicine or feels unwell, and a short weekly summary, from Dhaka or abroad.", pays: "Kemon Achen subscription for a parent" },
   { who: "MBBS doctor", get: "A review queue sorted by urgency, with the AI's summary, the rule that fired and the guideline. Approve or edit in seconds.", pays: <>Doctor-reviewed cases are charged <Tk />10 through Applink CaaS</> },
 ];
@@ -40,18 +40,18 @@ const PEOPLE = [
 const APPLINK: [string, React.ReactNode][] = [
   ["SMS", "Cases in, verdicts out, family alerts, weekly summaries"],
   ["Flash SMS", "Medicine reminders that pop up on screen, even on the oldest phones"],
-  ["USSD", "BP and sugar readings, \"my medicines\", daily check-in: menus in plain ASCII"],
+  ["USSD", "A menu for readings, \"my medicines\" and check-in, in plain ASCII. Built and tested; live once Applink assigns our USSD code"],
   ["OTP", "The patient's consent before Kemon Achen starts. Never used as a login"],
   ["Subscription", "Village doctors and families subscribe monthly"],
   ["CaaS", <><Tk />10 for each case a doctor reviews</>],
 ];
 
 const FAQ: [string, React.ReactNode][] = [
-  ["What does it cost?", <>A case a doctor reviews costs the village doctor <Tk />10, charged through Applink and confirmed with a code on their phone. Monthly subscriptions for village doctors and for families: pricing announced at launch. SMS and USSD are charged by the mobile operator as usual. Ashwas&apos;s own fees are always shown and confirmed on the phone first.</>],
+  ["What does it cost?", <>A case a doctor reviews costs the village doctor <Tk />10, charged through Applink and confirmed with a code on their phone. Monthly subscriptions for village doctors and for families: pricing announced at launch. SMS (and USSD, once live) are charged by the mobile operator as usual. Ashwas&apos;s own fees are always shown and confirmed on the phone first.</>],
   ["Who sees my data?", <>The MBBS doctors who review cases, the village doctor who sent the case, and for Kemon Achen only the one family member the patient agreed to. A hospital receiving a referral sees a short summary for 72 hours, without the patient&apos;s or family&apos;s phone numbers. Every look and every action is recorded. Details on the <Link href="/privacy" className="underline underline-offset-2">privacy page</Link>.</>],
   ["How do I stop?", <>Reply <span className="code">STOP</span> to any Kemon Achen SMS. The family can also stop it from the family view. To delete the patient&apos;s records, reply <span className="code">MUCHUN</span> from the patient&apos;s phone.</>],
   ["Does it replace my doctor?", <>No. Ashwas checks a village doctor&apos;s plan against guideline rules and asks a registered MBBS doctor to review the cases that need one. The village doctor stays responsible for the patient, and in an emergency you call 999 or go to the hospital.</>],
-  ["Which phones work?", <>Any phone on the Banglalink network that can send an SMS, including button phones. Check-ins and readings also work by USSD. No app and no internet are needed. The doctor dashboard and family view need a web browser.</>],
+  ["Which phones work?", <>Any phone on the Banglalink network that can send an SMS, including button phones. Check-ins, readings and the medicine list all work by SMS; a USSD menu is ready for when Applink assigns our code. No app and no internet are needed. The doctor dashboard and family view need a web browser.</>],
 ];
 
 function Eyebrow({ children, dark }: { children: React.ReactNode; dark?: boolean }) {

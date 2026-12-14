@@ -83,15 +83,53 @@ def test_danger_answer_is_red(api):
     assert inbox(api, SON)[-1]["text"].startswith("Ashwas RED")
 
 
+def daytime(api):
+    """Missed doses are marked only from 8 am to 10 pm; move the clock into the day if it is night."""
+    from app import clock
+    hour = clock.now().hour
+    if not 8 <= hour < 22:
+        api.post("/demo/advance", json={"hours": (8 - hour) % 24})
+
+
 def test_two_missed_doses_alert_family(api):
     enrol(api)
     api.post("/demo/advance", json={"hours": 24})
     api.post("/demo/advance", json={"hours": 24})  # first reminder unanswered -> missed, second sent
     api.post("/demo/advance", json={"hours": 7})  # second unanswered -> missed: two in a row
+    daytime(api)
     assert "2 bar" in inbox(api, SON)[-1]["text"]
     api.post("/demo/advance", json={"hours": 24})
     api.post("/demo/advance", json={"hours": 7})
+    daytime(api)
     assert "2 din" in inbox(api, VD)[-1]["text"]
+
+
+def test_no_missed_dose_alert_at_night(api):
+    from app import clock
+    enrol(api)
+    api.post("/demo/advance", json={"hours": (10 - clock.now().hour) % 24 or 24})  # 10 am: the 9 am dose is sent
+    api.post("/demo/advance", json={"hours": 24})  # next 10 am: yesterday's dose missed, today's sent
+    api.post("/demo/advance", json={"hours": 16})  # 2 am: today's dose is unanswered too, but it is night
+    assert not any("2 bar" in m["text"] for m in inbox(api, SON))
+    api.post("/demo/advance", json={"hours": 6})  # 8 am
+    assert "2 bar" in inbox(api, SON)[-1]["text"]
+
+
+def test_unreviewed_amber_warns_the_village_doctor_once(api):
+    sms(api, VD, HTN)
+    api.post("/demo/advance", json={"hours": 1})
+    api.post("/demo/advance", json={"hours": 1})
+    warned = [m for m in inbox(api, VD) if "deri hocche" in m["text"]]
+    assert len(warned) == 1 and "999" in warned[0]["text"]
+
+
+def test_unanswered_question_does_not_swallow_the_next_case(api):
+    sms(api, VD, "meye 3 bochor jor 2 din dibo napa syp")  # no weight: Ashwas asks for it
+    assert "?" in inbox(api, VD)[-1]["text"]
+    api.post("/demo/advance", json={"hours": 3})
+    sms(api, VD, "chele 2 bochor khichuni, kichu khete parche na")
+    texts = [m["text"] for m in inbox(api, VD)]
+    assert any("bondho holo" in t for t in texts) and any("999" in t for t in texts[-3:])
 
 
 def test_ussd_readings_and_medicines(api):
@@ -123,3 +161,28 @@ def test_stop_ends_reminders(api):
     before = len(inbox(api, PATIENT))
     api.post("/demo/advance", json={"hours": 48})
     assert len(inbox(api, PATIENT)) == before
+
+
+def test_after_taking_the_medicine_one_question_a_day_about_the_illness(api):
+    enrol(api)  # amlodipine: blood pressure questions
+    api.post("/demo/advance", json={"hours": 24})
+    sms(api, PATIENT, "3")
+    reply = inbox(api, PATIENT)[-1]["text"]
+    assert "kheyechen" in reply and "1 bhalo 2 matha betha/ghora" in reply and len(reply) <= 160
+    sms(api, PATIENT, "5")  # weak arm or slurred speech: stroke sign
+    assert "999" in inbox(api, PATIENT)[-1]["text"] and inbox(api, SON)[-1]["text"].startswith("Ashwas RED")
+    sms(api, PATIENT, "3")  # second dose the same day: no second question
+    assert inbox(api, PATIENT)[-1]["text"] == "Dhonnobad! Oshudh kheyechen, note korlam."
+
+
+def test_sms_commands_and_home_readings(api):
+    enrol(api)
+    sms(api, PATIENT, "oshudh")
+    assert "amlodipine" in inbox(api, PATIENT)[-1]["text"]
+    sms(api, PATIENT, "MENU")
+    assert "OXY 95" in inbox(api, PATIENT)[-1]["text"]
+    sms(api, PATIENT, "jor 103")
+    reply = inbox(api, PATIENT)[-1]["text"]
+    assert "16263" in reply and len(reply) <= 160 and "Jor 103F" in inbox(api, VD)[-1]["text"]
+    sms(api, PATIENT, "oxy 88")
+    assert "hospital" in inbox(api, PATIENT)[-1]["text"] and inbox(api, SON)[-1]["text"].startswith("Ashwas RED")

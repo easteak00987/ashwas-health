@@ -46,7 +46,12 @@
         {"who": "patient", "sms": "{otp}", "note": "Rahima consents by replying with the OTP code."},
         {"who": "vd", "sms": "DISP OK", "note": "The village doctor confirms the medicine was dispensed. Reminders start."},
         {"action": "advance", "hours": 24, "note": "Fast-forward to the next dose: a Flash SMS reminder arrives."},
-        {"who": "patient", "sms": "3", "note": "Rahima: 3 = medicine taken."},
+        {"who": "patient", "sms": "3",
+         "note": "Rahima: 3 = medicine taken. Once a day Ashwas then asks one question that fits her illness (BP medicine: dizziness, chest pain, breathlessness, weakness)."},
+        {"who": "patient", "sms": "1", "note": "1 = bhalo (fine). Nobody is alerted."},
+        {"who": "patient", "sms": "BP 165/100",
+         "note": "Rahima measures her BP at home and texts it. The rules check it and tell her what to do next."},
+        {"who": "patient", "sms": "OSHUDH", "note": "OSHUDH by SMS lists her medicines. MENU lists every command."},
         {"action": "advance", "hours": 24, "note": "Next day's reminder."},
         {"who": "patient", "sms": "2", "note": "Rahima: 2 = feeling unwell. Ashwas asks what is wrong."},
         {"who": "patient", "sms": "1", "note": "1 = dizziness. Karim and the village doctor are alerted."},
@@ -58,6 +63,17 @@
       "steps": [
         {"who": "vd", "sms": "মেয়ে ৪ বছর ১৫ কেজি জ্বর ২ দিন ১০১ দিবো নাপা সিরাপ ৭ মিলি ৩ বার",
          "note": "The same kind of case typed in Bangla script. GREEN."}
+      ]
+    },
+    {
+      "id": "outbreak", "title": "7. Outbreak warning: fever cluster in one union",
+      "steps": [
+        {"who": "vd", "sms": "meye 7 bochor 22kg jor 3 din 103 gaye betha dibo napa syp 10ml 3 bar",
+         "note": "Play this in a new private window, so fever cases from other scenarios do not count. First fever case in Kumarpur."},
+        {"who": "vd", "sms": "purush 24 jor 4 din 102 matha betha gaye betha dibo napa 500",
+         "note": "Second fever case in the same union."},
+        {"who": "vd", "sms": "mohila 31 jor 3 din 103 chokhe betha dibo napa 500",
+         "note": "Third: far above Kumarpur's usual level. Every village doctor in Kumarpur gets a warning SMS, and the Signals tab in Ashwas Doctor shows why. It is a warning to watch for danger signs, not a diagnosis."}
       ]
     }
   ]

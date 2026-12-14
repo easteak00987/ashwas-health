@@ -187,7 +187,9 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
                 Send a case from a button phone and see what Ashwas replies. This is a sandbox: nothing here reaches a real patient. Type an SMS,
                 or play a scenario step by step. AMBER cases
                 land in <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>. Once a patient is
-                enrolled in Kemon Achen, dial <code className="font-mono text-ink">{USSD_CODE}</code> on their phone for readings and medicines.
+                enrolled in Kemon Achen, send <code className="font-mono text-ink">MENU</code>, <code className="font-mono text-ink">BP 150/95</code> or{" "}
+                <code className="font-mono text-ink">OSHUDH</code> from their phone, or try the USSD menu at <code className="font-mono text-ink">{USSD_CODE}</code>{" "}
+                (sandbox only until Applink assigns our code).
               </p>
             </div>
           </div>

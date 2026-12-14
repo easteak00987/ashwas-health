@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit, config
+from app import audit, clock, config, signals
 from app.ai import writer
 from app.ai.extract import extract
 from app.ai.schema import Extraction
@@ -60,9 +60,19 @@ def extraction_text(case: Case) -> str:
     return " , ".join([*case.answers, case.raw_text])
 
 
+CLARIFY_TIMEOUT = timedelta(hours=2)
+
+
 def handle_case_message(s: Session, vd: VillageDoctor, text: str) -> Case:
     open_case = s.scalar(select(Case).where(Case.village_doctor_id == vd.id, Case.status == "clarifying")
                          .order_by(Case.id.desc()))
+    if open_case and open_case.updated_at < clock.now() - CLARIFY_TIMEOUT:
+        # an unanswered question must not swallow the next patient's case as its answer
+        open_case.status, open_case.pending_field = "closed", None
+        audit.log(s, "system", "patient # case closed: clarifying question never answered", case_id=open_case.id)
+        client(s).send_sms(vd.phone, f"Ashwas {open_case.code}: uttor na pawai bondho holo. Ei SMS notun case.",
+                           case_id=open_case.id)
+        open_case = None
     if open_case and open_case.pending_field:
         open_case.answers = [*open_case.answers, label_answer(open_case.pending_field, text)]
         case = open_case
@@ -137,6 +147,7 @@ def process(s: Session, case: Case, vd: VillageDoctor) -> None:
         api.send_sms(vd.phone, reply, case_id=case.id)
         api.send_sms(vd.phone, KA_PROMPT, case_id=case.id)
     save(winfo, case.final_reply or case.draft_reply)
+    signals.notify(s, vd.union)
 
 
 def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x: Extraction) -> writer.WriteInfo:

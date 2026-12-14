@@ -64,7 +64,7 @@ export type KaPatient = {
   family: { name: string; phone: string }[]; medicines: string[]; adherence: { taken: number; due: number };
   week: { date: string; doses: { at: string; status: DoseStatus }[] }[]; now: string;
   checkins: { answer: string; category: string; at: string }[];
-  readings: { kind: "bp" | "sugar"; value1: number; value2: number | null; verdict: Verdict; at: string }[];
+  readings: { kind: "bp" | "sugar" | "spo2" | "temp"; value1: number; value2: number | null; verdict: Verdict; at: string }[];
   alerts: { level: Verdict; text: string; to: string; at: string }[];
   summary: { text: string; at: string } | null;
 };

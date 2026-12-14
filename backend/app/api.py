@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.protected import demo_scope
 from app.db.models import FollowUp
-from app.kemon_achen.followup import unusual
+from app import signals as signals_mod
 from app import audit, auth, clock, config, privacy
 from app.applink.client import client
 from app.ai import llm
@@ -652,28 +652,9 @@ def referral(token: str, request: Request, s: Session = DB):
 
 @router.get("/signals")
 def signals(s: Session = DB, _: User = STAFF):
-    """Anonymised symptom counts per week (this week + 4 before) and per union this week. No patient data."""
-    today = clock.now().date()
-    start = today - timedelta(days=today.weekday()) - timedelta(weeks=4)  # Monday, 4 weeks back
-    rows = s.execute(select(Case.created_at, Case.extraction, VillageDoctor.union)
-                     .join(VillageDoctor, Case.village_doctor_id == VillageDoctor.id)
-                     .where(Case.created_at >= start)).all()
-    weeks = [start + timedelta(weeks=i) for i in range(5)]
-    counts: dict[str, list[int]] = {}
-    unions: dict[str, dict[str, int]] = {}
-    history = {}
-    for created, extraction, union in rows:
-        w = (created.date() - start).days // 7
-        if not 0 <= w < 5:  # the demo clock can move; ignore cases outside the 5-week window
-            continue
-        for name in {sym.get("name") for sym in (extraction or {}).get("symptoms", []) if sym.get("name")}:
-            counts.setdefault(name, [0] * 5)[w] += 1
-            history.setdefault((name,union or "unknown"),[0]*5)[w] += 1
-            if w == 4:
-                unions.setdefault(name, {})[union or "unknown"] = unions.get(name, {}).get(union or "unknown", 0) + 1
-    order = sorted(counts, key=lambda n: (-counts[n][4], -sum(counts[n]), n))
-    return {"weeks": [d.isoformat() for d in weeks],
-            "symptoms": [{"name": n, "counts": counts[n], "unions": unions.get(n, {}), "unusual": [u for u in unions.get(n,{}) if unusual(history[n,u])]} for n in order]}
+    """Anonymised symptom counts for the last 5 windows of 7 days and per union, plus outbreak signals
+    (app/signals.py). No patient data."""
+    return signals_mod.compute(s)
 
 
 def decision(s, case):

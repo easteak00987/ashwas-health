@@ -173,6 +173,11 @@ def test_required_missing():
     ({"glucose_mmol": 3.2}, 0, "RED"),
     ({"glucose_mmol": 18}, 0, "AMBER"),
     ({"glucose_mmol": 7}, 0, "GREEN"),
+    ({"spo2": 88}, 0, "RED"),
+    ({"spo2": 92}, 0, "AMBER"),
+    ({"spo2": 97}, 0, "GREEN"),
+    ({"temp_f": 103.5}, 0, "AMBER"),
+    ({"temp_f": 100}, 0, "GREEN"),
 ])
 def test_vitals(values, count, verdict):
     assert engine.evaluate_vitals("x", values, count).verdict == verdict

@@ -253,7 +253,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
             <ul className="mt-3 grid gap-2">
               {data.readings.slice(0, 4).map((r) => (
                 <li key={r.at} className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-sm">{r.kind === "bp" ? `BP ${r.value1}/${r.value2}` : `Sugar ${r.value1} mmol/L`}</span>
+                  <span className="font-mono text-sm">{r.kind === "bp" ? `BP ${r.value1}/${r.value2}` : r.kind === "spo2" ? `Oxygen ${r.value1}%` : r.kind === "temp" ? `Temperature ${r.value1}°F` : `Sugar ${r.value1} mmol/L`}</span>
                   <span className="flex items-center gap-2">
                     {r.verdict !== "GREEN" && <VerdictBadge verdict={r.verdict} size="sm" label={r.verdict === "RED" ? "Danger" : "High"} />}
                     <span className="text-[13px] text-muted">{when(r.at)}</span>

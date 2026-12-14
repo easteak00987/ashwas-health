@@ -106,6 +106,51 @@ def test_registration_and_unknown_sender(api):
 def test_signals_counts_symptoms_this_week(api):
     sms(api, "01710000001", "purush 35 jor 2 din dibo napa 500 + ace 500")
     data = api.get("/signals").json()
-    assert len(data["weeks"]) == 5
+    assert len(data["windows"]) == 5
     fever = next(x for x in data["symptoms"] if x["name"] == "fever")
     assert fever["counts"][4] >= 1 and sum(fever["unions"].values()) == fever["counts"][4]
+
+
+def test_signals_flag_a_sudden_rise_in_one_union(api):
+    sms(api, "01710000001", "purush 30 jor 2 din dibo napa 500")
+    sms(api, "01710000001", "purush 30 jor 2 din dibo napa 500")  # the same SMS again is not a second patient
+    sms(api, "01710000001", "purush 41 jor 2 din dibo napa 500")
+    assert not any("shotorkota" in m["text"] for m in inbox(api, "01710000001"))
+    sms(api, "01710000001", "purush 52 jor 2 din dibo napa 500")
+    warned = [m for m in inbox(api, "01710000001") if "shotorkota" in m["text"]]
+    assert len(warned) == 1 and "3 jon jor er rogi" in warned[0]["text"]
+    sms(api, "01710000001", "purush 60 jor 2 din dibo napa 500")  # still unusual: no second SMS the same week
+    assert sum("shotorkota" in m["text"] for m in inbox(api, "01710000001")) == 1
+    fever = next(x for x in api.get("/signals").json()["symptoms"] if x["name"] == "fever")
+    union, = fever["unusual"]
+    signal = fever["signals"][0]
+    assert signal["union"] == union and signal["recent"]["count"] >= 3
+    assert signal["seasonal"] is None  # no earlier years in a new install: the recent check alone decides
+
+
+def test_signals_ignore_growth_in_users(fresh_db):
+    """More village doctors in a union raise every count; only a bigger share of one symptom is a signal."""
+    from datetime import timedelta
+    from app import clock, signals
+    from app.db.models import Case, VillageDoctor
+    from app.db.session import session
+    with session() as s:
+        vd = VillageDoctor(code="VD-T01", name="T", phone="01710009999", union="Testpur", upazila="X")
+        s.add(vd)
+        s.flush()
+        now = clock.now()
+        def add(days_ago, symptom, n):
+            for i in range(n):
+                s.add(Case(code=f"T{days_ago}{symptom[:2]}{i}", village_doctor_id=vd.id, raw_text=f"{days_ago} {symptom} {i}",
+                           extraction={"symptoms": [{"name": symptom}]}, created_at=now - timedelta(days=days_ago)))
+        for days_ago in (8, 15, 22, 29):  # half fever, half cough, one case each a week
+            add(days_ago, "fever", 1)
+            add(days_ago, "cough", 1)
+        add(1, "fever", 5)  # five times the users, the same mix
+        add(1, "cough", 5)
+        s.flush()
+        assert signals.compute(s)["symptoms"][0]["signals"] == []
+        add(2, "fever", 6)  # now fever is most of the cases
+        s.flush()
+        fever = next(x for x in signals.compute(s)["symptoms"] if x["name"] == "fever")
+        assert fever["unusual"] == ["Testpur"]

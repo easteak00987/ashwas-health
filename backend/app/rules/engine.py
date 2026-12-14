@@ -1,6 +1,6 @@
 """Deterministic rule engine. It, not the AI, decides RED / AMBER / GREEN, doses and corrections.
 
-Every clinical number lives in backend/data/rules/*.yaml and is a DEMO PLACEHOLDER that a qualified
+Every clinical number lives in backend/data/rules/*.yaml and is NOT YET CLINICALLY VERIFIED: a qualified
 doctor must verify against Bangladesh national guidelines and WHO IMCI before any real use.
 """
 import math
@@ -365,6 +365,6 @@ def build_plan(resolved: list[ResolvedDrug], facts: dict, weight: float | None) 
 
 
 def evaluate_vitals(kind: str, values: dict, high_bp_count: int = 0) -> Result:
-    facts = {"bp_sys": None, "bp_dia": None, "glucose_mmol": None, **values, "high_bp_count": high_bp_count}
+    facts = {"bp_sys": None, "bp_dia": None, "glucose_mmol": None, "spo2": None, "temp_f": None, **values, "high_bp_count": high_bp_count}
     hits = run_rules("vitals_rules.yaml", facts)
     return Result(worst(hits), hits, [], [], facts)
