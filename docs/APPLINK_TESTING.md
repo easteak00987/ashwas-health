@@ -17,6 +17,11 @@ launch. Supply these variables in the Render service environment.
 | APPLINK_ALLOWED_IPS | Applink's confirmed inbound callback source IPs |
 | DEMO_TIME_ACCELERATION | false |
 | SITE_URL | Public HTTPS frontend origin if using referral links |
+| APPLINK_OUTBOUND_ONLY | true until Applink confirms its callback IPs, then remove it |
+| DATABASE_URL | The carrier login from .env.carrier, with sslrootcert=/app/supabase-ca.crt |
+| ASHWAS_FIELD_KEY | The key from .env.carrier (never the backup key) |
+| SKIP_MIGRATIONS | true, because the carrier login cannot change tables |
+| EMBEDDED_WORKER | true only if there is no separate worker service |
 
 Fixie's IPs belong in Applink Allowed Host Addresses. Use Applink's own
 callback source IPs in APPLINK_ALLOWED_IPS and verify the server's trusted
@@ -32,6 +37,22 @@ Once configured, check /status, then test a single synthetic SMS from the
 approved SIM. Verify one reply and the carrier result code. Then test OTP and
 subscription notifications on the same approved number. Payment settlement
 requires a separate review and an expressly authorized debit test.
+
+## Activating a test number (E1365)
+
+Applink only delivers SMS to subscribers of AshwasBD. A whitelisted number
+that has never subscribed gets E1365 and its status lookup says UNREGISTERED.
+There are two ways to subscribe it, and both start the Tk 50 monthly
+subscription on that SIM:
+
+1. From the phone: send the keyword ashwashealth to 21213 and accept.
+2. From the web: sign up as a village doctor on /vd. In live mode an
+   unsubscribed number gets Applink's own OTP instead of our sign-in code,
+   and verifying it is the opt-in. Already subscribed numbers keep the
+   normal sign-in code.
+
+Check the status lookup says REGISTERED, then send one SMS. A village
+doctor ends the subscription by texting STOP.
 
 ## Supabase environments
 
