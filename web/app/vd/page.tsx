@@ -76,6 +76,7 @@ export default function VillageDoctorPage() {
       <>
         <AppHeader />
         <SignIn
+          demo="sign in as the demo village doctor with 01710000001. The code fills in by itself."
           village
           allowSignup
           title="Ashwas Check"

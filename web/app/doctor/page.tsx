@@ -105,7 +105,7 @@ export default function DoctorPage() {
     return (
       <>
         <AppHeader />
-        <SignIn title="Ashwas Doctor" intro="Sign in with your mobile number to review AMBER cases. Every action is recorded with your name and BMDC number." allowSignup onDone={refresh} />
+        <SignIn demo="sign in as the demo doctor with 01710000091. No SMS is sent; the code fills in by itself." title="Ashwas Doctor" intro="Sign in with your mobile number to review AMBER cases. Every action is recorded with your name and BMDC number." allowSignup onDone={refresh} />
       </>
     );
   }

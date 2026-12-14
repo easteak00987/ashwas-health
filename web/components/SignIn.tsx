@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post, type Me } from "@/lib/api";
+import { useStatus } from "@/lib/status";
 
 /** The signed-in account: undefined while loading, null when signed out. */
 export function useMe() {
@@ -48,8 +49,8 @@ function useTurnstile() {
 }
 
 /** Phone number, then the 6-digit code sent by SMS. Doctors can also ask for an account here. */
-export function SignIn({ title, intro, allowSignup = false, village = false, onDone }: {
-  title: string; intro: string; allowSignup?: boolean; village?: boolean; onDone: () => void;
+export function SignIn({ title, intro, allowSignup = false, village = false, demo, onDone }: {
+  title: string; intro: string; allowSignup?: boolean; village?: boolean; demo?: string; onDone: () => void;
 }) {
   const [mode, setMode] = useState<Mode>("signin");
   const [phone, setPhone] = useState("");
@@ -59,6 +60,7 @@ export function SignIn({ title, intro, allowSignup = false, village = false, onD
   const [upazila, setUpazila] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const { status } = useStatus();
   const [sandboxCode, setSandboxCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -106,6 +108,9 @@ export function SignIn({ title, intro, allowSignup = false, village = false, onD
     <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
       <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? (village ? "Join Ashwas Check" : "Ask for a doctor account") : title}</h1>
       <p className="mt-2 text-muted">{mode === "signup" ? (village ? "The same as texting REG by SMS. Your account is made once the code proves this is your phone." : "An admin checks your BMDC registration before you can review cases.") : intro}</p>
+      {demo && mode === "signin" && status?.env === "sandbox" && status.applink === "mock" && (
+        <p className="mt-4 rounded-[10px] bg-primary-soft px-3 py-2 text-sm">Demo: {demo}</p>
+      )}
       {!sent ? (
         <form onSubmit={requestCode} className="mt-6 grid gap-4">
           {mode === "signup" && village && (

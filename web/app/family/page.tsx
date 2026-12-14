@@ -60,7 +60,7 @@ export default function FamilyPage() {
     return (
       <>
         <AppHeader />
-        <SignIn title="Kemon Achen" intro="Sign in with the mobile number the village doctor gave as the family contact. You will see only your own relative." onDone={refresh} />
+        <SignIn demo="play scenario 5 on Try it first, then sign in as the son with 01710000003. The code fills in by itself." title="Kemon Achen" intro="Sign in with the mobile number the village doctor gave as the family contact. You will see only your own relative." onDone={refresh} />
       </>
     );
   }
