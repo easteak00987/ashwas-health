@@ -7,7 +7,13 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = ROOT / "backend"
 DATA_DIR = BACKEND_DIR / "data"
 
-load_dotenv(ROOT / ".env")
+profile = os.getenv("ASHWAS_PROFILE")
+if profile:
+    if profile not in ("carrier", "production") or not (ROOT / f".env.{profile}").is_file():
+        raise RuntimeError("Missing or invalid Ashwas profile")
+    load_dotenv(ROOT / f".env.{profile}", interpolate=False)
+else:
+    load_dotenv(ROOT / ".env")
 load_dotenv(ROOT / ".env.privacy", interpolate=False)
 
 
@@ -34,6 +40,9 @@ APPLINK_MODE = env("APPLINK_MODE", "mock")
 APPLINK_BASE_URL = env("APPLINK_BASE_URL", "https://api.applink.com.bd")
 APPLINK_APP_ID = env("APPLINK_APP_ID")
 APPLINK_API_KEY = env("APPLINK_API_KEY")
+APPLINK_PROXY_URL = env("FIXIE_URL")
+APPLINK_TEST_NUMBERS = {part.strip() for part in env("APPLINK_TEST_NUMBERS").split(",") if part.strip()}
+APPLINK_TESTING = env("APPLINK_TESTING").lower() == "true"
 APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS with the keyword in front
 APPLINK_USSD_PUSH_ENABLED = env("APPLINK_USSD_PUSH_ENABLED", "false").lower() == "true"
 # The sandbox gets its own file by default; production must name its database explicitly.
@@ -65,6 +74,10 @@ def production_problems() -> list[str]:
     problems = []
     if APPLINK_MODE != "live":
         problems.append("production runs only with APPLINK_MODE=live (the mock belongs to the sandbox)")
+    if not APPLINK_ALLOWED_IPS:
+        problems.append("APPLINK_ALLOWED_IPS is required for production callbacks")
+    if APPLINK_TESTING:
+        problems.append("Carrier testing must use the isolated sandbox")
     if not DATABASE_URL:
         problems.append("DATABASE_URL is not set")
     if not CLINICAL_RULES_SIGNED_OFF and not ALLOW_UNSIGNED_RULES:
@@ -79,6 +92,12 @@ def live_config_problems() -> list[str]:
     """Why APPLINK_MODE=live cannot start: missing or placeholder credentials are never sent to Applink."""
     if APPLINK_MODE != "live":
         return []
-    return [f"{name} is not set (put the real value in .env)" for name, value in
+    problems = [f"{name} is not set (provide it in the server environment)" for name, value in
             (("APPLINK_APP_ID", APPLINK_APP_ID), ("APPLINK_API_KEY", APPLINK_API_KEY))
             if not value or value.startswith("<") or value.endswith(">")]
+    if APPLINK_TESTING:
+        if not APPLINK_TEST_NUMBERS:
+            problems.append("APPLINK_TEST_NUMBERS must list approved Banglalink test numbers")
+        if not APPLINK_ALLOWED_IPS:
+            problems.append("APPLINK_ALLOWED_IPS must list Applink's callback source addresses")
+    return problems

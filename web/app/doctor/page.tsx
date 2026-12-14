@@ -69,7 +69,7 @@ export default function DoctorPage() {
     }, (e) => setError(String(e)));
   }, []);
 
-  const ready = doctor?.status === "approved" && doctor.role !== "family";
+  const ready = doctor?.status === "approved" && doctor.role === "doctor";
   useEffect(() => {
     if (!ready) return;
     load();
@@ -117,13 +117,16 @@ export default function DoctorPage() {
         <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
           <h1 className="font-display text-[32px] font-bold tracking-tight">Ashwas Doctor</h1>
           <p className="mt-3 text-muted">
-            {doctor.role === "family"
+            {doctor.role === "village"
+              ? "Your village doctor account can submit cases. The review queue is for approved MBBS doctors."
+              : doctor.role === "family"
               ? "This account is for the family view. The review queue is for registered MBBS doctors."
               : doctor.status === "pending"
                 ? "Thanks for signing up. What happens next: an admin checks your BMDC number on the BMDC register, usually within a day. You get an SMS when your account is approved, and then you can review cases here."
                 : "This account cannot review cases. Contact the Ashwas team if you think this is a mistake."}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
+            {doctor.role === "village" && <a href="/vd" className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-5 text-paper">Open my cases</a>}
             {doctor.role === "family" && <a href="/family" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-5 font-medium text-paper">Open family view</a>}
             <button onClick={signOut} className="min-h-11 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm">Sign out</button>
           </div>

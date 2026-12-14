@@ -35,6 +35,13 @@ def charge():
         return c.status, c.external_trx_id, c.amount
 
 
+@pytest.mark.parametrize("prefix", ["tel:+88", "tel:88", "+88", "88", ""])
+def test_carrier_number_formats(prefix):
+    number = prefix + VD
+    assert phone_from(number) == VD
+    assert to_tel(number) == to_tel(VD)
+
+
 def test_addressing_round_trip():
     assert to_tel("01710000001") == "tel:8801710000001"
     assert phone_from(to_tel("01710000001")) == "01710000001"
@@ -165,3 +172,40 @@ def test_production_refuses_to_start_without_its_safeguards(monkeypatch):
     assert "APPLINK_MODE=live" in problems and "not signed off" in problems and "facility list" in problems
     monkeypatch.setattr(config, "ALLOW_UNSIGNED_RULES", True)
     assert "signed off" not in " ".join(config.production_problems())
+def test_limited_production_proxy_and_recipient_guard(monkeypatch):
+    from app import config
+    from app.applink import client as adapter
+
+    calls = []
+
+    class ProxyClient:
+        def __init__(self, **options):
+            assert options["proxy"] == "http://proxy.invalid:80"
+            assert options["trust_env"] is False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def post(self, url, *, json):
+            calls.append((url, json))
+            return adapter.httpx.Response(200, json={"statusCode": "S1000"})
+
+    monkeypatch.setattr(config, "APPLINK_TESTING", True)
+    monkeypatch.setattr(config, "APPLINK_TEST_NUMBERS", {"8801710000001"})
+    monkeypatch.setattr(config, "APPLINK_PROXY_URL", "http://proxy.invalid:80")
+    monkeypatch.setattr(config, "APPLINK_API_KEY", "synthetic-key")
+    monkeypatch.setattr(adapter.httpx, "Client", ProxyClient)
+    monkeypatch.setattr(adapter.audit, "log", lambda *args: None)
+    live = adapter.LiveApplink(None)
+
+    assert not live.send_sms("01710000002", "blocked")
+    assert not live.caas_start("01710000001", "10.00", "test")
+    assert not live.caas_verify("ref", "123456", "01710000001")
+    assert calls == []
+    assert live.send_sms("01710000001", "synthetic reply")
+    assert len(calls) == 1
+    assert calls[0][0].endswith("/sms/send")
+    assert calls[0][1]["destinationAddresses"] == ["tel:8801710000001"]

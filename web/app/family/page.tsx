@@ -46,7 +46,7 @@ export default function FamilyPage() {
   }, [id]);
 
   useEffect(() => {
-    if (!me) return;
+    if (!me || me.role === "village" || me.status !== "approved") return;
     const first = setTimeout(load); // after this render, not inside it
     const t = setInterval(load, 3000);
     return () => {
@@ -60,6 +60,20 @@ export default function FamilyPage() {
       <>
         <AppHeader />
         <SignIn title="Kemon Achen" intro="Sign in with the mobile number the village doctor gave as the family contact. You will see only your own relative." onDone={refresh} />
+      </>
+    );
+  }
+
+  if (me && (me.role === "village" || me.status !== "approved")) {
+    return (
+      <>
+        <AppHeader />
+        <main id="main" className="mx-auto max-w-md px-5 py-16">
+          <h1 className="font-display text-3xl font-bold">Family view</h1>
+          <p className="my-4">Sign in with the registered family contact number to see a relative&apos;s reminders.</p>
+          {me.role === "village" && <Link href="/vd" className="mr-5 underline">Open my cases</Link>}
+          <button onClick={signOut} className="min-h-11 underline">Sign out</button>
+        </main>
       </>
     );
   }

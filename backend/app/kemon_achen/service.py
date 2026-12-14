@@ -10,7 +10,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import audit, clock
+from app import audit, clock, config
 from app.ai import writer
 from app.kemon_achen import followup
 from app.applink.client import client
@@ -57,16 +57,16 @@ READING_PATTERNS = [  # (kind, pattern); a reading sent by SMS is checked by the
 
 # ---------- enrolment (village doctor + patient OTP) ----------
 
-def start_enrolment(s: Session, vd: VillageDoctor, text: str) -> None:
-    """KA <patient no> <family no> [patient name]"""
+def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None = None) -> None:
+    """KA <patient no> <family no> [patient name]. By SMS it is for the latest final case; the web app names the case."""
     api = client(s)
     m = re.match(rf"KA\s+({PHONE})\s+({PHONE})\s*(.*)$", text.strip(), re.I)
     if not m:
         api.send_sms(vd.phone, "Kemon Achen: pathan KA <rogir number> <poribar number> <rogir nam>")
         return
     patient_phone, family_phone, name = m.group(1), m.group(2), m.group(3).strip().title()
-    case = s.scalar(select(Case).where(Case.village_doctor_id == vd.id, Case.status.in_(["green", "approved"]))
-                    .order_by(Case.id.desc()))
+    case = case or s.scalar(select(Case).where(Case.village_doctor_id == vd.id, Case.status.in_(["green", "approved"]))
+                            .order_by(Case.id.desc()))
     if not case or not case.plan:
         api.send_sms(vd.phone, "Kemon Achen: kono final plan nei. Age case pathan, plan final hole KA pathan.")
         return
@@ -101,15 +101,16 @@ def start_enrolment(s: Session, vd: VillageDoctor, text: str) -> None:
     audit.log(s, "system", f"Kemon Achen enrolment started for {p.name} ({patient_phone})",
               {"family": family_phone, "prescription": rx.id}, case.id, actor=vd.name)
     api.send_sms(vd.phone, f"Kemon Achen: {p.name} er phone e OTP gese. Rogi code reply korle chalu hobe. "
-                           f"Oshudh dewar por pathan: DISP OK")
+                           f"Oshudh dewar por pathan: DISP OK", case_id=case.id)
 
 
-def confirm_dispense(s: Session, vd: VillageDoctor, text: str) -> None:
-    """DISP OK, or DISP <names> to keep only the medicines actually given."""
+def confirm_dispense(s: Session, vd: VillageDoctor, text: str, rx: Prescription | None = None) -> None:
+    """DISP OK, or DISP <names> to keep only the medicines actually given.
+    By SMS it is the latest waiting prescription; the web app names it."""
     api = client(s)
-    rx = s.scalar(select(Prescription).join(Patient).where(Patient.village_doctor_id == vd.id,
-                                                           Prescription.status == "pending_dispense")
-                  .order_by(Prescription.id.desc()))
+    rx = rx or s.scalar(select(Prescription).join(Patient).where(Patient.village_doctor_id == vd.id,
+                                                                 Prescription.status == "pending_dispense")
+                        .order_by(Prescription.id.desc()))
     if not rx:
         api.send_sms(vd.phone, "Kemon Achen: dispense korar moto kono prescription nei. Age KA pathan.")
         return
@@ -122,12 +123,12 @@ def confirm_dispense(s: Session, vd: VillageDoctor, text: str) -> None:
                 s.delete(it)
         items = [it for it in items if {it.generic.lower(), (it.brand or "").lower()} & given]
         if not items:
-            api.send_sms(vd.phone, "Kemon Achen: kono oshudh mileni. Pathan DISP OK ba DISP <oshudher nam>.")
+            api.send_sms(vd.phone, "Kemon Achen: kono oshudh mileni. Pathan DISP OK ba DISP <oshudher nam>.", case_id=rx.case_id)
             return
     rx.status = "active"
     audit.log(s, "system", f"dispense confirmed: {', '.join(it.brand or it.generic for it in items)}",
               {"prescription": rx.id}, rx.case_id, actor=vd.name)
-    api.send_sms(vd.phone, "Kemon Achen: prescription record holo: " + "; ".join(item_label(it) for it in items))
+    api.send_sms(vd.phone, "Kemon Achen: prescription record holo: " + "; ".join(item_label(it) for it in items), case_id=rx.case_id)
     maybe_start(s, s.get(Patient, rx.patient_id))
 
 
@@ -143,7 +144,8 @@ def verify_consent(s: Session, p: Patient, code: str) -> None:
     api.send_sms(p.phone, f"Dhonnobad {p.name}. Kemon Achen chalu. Oshudher somoy SMS asbe, uttor din: {CHECKIN_MENU}.")
     for f in family(s, p):
         if not s.scalar(select(Subscription).where(Subscription.phone == f.phone, Subscription.kind == "kemon_achen")):
-            s.add(Subscription(phone=f.phone, kind="kemon_achen"))  # mock: live mode uses the Applink subscription
+            s.add(Subscription(phone=f.phone, kind="kemon_achen",
+                               status="active" if config.APPLINK_MODE == "mock" else "pending"))
         api.send_sms(f.phone, f"Ashwas Kemon Achen: {p.name} er oshudh mone korano shuru holo. Oshudh na khele ba "
                               f"kharap lagle apnake SMS korbo. Soptahe ekbar summary pathabo.")
     maybe_start(s, p)

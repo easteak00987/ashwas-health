@@ -15,7 +15,8 @@ from sqlalchemy import inspect
 from app import config
 from app.db.session import engine
 
-DEST = config.BACKEND_DIR / "backups" / "daily"
+SCHEMA = "ashwas_production" if not config.SANDBOX else ("ashwas_carrier" if config.APPLINK_TESTING else "ashwas")
+DEST = config.BACKEND_DIR / "backups" / ("daily" if SCHEMA == "ashwas" else SCHEMA)
 HEADER = b"ashwas-data-v1"
 
 
@@ -35,14 +36,14 @@ def snapshot():
     with engine.connect() as conn:
         conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         raw = conn.connection.driver_connection
-        if not raw.pgconn.ssl_in_use or conn.exec_driver_sql("select current_schema()").scalar() != "ashwas":
+        if not raw.pgconn.ssl_in_use or conn.exec_driver_sql("select current_schema()").scalar() != SCHEMA:
             raise RuntimeError("Expected private TLS database")
         conn.exec_driver_sql("SET LOCAL row_security = off")
         inspector = inspect(conn)
-        tables = inspector.get_sorted_table_and_fkc_names(schema="ashwas")
+        tables = inspector.get_sorted_table_and_fkc_names(schema=SCHEMA)
         quote = conn.dialect.identifier_preparer.quote_identifier
         buf = io.BytesIO()
-        buf.write(b"BEGIN;\nSET LOCAL search_path = ashwas;\nSET LOCAL DateStyle = 'ISO';\n")
+        buf.write(f"BEGIN;\nSET LOCAL search_path = {SCHEMA};\nSET LOCAL DateStyle = 'ISO';\n".encode())
         counts = {}
         with raw.cursor() as cur:
             for name, cycles in tables:
@@ -52,8 +53,8 @@ def snapshot():
                     if cycles:
                         raise ValueError("Cyclic dependencies")
                     continue
-                table = "ashwas." + quote(name)
-                columns = ", ".join(quote(c["name"]) for c in inspector.get_columns(name, schema="ashwas"))
+                table = SCHEMA + "." + quote(name)
+                columns = ", ".join(quote(c["name"]) for c in inspector.get_columns(name, schema=SCHEMA))
                 target = f"{table} ({columns})"
                 buf.write(f"COPY {target} FROM stdin;\n".encode())
                 with cur.copy(f"COPY {target} TO STDOUT") as stream:
@@ -63,11 +64,11 @@ def snapshot():
                 buf.write(b"\\.\n")
             if not {"users", "patients", "audit_log"} <= counts.keys():
                 raise ValueError("Incomplete schema")
-            cur.execute("SELECT sequencename, last_value FROM pg_sequences WHERE schemaname='ashwas'")
+            cur.execute("SELECT sequencename, last_value FROM pg_sequences WHERE schemaname=%s", (SCHEMA,))
             for name, value in cur.fetchall():
                 if value is not None:
                     seq = quote(name).replace("'", "''")
-                    buf.write(f"SELECT setval('ashwas.{seq}', {int(value)}, true);\n".encode())
+                    buf.write(f"SELECT setval('{SCHEMA}.{seq}', {int(value)}, true);\n".encode())
             buf.write(b"COMMIT;\n")
         return buf.getvalue(), counts
 

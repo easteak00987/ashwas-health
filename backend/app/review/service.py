@@ -103,11 +103,12 @@ def start_fee(s: Session, case: Case, vd: VillageDoctor) -> None:
                  case_id=case.id)
 
 
-def pay(s: Session, vd: VillageDoctor, text: str) -> None:
-    """PAY <otp> from the village doctor: verify against the same reference; never start a second charge."""
+def pay(s: Session, vd: VillageDoctor, text: str, case_id: int | None = None) -> None:
+    """PAY <otp> from the village doctor: verify against the same reference; never start a second charge.
+    By SMS it pays the latest open fee; the web app names the case."""
     api = client(s)
-    charge = s.scalar(select(Charge).where(Charge.phone == vd.phone, Charge.status == "otp_sent")
-                      .order_by(Charge.id.desc()))
+    q = select(Charge).where(Charge.phone == vd.phone, Charge.status == "otp_sent")
+    charge = s.scalar((q.where(Charge.case_id == case_id) if case_id else q).order_by(Charge.id.desc()))
     m = re.search(r"\b(\d{4,8})\b", text)
     if not charge:
         api.send_sms(vd.phone, "Ashwas: kono fee baki nei.")
@@ -117,9 +118,9 @@ def pay(s: Session, vd: VillageDoctor, text: str) -> None:
         if charge.status == "otp_sent":  # the mock settles at once; live waits for the charging notification
             charge.status = "verified"
         audit.log(s, "system", f"review fee OTP accepted ({charge.status})", {"trx": charge.external_trx_id}, charge.case_id)
-        api.send_sms(vd.phone, f"Ashwas: Tk {charge.amount[:-3]} fee grohon holo. Dhonnobad.")
+        api.send_sms(vd.phone, f"Ashwas: Tk {charge.amount[:-3]} fee grohon holo. Dhonnobad.", case_id=charge.case_id)
     else:
-        api.send_sms(vd.phone, "Ashwas: OTP mile nai. Abar pathan: PAY <OTP>")
+        api.send_sms(vd.phone, "Ashwas: OTP mile nai. Abar pathan: PAY <OTP>", case_id=charge.case_id)
 
 
 def settle(s: Session, body: dict) -> None:

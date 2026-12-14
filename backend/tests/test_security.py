@@ -14,7 +14,7 @@ from tests.conftest import SANDBOX_ADMIN, SANDBOX_DOCTOR, sign_in
 
 VD = "01710000001"
 # Exact paths that work without a session. A new route is private unless it is added here on purpose.
-PUBLIC = {"/status", "/r/{token}", "/auth/code", "/auth/signup", "/auth/verify", "/auth/logout",
+PUBLIC = {"/status", "/r/{token}", "/auth/code", "/auth/signup", "/auth/village-signup", "/auth/verify", "/auth/logout",
           "/applink/sms/receive", "/applink/ussd/receive", "/applink/subscription/notify",
           "/applink/caas/charging-notification", "/applink/notify"}
 

@@ -15,7 +15,7 @@ from app.api import demo, router
 from app.db.models import Base, User
 from app.db.protected import demo_scope, cipher
 from hashlib import sha256
-from app.db.session import engine, init_db, session
+from app.db.session import engine, init_db, session, verify_database
 from app.worker import reminder_tick
 
 log = logging.getLogger("ashwas")
@@ -33,6 +33,7 @@ async def lifespan(app: FastAPI):
         warnings.warn("Free Gemini disabled in production. Verify paid data terms before enabling.")
     if problems := config.production_problems():
         raise RuntimeError("APP_ENV=production, but " + "; ".join(problems) + ".")
+    verify_database()
     if config.SANDBOX and engine.dialect.name == "sqlite":
         from app.db.seed import seed
 
@@ -46,7 +47,7 @@ async def lifespan(app: FastAPI):
         raise RuntimeError("the database schema is not current: run `uv run alembic upgrade head` first")
     scheduler = None
     # Production sends reminders from one separate worker (python -m app.worker), never from each API worker.
-    if config.SANDBOX and "pytest" not in sys.modules:  # tests call tick() themselves
+    if config.SANDBOX and not config.APPLINK_TESTING and "pytest" not in sys.modules:  # tests call tick() themselves
         scheduler = BackgroundScheduler()
         scheduler.add_job(reminder_tick, "interval", seconds=60)
         scheduler.start()
@@ -100,8 +101,9 @@ def create_app() -> FastAPI:
         if int(request.headers.get("content-length") or 0) > MAX_BODY:
             response = JSONResponse({"detail": "Request too large."}, status_code=413)
         else:
-            token = request.cookies.get("ashwas_demo") if config.SANDBOX else None
-            new_scope = config.SANDBOX and not token
+            simulate = config.SANDBOX and config.APPLINK_MODE == "mock"
+            token = request.cookies.get("ashwas_demo") if simulate else None
+            new_scope = simulate and not token
             if new_scope:
                 token = secrets.token_urlsafe(32)
             ctx = demo_scope.set(sha256(token.encode()).hexdigest() if token else None)
@@ -122,7 +124,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": "Something went wrong. Please try again."}, status_code=500)
 
     app.include_router(router)
-    if config.SANDBOX:
+    if config.SANDBOX and not config.APPLINK_TESTING:
         app.include_router(demo)
     return app
 

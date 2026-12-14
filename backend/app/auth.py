@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, config
 from app.applink.client import client
-from app.db.models import AuthSession, FamilyContact, LoginCode, Patient, User
+from app.db.models import AuthSession, FamilyContact, LoginCode, Patient, User, VillageDoctor
 from app.db.session import get_db
 
 COOKIE = "ashwas_session"
@@ -92,7 +92,11 @@ def can_sign_in(s: Session, phone: str) -> bool:
     user = s.scalar(select(User).where(User.phone == phone))
     if user:
         return user.status != "rejected"
-    return bool(family_name(s, phone) is not None)
+    return family_name(s, phone) is not None or village_doctor(s, phone) is not None
+
+
+def village_doctor(s: Session, phone: str) -> VillageDoctor | None:
+    return s.scalar(select(VillageDoctor).where(VillageDoctor.phone == phone))
 
 
 def family_name(s: Session, phone: str) -> str | None:
@@ -102,8 +106,9 @@ def family_name(s: Session, phone: str) -> str | None:
     return None if row is None else (row[0] or "")
 
 
-def send_code(s: Session, phone: str) -> str | None:
-    """Sends a sign-in code if the number may sign in. Returns the code (the caller decides whether to show it)."""
+def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str | None:
+    """Sends a sign-in code if the number may sign in, or may register as a village doctor.
+    Returns the code (the caller decides whether to show it)."""
     hour_ago = datetime.now() - timedelta(hours=1)
     recent = s.scalar(select(func.count()).select_from(LoginCode)
                       .where(LoginCode.phone == phone, LoginCode.created_at >= hour_ago))
@@ -113,7 +118,7 @@ def send_code(s: Session, phone: str) -> str | None:
     if everyone >= config.OTP_GLOBAL_PER_HOUR:
         log.error("sign-in code global limit hit", extra={"alert": "otp_global_limit", "per_hour": config.OTP_GLOBAL_PER_HOUR})
         raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.")
-    if not can_sign_in(s, phone):
+    if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
     code = f"{secrets.randbelow(10**6):06d}"
     s.add(LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL))
@@ -151,11 +156,20 @@ def send_change_code(s: Session, phone: str) -> str:
     return code
 
 
-def check_code(s: Session, phone: str, code: str) -> User | None:
+def check_code(s: Session, phone: str, code: str, register: tuple[str, str, str] | None = None) -> User | None:
+    """`register`: (name, union, upazila) from the village doctor sign-up form, used only once the code proves the phone."""
     if not consume_code(s, phone, code):
         return None
     user = s.scalar(select(User).where(User.phone == phone))
-    if not user and (name := family_name(s, phone)) is not None:
+    if not user and register and not village_doctor(s, phone):
+        from app.conversation.sms import register as register_vd
+
+        register_vd(s, phone, "REG", None, form=register)  # the same registration as the REG SMS
+        s.flush()
+    if not user and (vd := village_doctor(s, phone)):
+        user = User(role="village", name=vd.name, phone=phone, status="approved", is_sandbox=config.SANDBOX)
+        s.add(user)
+    elif not user and (name := family_name(s, phone)) is not None:
         user = User(role="family", name=name, phone=phone, status="approved", is_sandbox=config.SANDBOX)
         s.add(user)
     if not user or user.status == "rejected":

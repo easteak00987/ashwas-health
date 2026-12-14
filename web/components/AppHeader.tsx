@@ -6,6 +6,7 @@ import { useStatus } from "@/lib/status";
 
 const NAV = [
   { href: "/doctor", label: "Ashwas Doctor" },
+  { href: "/vd", label: "Village doctor" },
   { href: "/try", label: "Try it" },
   { href: "/family", label: "Family view" },
 ];
@@ -21,13 +22,13 @@ export function AppHeader({ waiting }: { waiting?: number }) {
         <Link href="/" className="font-display text-lg font-bold tracking-tight">
           Ashwas<span lang="bn" className="ml-1.5 font-bangla text-sm font-normal text-muted">আশ্বাস</span>
         </Link>
-        <nav aria-label="App" className="-ml-3 flex gap-1 text-sm">
+        <nav aria-label="App" className="-ml-3 flex max-w-[calc(100%+0.75rem)] gap-1 overflow-x-auto text-sm [scrollbar-width:none]">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={path.startsWith(n.href) ? "page" : undefined}
-              className="rounded-lg px-3 py-1.5 text-muted hover:bg-primary-soft hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium aria-[current=page]:text-ink"
+              className="whitespace-nowrap rounded-lg px-3 py-1.5 text-muted hover:bg-primary-soft hover:text-ink aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium aria-[current=page]:text-ink"
             >
               {n.label}
             </Link>
