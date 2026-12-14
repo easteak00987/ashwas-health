@@ -13,7 +13,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app import audit, config
-from app.db.models import CaseMessage, Charge, Outbox, Subscription
+from app.db.models import Alert, CaseMessage, Charge, Outbox, Subscription
 
 SUCCESS, PENDING = "S1000", "P1003"
 ENC_TEXT, ENC_FLASH, ENC_USSD = "0", "240", "440"
@@ -148,8 +148,16 @@ class LiveApplink:
                                         "encoding": ENC_FLASH if flash else ENC_TEXT})
         if case_id:
             self.s.add(CaseMessage(case_id=case_id, direction="out", text=text))
-        entries = data.get("destinationResponses") or [{}]
-        return data.get("statusCode") == SUCCESS and all(e.get("statusCode", SUCCESS) == SUCCESS for e in entries)
+        entries = data.get("destinationResponses")
+        accepted = data.get("statusCode") == SUCCESS and (entries is None or (
+            isinstance(entries, list) and len(entries) == 1 and isinstance(entries[0], dict)
+            and entries[0].get("statusCode") == SUCCESS))
+        if not accepted and self.s is not None:
+            audit.log(self.s, "system", "applink SMS unconfirmed", {"ok": False}, case_id)
+            if case_id:
+                self.s.add(Alert(case_id=case_id, level="RED" if "RED" in text else "AMBER",
+                                 to_phone="dashboard", text="SMS unconfirmed. Check the case and contact the recipient directly."))
+        return accepted
 
     def ussd_send(self, session_id, to, text, op):
         if op == "mt-init" and not config.APPLINK_USSD_PUSH_ENABLED:

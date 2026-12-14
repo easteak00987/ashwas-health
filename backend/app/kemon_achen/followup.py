@@ -20,8 +20,9 @@ def tick(s, now):
             continue
         contacts = s.scalars(select(FamilyContact.phone).where(FamilyContact.patient_id==patient.id))
         for phone in {patient.phone, *contacts}:
-            client(s).send_sms(phone, f"Kemon Achen: {TESTS[order.kind]} test er shomoy hoyeche. Daktar ke report dekhan.",
-                               case_id=case.id)
+            if not client(s).send_sms(phone, f"Kemon Achen: {TESTS[order.kind]} test er shomoy hoyeche. Daktar ke report dekhan.",
+                                      case_id=case.id):
+                order.state = "failed"
 
 
 def result(s, vd, text):

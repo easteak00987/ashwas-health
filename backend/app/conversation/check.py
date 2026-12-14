@@ -167,8 +167,8 @@ def send_red(s: Session, case: Case, vd: VillageDoctor, result: engine.Result, x
     if case.family_phone:
         family_text = (f"Ashwas: {vd.name} (gramer daktar) rogike ekhoni hospital e pathacchen: "
                        f"{label(facility)}. Ambulance 999. Ref {case.code}.")
-        api.send_sms(case.family_phone, family_text, case_id=case.id)
-        s.add(Alert(case_id=case.id, level="RED", to_phone=case.family_phone, text=family_text))
+        if api.send_sms(case.family_phone, family_text, case_id=case.id):
+            s.add(Alert(case_id=case.id, level="RED", to_phone=case.family_phone, text=family_text))
     audit.log(s, "alert", f"RED referral to {label(facility)}", {"facility": facility and facility["id"],
                                                                    "family": case.family_phone}, case.id)
     return winfo

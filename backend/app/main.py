@@ -47,9 +47,9 @@ async def lifespan(app: FastAPI):
         raise RuntimeError("the database schema is not current: run `uv run alembic upgrade head` first")
     scheduler = None
     # Production sends reminders from one separate worker (python -m app.worker), never from each API worker.
-    if config.SANDBOX and not config.APPLINK_TESTING and "pytest" not in sys.modules:  # tests call tick() themselves
+    if config.SANDBOX and (not config.APPLINK_TESTING or config.EMBEDDED_WORKER) and "pytest" not in sys.modules:  # tests call tick() themselves
         scheduler = BackgroundScheduler()
-        scheduler.add_job(reminder_tick, "interval", seconds=60)
+        scheduler.add_job(reminder_tick, "interval", seconds=60, max_instances=1, coalesce=True)
         scheduler.start()
     yield
     if scheduler:

@@ -63,11 +63,13 @@ def test_review_fee_needs_the_otp(api):
     assert "baki nei" in api.get("/demo/outbox", params={"phone": VD}).json()[-1]["text"]
 
 
-@pytest.mark.parametrize("paid, expected", [("10.00", "settled"), ("5.00", "failed")])
+@pytest.mark.parametrize("paid, expected", [("10.00", "settled"), ("5.00", "failed"), ("11.00", "failed"), ("NaN", "failed")])
 def test_charging_notification_settles_once(api, paid, expected):
     approved_case(api)
     trx = charge()[1]
     body = {"externalTrxId": trx, "statusCode": "S1000", "paidAmount": paid, "statusDetail": "done"}
+    api.post("/applink/caas/charging-notification", json={**body, "statusCode": "PENDING"})
+    assert charge()[0] == "otp_sent"
     api.post("/applink/caas/charging-notification", json=body)
     assert charge()[0] == expected  # paying less than the fee is never treated as paid
     api.post("/applink/caas/charging-notification", json={**body, "statusCode": "E1308"})
@@ -209,3 +211,39 @@ def test_limited_production_proxy_and_recipient_guard(monkeypatch):
     assert len(calls) == 1
     assert calls[0][0].endswith("/sms/send")
     assert calls[0][1]["destinationAddresses"] == ["tel:8801710000001"]
+
+
+def test_callback_before_local_enrollment(fresh_db):
+    from app.applink.subscriptions import synchronize
+    from app.db.models import Subscription
+    phone = "01700000991"
+    with session() as s:
+        synchronize(s, phone, "UNREGISTERED")
+        s.commit()
+    with session() as s:
+        synchronize(s, phone, "UNKNOWN", "village_doctor")
+        row = s.query(Subscription).filter_by(phone=phone).one()
+        assert (row.kind, row.status) == ("village_doctor", "inactive")
+        synchronize(s, phone, "REGISTERED")
+        assert row.status == "active"
+
+
+def test_rejected_login_sms_is_counted_but_unusable(fresh_db, monkeypatch):
+    from app import auth
+    from app.db.models import LoginCode
+    from unittest.mock import Mock
+    gateway = Mock()
+    gateway.send_sms.return_value = False
+    monkeypatch.setattr(auth, "client", lambda s: gateway)
+    phone = "01700000992"
+    with session() as s:
+        assert auth.send_code(s, phone, new_village_doctor=True) is None
+    with session() as s:
+        assert s.query(LoginCode).filter_by(phone=phone).one().used
+
+
+def test_outbound_only_pauses_incoming_callbacks(api, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "APPLINK_OUTBOUND_ONLY", True)
+    for route in ("sms/receive", "subscription/notify", "caas/charging-notification"):
+        assert api.post("/applink/" + route, json={}).status_code == 503

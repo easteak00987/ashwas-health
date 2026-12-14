@@ -10,12 +10,13 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import audit, clock, config
+from app import audit, clock
+from app.applink.subscriptions import enroll
 from app.ai import writer
 from app.kemon_achen import followup
 from app.applink.client import client
 from app.db.models import (ReviewAction, Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
-                           Schedule, Subscription, UssdSession, Vital, VillageDoctor)
+                           Schedule, UssdSession, Vital, VillageDoctor)
 from app.referral.directory import label as facility_label, nearest
 from app.rules import engine
 from app.rules.engine import PlanItem
@@ -57,7 +58,7 @@ READING_PATTERNS = [  # (kind, pattern); a reading sent by SMS is checked by the
 
 # ---------- enrolment (village doctor + patient OTP) ----------
 
-def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None = None) -> None:
+def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None = None) -> bool | None:
     """KA <patient no> <family no> [patient name]. By SMS it is for the latest final case; the web app names the case."""
     api = client(s)
     m = re.match(rf"KA\s+({PHONE})\s+({PHONE})\s*(.*)$", text.strip(), re.I)
@@ -78,6 +79,10 @@ def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None 
         audit.log(s, "system", "Kemon Achen refused: doctor edited the plan", {}, case.id, actor=vd.name)
         return
 
+    otp_ref = api.request_otp(patient_phone)
+    if not otp_ref:
+        api.send_sms(vd.phone, "Ashwas: patient OTP request failed. Enrolment has not started.", case_id=case.id)
+        return False
     p = s.scalar(select(Patient).where(Patient.phone == patient_phone))
     if not p:
         p = Patient(phone=patient_phone)
@@ -97,7 +102,7 @@ def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None 
     for i in [PlanItem(**d) for d in case.plan]:
         s.add(PrescriptionItem(prescription_id=rx.id, generic=i.generic, brand=i.brand, dose_text=dose_text(i),
                                times_per_day=i.times_per_day or 1, days=i.days or 1))
-    s.add(Consent(patient_id=p.id, otp_ref=api.request_otp(patient_phone)))
+    s.add(Consent(patient_id=p.id, otp_ref=otp_ref))
     audit.log(s, "system", f"Kemon Achen enrolment started for {p.name} ({patient_phone})",
               {"family": family_phone, "prescription": rx.id}, case.id, actor=vd.name)
     api.send_sms(vd.phone, f"Kemon Achen: {p.name} er phone e OTP gese. Rogi code reply korle chalu hobe. "
@@ -143,9 +148,7 @@ def verify_consent(s: Session, p: Patient, code: str) -> None:
     audit.log(s, "consent", f"{p.name} gave consent by OTP", {"consent": consent.id})
     api.send_sms(p.phone, f"Dhonnobad {p.name}. Kemon Achen chalu. Oshudher somoy SMS asbe, uttor din: {CHECKIN_MENU}.")
     for f in family(s, p):
-        if not s.scalar(select(Subscription).where(Subscription.phone == f.phone, Subscription.kind == "kemon_achen")):
-            s.add(Subscription(phone=f.phone, kind="kemon_achen",
-                               status="active" if config.APPLINK_MODE == "mock" else "pending"))
+        enroll(s, f.phone, "kemon_achen")
         api.send_sms(f.phone, f"Ashwas Kemon Achen: {p.name} er oshudh mone korano shuru holo. Oshudh na khele ba "
                               f"kharap lagle apnake SMS korbo. Soptahe ekbar summary pathabo.")
     maybe_start(s, p)
@@ -197,7 +200,10 @@ def tick(s: Session) -> None:
         if not claim(s, sc, now):
             continue  # another tick already sent this dose
         p, it = s.get(Patient, sc.patient_id), s.get(PrescriptionItem, sc.item_id)
-        api.send_sms(p.phone, f"Kemon achen? Oshudh: {item_label(it, dose_only=True)}. {CHECKIN_MENU}", flash=True)
+        if not api.send_sms(p.phone, f"Kemon achen? Oshudh: {item_label(it, dose_only=True)}. {CHECKIN_MENU}", flash=True):
+            sc.status, sc.sent_at = "failed", None
+            s.add(Alert(patient_id=p.id, level="AMBER", to_phone="dashboard",
+                        text="Reminder SMS unconfirmed. Check delivery before contacting the patient."))
 
     quiet = not 8 <= now.hour < 22  # a missed night dose is marked (and the family told) at 8 am, not at 3 am
     for sc in [] if quiet else s.scalars(select(Schedule).where(Schedule.status == "sent", Schedule.sent_at <= now - MISSED_AFTER)).all():
@@ -363,8 +369,12 @@ def alert(s: Session, p: Patient, level: str, text: str, family_only: bool = Fal
     if vd and not family_only:
         phones.append(vd.phone)
     for ph in phones:
-        api.send_sms(ph, text)
-        s.add(Alert(patient_id=p.id, level=level, to_phone=ph, text=text))
+        if api.send_sms(ph, text):
+            s.add(Alert(patient_id=p.id, level=level, to_phone=ph, text=text))
+        else:
+            s.add(Alert(patient_id=p.id, level=level, to_phone="dashboard",
+                        text="Alert SMS unconfirmed. Contact the recipient directly."))
+
     if level == "RED":
         s.add(Alert(patient_id=p.id, level="RED", to_phone="dashboard", text=text))
     audit.log(s, "alert", f"{level} for {p.name}: {text}", {"to": phones})

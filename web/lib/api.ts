@@ -69,7 +69,7 @@ export type KaPatientRow = {
   id: number; name: string; phone: string; enrolled: boolean; age_years: number | null; village_doctor: string | null; family: string[];
   taken: number; due: number; last_checkin: { category: string; at: string } | null; last_alert: { level: Verdict; text: string; at: string } | null;
 };
-export type DoseStatus = "taken" | "missed" | "sent" | "skipped" | "upcoming" | "pending";
+export type DoseStatus = "failed" | "taken" | "missed" | "sent" | "skipped" | "upcoming" | "pending";
 export type KaPatient = {
   patient: { id: number; name: string; phone: string; age_years: number | null; enrolled: boolean };
   family: { name: string; phone: string }[]; medicines: string[]; adherence: { taken: number; due: number };

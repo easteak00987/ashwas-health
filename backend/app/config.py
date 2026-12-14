@@ -43,6 +43,8 @@ APPLINK_API_KEY = env("APPLINK_API_KEY")
 APPLINK_PROXY_URL = env("FIXIE_URL")
 APPLINK_TEST_NUMBERS = {part.strip() for part in env("APPLINK_TEST_NUMBERS").split(",") if part.strip()}
 APPLINK_TESTING = env("APPLINK_TESTING").lower() == "true"
+APPLINK_OUTBOUND_ONLY = env("APPLINK_OUTBOUND_ONLY").lower() == "true"
+EMBEDDED_WORKER = env("EMBEDDED_WORKER").lower() == "true"
 APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS with the keyword in front
 APPLINK_USSD_PUSH_ENABLED = env("APPLINK_USSD_PUSH_ENABLED", "false").lower() == "true"
 # The sandbox gets its own file by default; production must name its database explicitly.
@@ -95,9 +97,11 @@ def live_config_problems() -> list[str]:
     problems = [f"{name} is not set (provide it in the server environment)" for name, value in
             (("APPLINK_APP_ID", APPLINK_APP_ID), ("APPLINK_API_KEY", APPLINK_API_KEY))
             if not value or value.startswith("<") or value.endswith(">")]
+    if APPLINK_OUTBOUND_ONLY and not (APPLINK_TESTING and SANDBOX):
+        problems.append("Outbound-only operation is restricted to carrier testing")
     if APPLINK_TESTING:
         if not APPLINK_TEST_NUMBERS:
             problems.append("APPLINK_TEST_NUMBERS must list approved Banglalink test numbers")
-        if not APPLINK_ALLOWED_IPS:
+        if not APPLINK_ALLOWED_IPS and not APPLINK_OUTBOUND_ONLY:
             problems.append("APPLINK_ALLOWED_IPS must list Applink's callback source addresses")
     return problems

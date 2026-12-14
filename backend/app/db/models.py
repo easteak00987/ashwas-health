@@ -301,6 +301,12 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = created()
 
 
+class InboundReceipt(Base):
+    __tablename__ = "inbound_receipts"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = created()
+
+
 class Outbox(Base):
     """Mock Applink: every message Ashwas sends lands here; the phone simulator reads it."""
     __tablename__ = "outbox"

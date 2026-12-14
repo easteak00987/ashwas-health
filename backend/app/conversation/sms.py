@@ -3,10 +3,11 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import audit, config
+from app import audit
 from app.applink.client import client
 from app.conversation import check
-from app.db.models import Subscription, VillageDoctor
+from app.db.models import VillageDoctor
+from app.applink.subscriptions import enroll
 from app.referral import directory
 
 HELP = "Ashwas: gramer daktar hole pathan REG <nam> <union> <upazila>. Jemon: REG Rafiq Kumarpur Kumarpur"
@@ -60,6 +61,7 @@ def register(s: Session, phone: str, text: str, vd: VillageDoctor | None,
     name, union, upazila = (form[0].split(), form[1], form[2]) if form else directory.split_place(words)
     known = directory.locate(union, upazila) is not None
     if vd:  # registering again updates the place, so a village doctor can correct it
+        enroll(s, phone, "village_doctor")
         vd.union, vd.upazila = union.title(), upazila.title()
         audit.log(s, "system", f"village doctor place updated: {vd.union} {vd.upazila}".strip(), {"code": vd.code})
         api.send_sms(phone, f"Ashwas: apni already registered (ID {vd.code}). Thikana update holo: {vd.union} {vd.upazila}."
@@ -68,8 +70,7 @@ def register(s: Session, phone: str, text: str, vd: VillageDoctor | None,
     n = s.scalar(select(func.count()).select_from(VillageDoctor)) + 1
     vd = VillageDoctor(code=f"VD-{n:03d}", name=" ".join(name).title(), phone=phone, union=union.title(), upazila=upazila.title())
     s.add(vd)
-    s.add(Subscription(phone=phone, kind="village_doctor",
-                       status="active" if config.APPLINK_MODE == "mock" else "pending"))
+    enroll(s, phone, "village_doctor")
     audit.log(s, "system", f"village doctor registered: {vd.name}, {vd.union} {vd.upazila}".strip(), {"code": vd.code})
     api.send_sms(phone, f"Ashwas e shagotom {vd.name}. ID {vd.code}. Case pathan: rogir boyosh, ojon, lokkhon, ki oshudh diben."
                  + ("" if known else NO_PLACE))

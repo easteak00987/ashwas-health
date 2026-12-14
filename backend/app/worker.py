@@ -16,10 +16,12 @@ from app.kemon_achen import service as kemon_achen
 from app.logs import setup_logging
 
 log = logging.getLogger("ashwas.worker")
+last_tick = None
 TICK_LOCK = 4242_0001  # any constant shared by every process that runs ticks
 
 
 def reminder_tick() -> None:
+    global last_tick
     with session() as s:
         if config.DATABASE_URL.startswith("postgresql") and not s.scalar(text(f"select pg_try_advisory_xact_lock({TICK_LOCK})")):
             return  # another process is ticking right now
@@ -29,6 +31,7 @@ def reminder_tick() -> None:
         if config.SANDBOX:
             s.execute(delete(Outbox).where(Outbox.created_at < now - timedelta(days=1)))
         kemon_achen.tick(s)  # commits, which releases the lock
+        last_tick = datetime.now()
 
 
 def main(interval: float = 60) -> None:

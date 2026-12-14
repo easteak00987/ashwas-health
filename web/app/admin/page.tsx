@@ -36,8 +36,8 @@ export default function AdminPage() {
 
   async function run(path: string, body?: unknown) {
     try {
-      await post(path, body);
-      setError("");
+      const result = await post<{ sms_accepted?: boolean }>(path, body);
+      setError(result?.sms_accepted === false ? "Decision saved. SMS notification was not confirmed." : "");
       load();
     } catch (e) {
       setError(String(e).replace(/^Error: \d+: /, ""));
@@ -78,7 +78,7 @@ export default function AdminPage() {
                       <span className="flex flex-wrap justify-end gap-2">
                         {d.status === "closed" ? <span className="text-sm text-muted">Closed by the doctor</span> : <>
                           {d.status !== "approved" && <button onClick={() => decide(d.id, true)} className={BUTTON.primary}>Approve {d.name.split(" ")[0]}</button>}
-                          {d.status !== "rejected" && <ConfirmButton label="Reject" question={`Reject ${d.name}? They get an SMS and cannot sign in.`} confirmLabel="Yes, reject" onConfirm={() => decide(d.id, false)} />}
+                          {d.status !== "rejected" && <ConfirmButton label="Reject" question={`Reject ${d.name}? We will try to notify them by SMS. They cannot sign in.`} confirmLabel="Yes, reject" onConfirm={() => decide(d.id, false)} />}
                         </>}
                       </span>
                     </td>

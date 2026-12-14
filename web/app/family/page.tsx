@@ -17,6 +17,7 @@ const DOSE: Record<DoseStatus, { label: string; cls: string; Icon?: typeof Check
   missed: { label: "No reply", cls: "border-2 border-ink/70 text-ink", Icon: X },
   sent: { label: "Reminder sent", cls: "border-2 border-dashed border-primary text-primary" },
   pending: { label: "Reminder sent", cls: "border-2 border-dashed border-primary text-primary" },
+  failed: { label: "SMS unconfirmed", cls: "border border-ink text-ink", Icon: X },
   skipped: { label: "Not sent", cls: "bg-line text-muted", Icon: Minus },
   upcoming: { label: "Upcoming", cls: "border border-line text-muted" },
 };
@@ -199,7 +200,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           ))}
         </ol>
         <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-muted" aria-label="Legend">
-          {(["taken", "missed", "sent", "upcoming"] as DoseStatus[]).map((k) => (
+          {(["taken", "missed", "sent", "failed", "upcoming"] as DoseStatus[]).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
               <span className={`size-3.5 rounded-full ${DOSE[k].cls}`} aria-hidden /> {DOSE[k].label}
             </li>

@@ -121,8 +121,12 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
     code = f"{secrets.randbelow(10**6):06d}"
-    s.add(LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL))
-    client(s).send_sms(phone, f"Ashwas sign-in code: {code}. Valid 5 minutes. Never share it.")
+    attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
+    s.add(attempt)
+    if not client(s).send_sms(phone, f"Ashwas sign-in code: {code}. Valid 5 minutes. Never share it."):
+        attempt.used = True  # count failed sends against the rate limit
+        s.commit()
+        return None  # preserve the same public response for unknown accounts
     s.commit()
     return code
 
@@ -150,8 +154,12 @@ def send_change_code(s: Session, phone: str) -> str:
         log.error("sign-in code global limit hit", extra={"alert": "otp_global_limit", "per_hour": config.OTP_GLOBAL_PER_HOUR})
         raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.")
     code = f"{secrets.randbelow(10**6):06d}"
-    s.add(LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL))
-    client(s).send_sms(phone, f"Ashwas: code to confirm this as your new number: {code}. Valid 5 minutes.")
+    attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
+    s.add(attempt)
+    if not client(s).send_sms(phone, f"Ashwas: code to confirm this as your new number: {code}. Valid 5 minutes."):
+        attempt.used = True  # count failed sends against the rate limit
+        s.commit()
+        raise HTTPException(503, "SMS not confirmed. Please try later.")
     s.commit()
     return code
 

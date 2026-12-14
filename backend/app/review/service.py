@@ -1,12 +1,13 @@
 """MBBS doctor actions on AMBER cases: approve, edit and approve, or escalate to RED; and the review fee."""
 import re
 import secrets
+from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit, clock
+from app import audit, clock, config
 from app.ai.schema import Extraction
 from app.applink.client import client
 from app.conversation.check import KA_PROMPT, send_red
@@ -88,6 +89,8 @@ def answer(s: Session, vd: VillageDoctor, text: str) -> bool:
 
 def start_fee(s: Session, case: Case, vd: VillageDoctor) -> None:
     """Applink CaaS is two calls: this one only sends the village doctor an OTP; PAY <otp> completes it."""
+    if config.APPLINK_TESTING:
+        return
     charge = Charge(case_id=case.id, phone=vd.phone, amount=REVIEW_FEE_BDT,
                     external_trx_id=f"ASH{case.code}{secrets.token_hex(8).upper()}")
     s.add(charge)
@@ -107,7 +110,7 @@ def pay(s: Session, vd: VillageDoctor, text: str, case_id: int | None = None) ->
     """PAY <otp> from the village doctor: verify against the same reference; never start a second charge.
     By SMS it pays the latest open fee; the web app names the case."""
     api = client(s)
-    q = select(Charge).where(Charge.phone == vd.phone, Charge.status == "otp_sent")
+    q = select(Charge).where(Charge.phone == vd.phone, Charge.status == "otp_sent").with_for_update()
     charge = s.scalar((q.where(Charge.case_id == case_id) if case_id else q).order_by(Charge.id.desc()))
     m = re.search(r"\b(\d{4,8})\b", text)
     if not charge:
@@ -118,23 +121,33 @@ def pay(s: Session, vd: VillageDoctor, text: str, case_id: int | None = None) ->
         if charge.status == "otp_sent":  # the mock settles at once; live waits for the charging notification
             charge.status = "verified"
         audit.log(s, "system", f"review fee OTP accepted ({charge.status})", {"trx": charge.external_trx_id}, charge.case_id)
-        api.send_sms(vd.phone, f"Ashwas: Tk {charge.amount[:-3]} fee grohon holo. Dhonnobad.", case_id=charge.case_id)
+        message = (f"Ashwas: Tk {charge.amount[:-3]} fee grohon holo. Dhonnobad." if charge.status == "settled"
+                   else "Ashwas: OTP verified. Payment confirmation pending.")
+        api.send_sms(vd.phone, message, case_id=charge.case_id)
     else:
         api.send_sms(vd.phone, "Ashwas: OTP mile nai. Abar pathan: PAY <OTP>", case_id=charge.case_id)
 
 
 def settle(s: Session, body: dict) -> None:
     """Applink charging notification: the only thing that marks a charge paid."""
-    charge = s.scalar(select(Charge).where(Charge.external_trx_id == str(body.get("externalTrxId", ""))))
+    charge = s.scalar(select(Charge).where(Charge.external_trx_id == str(body.get("externalTrxId", ""))).with_for_update())
     if not charge or charge.status in ("settled", "failed"):
         return  # unknown or already settled: duplicates are expected
+    code = str(body.get("statusCode") or "")
+    if code != "S1000" and not re.fullmatch(r"E[0-9]{4}", code):
+        return  # pending or malformed callbacks cannot settle a transaction
     try:
-        paid = float(str(body.get("paidAmount", "0")))
-    except ValueError:
-        paid = 0.0
-    ok = body.get("statusCode") == "S1000" and paid >= float(charge.amount)
+        paid = Decimal(str(body.get("paidAmount", "0")))
+    except InvalidOperation:
+        paid = Decimal(0)
+    ok = (code == "S1000" and paid.is_finite() and paid == Decimal(charge.amount)
+          and str(body.get("currency", body.get("Currency", "BDT"))).upper() == "BDT")
     charge.status = "settled" if ok else "failed"
-    charge.detail = str(body.get("statusDetail", ""))[:200]
+    charge.detail = code
+    s.flush()
+    message = (f"Ashwas: Tk {charge.amount[:-3]} fee grohon holo. Dhonnobad." if ok
+               else "Ashwas: Payment not confirmed. Please check your balance before trying again.")
+    client(s).send_sms(charge.phone, message, case_id=charge.case_id)
     charge.internal_trx_id = str(body.get("internalTrxId", ""))[:64]
     audit.log(s, "system", f"review fee {charge.status}: {charge.detail}", {"trx": charge.external_trx_id}, charge.case_id)
 

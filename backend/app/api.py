@@ -53,13 +53,12 @@ async def _body(request: Request) -> dict:
         return dict(await request.form())
 
 
-_seen: set[str] = set()  # shortcut: in-memory dedupe of Applink requestIds; use a table once retries matter across restarts
-
-
 def verify_applink(request: Request, b: dict, password: bool = False, app_id: bool = True) -> None:
     """Applink signs nothing, so: source IP allow-list (if configured), our applicationId (MO SMS, USSD and
     subscriber notifications carry it) and, where Applink sends it, our API key as "password". Constant-time
     compares; the values are never logged. The mock (sandbox only) skips this: the phone simulator calls these."""
+    if config.APPLINK_OUTBOUND_ONLY:
+        raise HTTPException(503, "Incoming carrier callbacks are paused")
     key = str(b.pop("password", ""))
     if config.APPLINK_MODE != "live":
         if not config.SANDBOX:
@@ -75,14 +74,22 @@ def verify_applink(request: Request, b: dict, password: bool = False, app_id: bo
         raise HTTPException(401, "unauthorized")
 
 
-def _inbound(b: dict) -> bool:
-    """False means a duplicate delivery: acknowledge it and do nothing."""
-    rid = str(b.get("requestId") or "")
-    if rid and rid in _seen:
-        return False
-    if rid:
-        _seen.add(rid)
-    return True
+def _inbound(s: Session, b: dict, channel: str) -> bool:
+    """An atomic claim, committed or rolled back together with the handler."""
+    from hashlib import sha256
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    from app.db.models import InboundReceipt
+
+    rid = str(b.get("requestId") or "").strip()
+    if not rid:
+        if config.APPLINK_MODE == "live" and channel == "sms":
+            raise HTTPException(400, "Missing SMS requestId")
+        return True
+    digest = sha256(f"{config.APPLINK_APP_ID}|{channel}|{rid}".encode()).hexdigest()
+    insert = pg_insert if s.get_bind().dialect.name == "postgresql" else sqlite_insert
+    claim = insert(InboundReceipt).values(digest=digest).on_conflict_do_nothing()
+    return s.scalar(claim.returning(InboundReceipt.digest)) is not None
 
 
 ACK = {"statusCode": "S1000", "statusDetail": "Success"}
@@ -103,7 +110,7 @@ async def sms_receive(request: Request, s: Session = DB):
         raise HTTPException(400, "need sourceAddress/from and message/text")
     if config.APPLINK_TESTING and not allowed_test_number(phone):
         raise HTTPException(403, "subscriber not enabled for testing")
-    if _inbound(b):
+    if _inbound(s, b, "sms"):
         handle_sms(s, phone, text)
     return ACK
 
@@ -121,7 +128,7 @@ async def ussd_receive(request: Request, s: Session = DB):
     session_id = str(b.get("sessionId") or "")
     if not phone or not session_id:
         raise HTTPException(400, "need sourceAddress/from and sessionId")
-    if _inbound(b):
+    if _inbound(s, b, "ussd"):
         kemon_achen.handle_ussd(s, session_id, phone, str(b.get("message") or b.get("text") or ""))
         s.commit()
     return ACK
@@ -130,12 +137,15 @@ async def ussd_receive(request: Request, s: Session = DB):
 def _subscription_change(s: Session, request: Request, b: dict) -> None:
     """Applink subscriber notification. It carries our API key as "password": checked in constant time, never logged."""
     verify_applink(request, b, password=True)
-    _inbound(b)
+    if not _inbound(s, b, "subscription"):
+        return
     phone, status = phone_from(str(b.get("subscriberId", ""))), str(b.get("status", "")).rstrip(".")
     if config.APPLINK_TESTING and not allowed_test_number(phone):
         raise HTTPException(403, "subscriber not enabled for testing")
-    for sub in s.scalars(select(Subscription).where(Subscription.phone == phone)):
-        sub.status = "active" if status in ("REGISTERED", "TRIAL") else "inactive"
+    if not phone or not status:
+        raise HTTPException(400, "Missing subscriber or status")
+    from app.applink.subscriptions import synchronize
+    synchronize(s, phone, status)
     audit.log(s, "system", f"subscription {status} for {phone}", {"frequency": b.get("frequency")})
 
 
@@ -145,7 +155,6 @@ def _charge_outcome(s: Session, request: Request, b: dict) -> None:
     if config.APPLINK_TESTING:
         raise HTTPException(403, "CaaS not enabled for testing")
     verify_applink(request, b, app_id=False)
-    _inbound(b)
     review.settle(s, b)
 
 
@@ -186,7 +195,11 @@ def status(response: Response, s: Session = DB):
         db = "ok"
     except Exception:
         db, response.status_code = "down", 503
-    return {"database": db, "ai": "live" if llm.available() else "fallback", "ai_free": llm.provider() == "gemini" and config.GEMINI_FREE, "ai_provider": llm.provider(), "ai_model": llm.model(),
+    from app.worker import last_tick
+    return {"database": db, "database_engine": s.get_bind().dialect.name,
+            "callbacks_paused": config.APPLINK_OUTBOUND_ONLY,
+            "last_local_reminder_tick": last_tick.isoformat() if last_tick else None,
+            "ai": "live" if llm.available() else "fallback", "ai_free": llm.provider() == "gemini" and config.GEMINI_FREE, "ai_provider": llm.provider(), "ai_model": llm.model(),
             "applink": config.APPLINK_MODE, "restricted_testing": config.APPLINK_TESTING, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
             "rules_signed_off": config.CLINICAL_RULES_SIGNED_OFF, "now": clock.now().isoformat(timespec="seconds"),
             "time_acceleration": config.SANDBOX and config.DEMO_TIME_ACCELERATION}
@@ -246,6 +259,8 @@ def auth_signup(body: SignupBody, request: Request, s: Session = DB):
     auth.limit(f"code:{client_ip(request)}", 10, 600)
     auth.check_turnstile(body.turnstile, client_ip(request))
     phone = auth.normalize_phone(body.phone)
+    if config.APPLINK_TESTING and not allowed_test_number(phone):
+        return _code_reply(None)
     bmdc = body.bmdc.strip().upper()
     if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{2,19}", bmdc):
         raise HTTPException(400, "Enter the BMDC registration number as printed on your certificate.")
@@ -331,14 +346,14 @@ def admin_decide(user_id: int, body: DecisionBody, s: Session = DB, admin: User 
         raise HTTPException(409, "This account was closed by the doctor.")
     u.status = "approved" if body.approve else "rejected"
     audit.log(s, "system", f"doctor {u.name} (BMDC {u.bmdc}) {u.status}", {"user_id": u.id}, actor=admin.name or "admin")
-    client(s).send_sms(u.phone, f"Ashwas: your doctor account is approved. Sign in at {config.SITE_URL}/doctor to review cases."
+    notified = client(s).send_sms(u.phone, f"Ashwas: your doctor account is approved. Sign in at {config.SITE_URL}/doctor to review cases."
                        if body.approve else "Ashwas: your doctor account was not approved. Reply to the Ashwas team if this is a mistake.")
     if config.SANDBOX:
         for item in s.new:
             if isinstance(item, Outbox) and item.to == u.phone and u.demo_owner:
                 item.demo_owner = u.demo_owner
     s.commit()
-    return {**auth.me(u), "phone": auth.masked(u.phone)}
+    return {**auth.me(u), "phone": auth.masked(u.phone), "sms_accepted": notified}
 
 
 @router.post("/admin/patients/{patient_id}/delete")
@@ -837,8 +852,10 @@ def vd_enrol(case_id: int, body: VdEnrol, s: Session = DB, user: User = VILLAGE)
     p, f = body.patient_phone.strip(), body.family_phone.strip()
     if p == f:
         raise HTTPException(400, "The family number must be different from the patient's.")
-    kemon_achen.start_enrolment(s, vd, f"KA {p} {f} {' '.join(body.patient_name.split())}", case=case)
+    started = kemon_achen.start_enrolment(s, vd, f"KA {p} {f} {' '.join(body.patient_name.split())}", case=case)
     s.commit()
+    if started is False:
+        raise HTTPException(503, "Patient OTP could not be requested. Enrolment has not started.")
     return _vd_case(s, case)
 
 
