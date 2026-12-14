@@ -7,7 +7,7 @@ from app import audit
 from app.applink.client import client
 from app.conversation import check
 from app.db.models import VillageDoctor
-from app.applink.subscriptions import enroll
+from app.applink.subscriptions import enroll, synchronize
 from app.referral import directory
 
 HELP = "Ashwas: gramer daktar hole pathan REG <nam> <union> <upazila>. Jemon: REG Rafiq Kumarpur Kumarpur"
@@ -22,6 +22,14 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
 
     if word == "REG":
         register(s, phone, text, vd)
+    elif vd and word in ("STOP", "UNREG", "BONDHO", "BANDHO"):
+        # Ending the subscription is never read as a case. Records stay; REG starts it again.
+        if client(s).unsubscribe(phone):
+            synchronize(s, phone, "UNREGISTERED")
+            client(s).send_sms(phone, "Ashwas Check bondho holo, ar mashik charge hobe na. Abar chalu korte REG pathan.")
+        else:
+            client(s).send_sms(phone, "Ashwas: bondho kora jayni. Ektu pore abar STOP pathan.")
+        audit.log(s, "sms_in", f"village doctor {vd.code} asked to stop")
     elif vd:
         from app.kemon_achen import service as ka  # Kemon Achen commands from the village doctor
 

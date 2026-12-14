@@ -120,6 +120,13 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
         raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.")
     if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
+    if needs_subscription(s, phone, new_village_doctor):
+        # Applink only texts subscribers. Its OTP is the documented opt-in: verifying it registers the number.
+        ref = client(s).request_otp(phone)
+        s.add(LoginCode(phone=phone, code_hash=APPLINK_REF + ref if ref else "failed",
+                        expires_at=datetime.now() + CODE_TTL, used=not ref))
+        s.commit()
+        return None
     code = f"{secrets.randbelow(10**6):06d}"
     attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
     s.add(attempt)
@@ -131,6 +138,16 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     return code
 
 
+APPLINK_REF = "applink:"
+
+
+def needs_subscription(s: Session, phone: str, new_village_doctor: bool) -> bool:
+    """Live mode: a village doctor whose number is not yet an Applink subscriber signs in with Applink's OTP."""
+    if config.APPLINK_MODE != "live" or not (new_village_doctor or village_doctor(s, phone)):
+        return False
+    return client(s).subscription_status(phone).strip().upper().rstrip(".") not in ("REGISTERED", "TRIAL")
+
+
 def consume_code(s: Session, phone: str, code: str) -> bool:
     """True once for the latest unexpired code sent to this phone; at most MAX_TRIES guesses."""
     row = s.scalar(select(LoginCode).where(LoginCode.phone == phone, LoginCode.used.is_(False),
@@ -138,7 +155,11 @@ def consume_code(s: Session, phone: str, code: str) -> bool:
     if not row or row.attempts >= MAX_TRIES:
         return False
     row.attempts += 1
-    if not hmac.compare_digest(row.code_hash, _hash(code.strip())):
+    if row.code_hash.startswith(APPLINK_REF):
+        ok = client(s).verify_otp(row.code_hash[len(APPLINK_REF):], code)
+    else:
+        ok = hmac.compare_digest(row.code_hash, _hash(code.strip()))
+    if not ok:
         s.commit()
         return False
     row.used = True

@@ -25,6 +25,7 @@ class ApplinkClient(Protocol):
     def request_otp(self, to: str) -> str: ...
     def verify_otp(self, ref: str, code: str) -> bool: ...
     def subscription_status(self, to: str) -> str: ...
+    def unsubscribe(self, to: str) -> bool: ...
     def caas_start(self, to: str, amount: str, trx_id: str) -> str: ...
     def caas_verify(self, ref: str, otp: str, to: str) -> bool: ...
 
@@ -74,6 +75,10 @@ class MockApplink:
         sub = self.s.query(Subscription).filter_by(phone=to).first()
         return "REGISTERED" if sub and sub.status == "active" else "UNREGISTERED"
 
+    def unsubscribe(self, to):
+        audit.log(self.s, "system", f"subscription ended for {to}", {"mock": True})
+        return True
+
     def caas_start(self, to, amount, trx_id):
         """Like Applink: reserve the charge and send the subscriber an OTP; nothing is paid yet."""
         ref, code = f"caas-{random.randint(10**8, 10**9)}", f"{random.randint(1000, 9999)}"
@@ -112,7 +117,7 @@ class LiveApplink:
     def _post(self, path: str, body: dict, ok: str = SUCCESS) -> dict:
         if config.APPLINK_TESTING:
             # Testing approval covers whitelisted numbers. CaaS and USSD need a separate live test.
-            if path not in {"/sms/send", "/otp/request", "/otp/verify",
+            if path not in {"/sms/send", "/otp/request", "/otp/verify", "/subscription/send",
                             "/subscription/getSubscriberChargingInfo"}:
                 return {"statusCode": "TEST_SERVICE_DISABLED"}
             approved = {to_tel(number) for number in config.APPLINK_TEST_NUMBERS}
@@ -172,6 +177,10 @@ class LiveApplink:
 
     def verify_otp(self, ref, code):
         return bool(ref) and self._post("/otp/verify", {"referenceNo": ref, "otp": code.strip()}).get("statusCode") == SUCCESS
+
+    def unsubscribe(self, to):
+        """Opt-out must be as easy as opt-in (Applink consent rules). action is a string."""
+        return self._post("/subscription/send", {"subscriberId": to_tel(to), "action": "0"}).get("statusCode") == SUCCESS
 
     def subscription_status(self, to):
         """REGISTERED / TRIAL are usable; INITIAL, REG_PENDING, UNREGISTERED are not. Applink has no getStatus."""
