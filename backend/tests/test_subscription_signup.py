@@ -1,4 +1,6 @@
-"""Live Applink only texts subscribers: an unsubscribed village doctor signs in with Applink's OTP, which subscribes them."""
+"""Live Applink only texts subscribers. An unsubscribed number is asked to subscribe (Applink texts "reply A")."""
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import auth, config
@@ -12,7 +14,7 @@ NEW_VD = "01710000077"
 
 class FakeLive:
     def __init__(self, status="UNREGISTERED"):
-        self.status, self.sms, self.otp, self.verified, self.stopped = status, [], [], [], []
+        self.status, self.sms, self.otp, self.subscribed, self.stopped = status, [], [], [], []
 
     def __call__(self, s):
         return self
@@ -24,9 +26,9 @@ class FakeLive:
         self.otp.append(to)
         return "213561321321613"
 
-    def verify_otp(self, ref, code):
-        self.verified.append((ref, code))
-        return code == "123564"
+    def subscribe(self, to):
+        self.subscribed.append(to)
+        return "PENDING CONFIRMATION"
 
     def send_sms(self, to, text, flash=False, case_id=None):
         self.sms.append((to, text))
@@ -42,15 +44,29 @@ def live(monkeypatch, fake):
     monkeypatch.setattr(auth, "client", fake)
 
 
-def test_unsubscribed_village_doctor_gets_applink_otp_not_an_sms(fresh_db, monkeypatch):
+def test_unsubscribed_village_doctor_is_asked_to_reply_a(fresh_db, monkeypatch):
     fake = FakeLive()
     live(monkeypatch, fake)
     with session() as s:
-        assert auth.send_code(s, NEW_VD, new_village_doctor=True) is None  # the code is never ours to show
-        assert fake.otp == [NEW_VD] and fake.sms == []
+        with pytest.raises(HTTPException) as e:
+            auth.send_code(s, NEW_VD, new_village_doctor=True)
+        assert e.value.status_code == 409 and "reply A" in e.value.detail
+        assert fake.subscribed == [NEW_VD] and fake.sms == [] and fake.otp == []  # Applink's OTP opt-in is off
         assert not auth.consume_code(s, NEW_VD, "000000")
-        assert auth.consume_code(s, NEW_VD, "123564")
-    assert fake.verified[-1] == ("213561321321613", "123564")
+
+
+def test_enroll_asks_applink_to_subscribe_only_when_needed(fresh_db, monkeypatch):
+    from app.applink import subscriptions
+
+    for status, asked in (("UNREGISTERED", True), ("REGISTERED", False)):
+        fake = FakeLive(status)
+        monkeypatch.setattr(config, "APPLINK_MODE", "live")
+        monkeypatch.setattr(subscriptions, "client", fake)
+        with session() as s:
+            assert subscriptions.enroll(s, NEW_VD, "village_doctor") is (not asked)
+            assert fake.subscribed == ([NEW_VD] if asked else [])
+            assert s.query(Subscription).filter_by(phone=NEW_VD).one().status == ("pending" if asked else "active")
+            s.rollback()
 
 
 def test_subscribed_village_doctor_and_doctors_keep_the_sms_code(fresh_db, monkeypatch):

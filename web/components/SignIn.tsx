@@ -115,7 +115,7 @@ export function SignIn({ title, intro, allowSignup = false, village = false, onD
                 <label className="text-sm font-medium">Union<input required minLength={2} maxLength={60} value={union} onChange={(e) => setUnion(e.target.value)} className={field} /></label>
                 <label className="text-sm font-medium">Upazila<input required minLength={2} maxLength={60} value={upazila} onChange={(e) => setUpazila(e.target.value)} className={field} /></label>
               </div>
-              <p className="text-sm text-muted">Ashwas Check is a Banglalink subscription of Tk 50 a month on this number, billed through Applink. A case an MBBS doctor reviews costs Tk 10. Verifying the code starts the subscription; text STOP to end it.</p>
+              <p className="text-sm text-muted">Ashwas Check is a Banglalink subscription of Tk 50 a month plus VAT on this number, billed through Applink. A case an MBBS doctor reviews costs Tk 10. Banglalink texts you first, and nothing is charged until you reply A to 21213. Text STOP to end it.</p>
             </>
           )}
           {mode === "signup" && !village && (

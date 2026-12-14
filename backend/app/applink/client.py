@@ -26,6 +26,7 @@ class ApplinkClient(Protocol):
     def verify_otp(self, ref: str, code: str) -> bool: ...
     def subscription_status(self, to: str) -> str: ...
     def unsubscribe(self, to: str) -> bool: ...
+    def subscribe(self, to: str) -> str: ...
     def caas_start(self, to: str, amount: str, trx_id: str) -> str: ...
     def caas_verify(self, ref: str, otp: str, to: str) -> bool: ...
 
@@ -78,6 +79,9 @@ class MockApplink:
     def unsubscribe(self, to):
         audit.log(self.s, "system", f"subscription ended for {to}", {"mock": True})
         return True
+
+    def subscribe(self, to):
+        return "REGISTERED"
 
     def caas_start(self, to, amount, trx_id):
         """Like Applink: reserve the charge and send the subscriber an OTP; nothing is paid yet."""
@@ -181,6 +185,12 @@ class LiveApplink:
     def unsubscribe(self, to):
         """Opt-out must be as easy as opt-in (Applink consent rules). action is a string."""
         return self._post("/subscription/send", {"subscriberId": to_tel(to), "action": "0"}).get("statusCode") == SUCCESS
+
+    def subscribe(self, to):
+        """Ask Applink to start the subscription. Applink then texts the user to confirm (reply A to the
+        shortcode) and charges them; until then the answer is E1338 "PENDING CONFIRMATION"."""
+        data = self._post("/subscription/send", {"subscriberId": to_tel(to), "action": "1"})
+        return str(data.get("subscriptionStatus") or "")
 
     def subscription_status(self, to):
         """REGISTERED / TRIAL are usable; INITIAL, REG_PENDING, UNREGISTERED are not. Applink has no getStatus."""

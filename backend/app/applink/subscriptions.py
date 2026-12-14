@@ -1,4 +1,5 @@
-"""Keep portal notifications and local enrollment consistent without initiating a charge."""
+"""Keep portal notifications and local enrollment consistent. Starting a subscription only asks Applink;
+the user confirms on their phone (reply A) before anything is charged."""
 from sqlalchemy import select
 from app import config
 from app.applink.client import client
@@ -14,7 +15,9 @@ def synchronize(s, phone, status, kind=None):
         s.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
     rows = list(s.scalars(select(Subscription).where(Subscription.phone == phone).with_for_update()))
     state = {"REGISTERED": "active", "TRIAL": "active", "UNREGISTERED": "inactive",
-             "SUSPENDED": "inactive", "REG_PENDING": "pending", "INITIAL": "pending"}.get(status)
+             "SUSPENDED": "inactive", "REG_PENDING": "pending", "INITIAL": "pending",
+             "PENDING CONFIRMATION": "pending", "INITIAL CHARGING PENDING": "pending",
+             }.get(str(status).strip().upper().rstrip("."))
     if not rows:
         rows.append(Subscription(phone=phone, kind=kind or "carrier", status=state or "pending"))
         s.add(rows[0])
@@ -30,6 +33,18 @@ def synchronize(s, phone, status, kind=None):
             row.status = state
 
 
+USABLE = ("REGISTERED", "TRIAL")
+
+
+def usable(status):
+    return str(status).strip().upper().rstrip(".") in USABLE
+
+
 def enroll(s, phone, kind):
-    status = client(s).subscription_status(phone) if config.APPLINK_MODE == "live" else "REGISTERED"
+    """Live: a number that is not yet a subscriber is asked to confirm (Applink texts "reply A")."""
+    api = client(s)
+    status = api.subscription_status(phone) if config.APPLINK_MODE == "live" else "REGISTERED"
+    if not usable(status):
+        status = api.subscribe(phone) or status
     synchronize(s, phone, status, kind)
+    return usable(status)

@@ -121,12 +121,13 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
     if needs_subscription(s, phone, new_village_doctor):
-        # Applink only texts subscribers. Its OTP is the documented opt-in: verifying it registers the number.
-        ref = client(s).request_otp(phone)
-        s.add(LoginCode(phone=phone, code_hash=APPLINK_REF + ref if ref else "failed",
-                        expires_at=datetime.now() + CODE_TTL, used=not ref))
+        # Applink only texts subscribers, and its OTP opt-in is off for this app (E1825). Ask Applink to start
+        # the subscription instead: it texts the user "reply A", and the sign-in code works once they have.
+        client(s).subscribe(phone)
+        s.add(LoginCode(phone=phone, code_hash="subscription", expires_at=datetime.now(), used=True))  # rate limit
         s.commit()
-        return None
+        raise HTTPException(409, "To join, reply A to the SMS from 21213 (Tk 50 a month plus VAT). "
+                                 "Then ask for the sign-in code again.")
     code = f"{secrets.randbelow(10**6):06d}"
     attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
     s.add(attempt)
@@ -138,14 +139,13 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     return code
 
 
-APPLINK_REF = "applink:"
-
-
 def needs_subscription(s: Session, phone: str, new_village_doctor: bool) -> bool:
     """Live mode: a village doctor whose number is not yet an Applink subscriber signs in with Applink's OTP."""
     if config.APPLINK_MODE != "live" or not (new_village_doctor or village_doctor(s, phone)):
         return False
-    return client(s).subscription_status(phone).strip().upper().rstrip(".") not in ("REGISTERED", "TRIAL")
+    from app.applink.subscriptions import usable
+
+    return not usable(client(s).subscription_status(phone))
 
 
 def consume_code(s: Session, phone: str, code: str) -> bool:
@@ -155,11 +155,7 @@ def consume_code(s: Session, phone: str, code: str) -> bool:
     if not row or row.attempts >= MAX_TRIES:
         return False
     row.attempts += 1
-    if row.code_hash.startswith(APPLINK_REF):
-        ok = client(s).verify_otp(row.code_hash[len(APPLINK_REF):], code)
-    else:
-        ok = hmac.compare_digest(row.code_hash, _hash(code.strip()))
-    if not ok:
+    if not hmac.compare_digest(row.code_hash, _hash(code.strip())):
         s.commit()
         return False
     row.used = True
