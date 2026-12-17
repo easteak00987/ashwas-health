@@ -47,7 +47,11 @@ const nextConfig: NextConfig = {
   },
   // The browser talks to /api/*; Next forwards it to the FastAPI backend, so no CORS setup is needed.
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
+    const live = process.env.LIVE_BACKEND_URL; // the server on the real Applink network; its callbacks arrive here
+    return [
+      { source: "/api/:path*", destination: `${backend}/:path*` },
+      ...(live ? [{ source: "/live-api/applink/:path*", destination: `${live}/applink/:path*` }] : []),
+    ];
   },
 };
 

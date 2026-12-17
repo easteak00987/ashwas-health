@@ -40,19 +40,29 @@ requires a separate review and an expressly authorized debit test.
 
 ## Activating a test number (E1365)
 
-Applink only delivers SMS to subscribers of AshwasBD. A whitelisted number
-that has never subscribed gets E1365 and its status lookup says UNREGISTERED.
-There are two ways to subscribe it, and both start the Tk 50 monthly
-subscription on that SIM:
+Applink only delivers SMS to numbers registered with the app. A whitelisted
+number that never registered gets E1365 and its status lookup says
+UNREGISTERED. How it registers depends on the app's portal settings:
 
-1. From the phone: send the keyword ashwashealth to 21213 and accept.
-2. From the web: sign up as a village doctor on /vd. In live mode an
-   unsubscribed number gets Applink's own OTP instead of our sign-in code,
-   and verifying it is the opt-in. Already subscribed numbers keep the
-   normal sign-in code.
+| App | OTP based subscription | Subscription charging | How a number registers |
+| --- | --- | --- | --- |
+| AshwasSMS (APP_019327, keyword ashwassms) | Yes | No | Free. Sign up or sign in on the website and enter the OTP Applink texts |
+| AshwasBD (APP_019322, keyword ashwashealth) | No (E1825) | Tk 50 a month plus VAT | Sign up as a village doctor, then reply A to the SMS from 21213 |
 
-Check the status lookup says REGISTERED, then send one SMS. A village
-doctor ends the subscription by texting STOP.
+Only AshwasBD is proven on a real phone (14 December 2026). AshwasSMS was
+submitted on 17 December 2026 and still needs approval and a real test.
+
+Check that the status lookup says REGISTERED, then send one SMS. Texting STOP
+ends the registration. With APPLINK_SMS_KEYWORD set, every SMS that wants an
+answer tells the user to send the keyword and the answer to 21213, because our
+messages arrive from a sender name and cannot be replied to.
+
+## Callbacks
+
+AshwasSMS sends its callbacks to https://ashwas.vercel.app/live-api/applink/...
+Set LIVE_BACKEND_URL in the Vercel project to the live test server and
+redeploy: Next.js then forwards only /live-api/applink/* to it. Without that
+variable the path does not exist.
 
 ## Supabase environments
 

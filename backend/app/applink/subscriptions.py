@@ -1,5 +1,5 @@
-"""Keep portal notifications and local enrollment consistent. Starting a subscription only asks Applink;
-the user confirms on their phone (reply A) before anything is charged."""
+"""Keep portal notifications and local enrollment consistent. Registering only asks Applink; the user
+confirms on their phone (reply A, or Applink's OTP on the website). Any price is set in the portal."""
 from sqlalchemy import select
 from app import config
 from app.applink.client import client

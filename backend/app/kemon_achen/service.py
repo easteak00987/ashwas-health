@@ -4,14 +4,17 @@ The prescription comes only from a final plan (GREEN, or AMBER approved by a doc
 doctor confirms was dispensed. Rules decide every alert; the AI only reads free-text replies and writes
 the weekly family summary.
 """
+import hashlib
+import hmac
 import re
+import secrets
 from datetime import datetime, time, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import audit, clock
-from app.applink.subscriptions import enroll
+from app import audit, clock, config
+from app.applink.subscriptions import enroll, usable
 from app.ai import writer
 from app.kemon_achen import followup
 from app.applink.client import client
@@ -80,6 +83,11 @@ def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None 
         return
 
     otp_ref = api.request_otp(patient_phone)
+    if not otp_ref and config.APPLINK_MODE == "live" and usable(api.subscription_status(patient_phone)):
+        # Applink's OTP registers new numbers. This one is registered already, so ask for consent with our own code.
+        code = f"{secrets.randbelow(10**6):06d}"
+        if api.send_sms(patient_phone, f"Ashwas: Kemon Achen e oshudher reminder chalu korte raji hole ei code reply korun: {code}"):
+            otp_ref = _own_ref(code)
     if not otp_ref:
         api.send_sms(vd.phone, "Ashwas: patient OTP request failed. Enrolment has not started.", case_id=case.id)
         return False
@@ -107,6 +115,11 @@ def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None 
               {"family": family_phone, "prescription": rx.id}, case.id, actor=vd.name)
     api.send_sms(vd.phone, f"Kemon Achen: {p.name} er phone e OTP gese. Rogi code reply korle chalu hobe. "
                            f"Oshudh dewar por pathan: DISP OK", case_id=case.id)
+
+
+def _own_ref(code: str) -> str:
+    """Consent.otp_ref for a consent code we sent ourselves: its hash, cut to fit the 64-character column."""
+    return "own:" + hashlib.sha256(code.strip().encode()).hexdigest()[:60]
 
 
 def confirm_dispense(s: Session, vd: VillageDoctor, text: str, rx: Prescription | None = None) -> None:
@@ -141,7 +154,8 @@ def verify_consent(s: Session, p: Patient, code: str) -> None:
     api = client(s)
     consent = s.scalar(select(Consent).where(Consent.patient_id == p.id, Consent.status == "pending")
                        .order_by(Consent.id.desc()))
-    if not api.verify_otp(consent.otp_ref, code):
+    own = consent.otp_ref.startswith("own:")
+    if not (hmac.compare_digest(consent.otp_ref, _own_ref(code)) if own else api.verify_otp(consent.otp_ref, code)):
         api.send_sms(p.phone, "Ashwas: code mileni. Abar code ta reply korun.")
         return
     consent.status, p.enrolled = "granted", True

@@ -1,7 +1,8 @@
 """Accounts: phone + one-time code by SMS, server-side sessions in an httpOnly cookie, role checks.
 
-Codes are our own (Applink's OTP API is for subscription consent, not login) and go out as a normal
-SMS through the Applink client: the mock outbox in the sandbox, the real network in production.
+Codes are our own and go out as a normal SMS through the Applink client: the mock outbox in the sandbox, the
+real network in production. Applink texts only registered numbers, so in live mode a number's first code is
+Applink's OTP: entering it registers the number with the app, after which our own codes reach it.
 """
 import hashlib
 import hmac
@@ -25,6 +26,7 @@ from app.db.session import get_db
 COOKIE = "ashwas_session"
 CODE_TTL = timedelta(minutes=5)
 MAX_TRIES = 5
+APPLINK_OTP = "applink:"  # LoginCode.code_hash of a code Applink sent: this prefix and its referenceNo
 MAX_CODES_PER_HOUR = 5
 PHONE = re.compile(r"^01[3-9]\d{8}$")
 log = logging.getLogger("ashwas.auth")
@@ -120,14 +122,20 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
         raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.")
     if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
-    if needs_subscription(s, phone, new_village_doctor):
-        # Applink only texts subscribers, and its OTP opt-in is off for this app (E1825). Ask Applink to start
-        # the subscription instead: it texts the user "reply A", and the sign-in code works once they have.
-        client(s).subscribe(phone)
-        s.add(LoginCode(phone=phone, code_hash="subscription", expires_at=datetime.now(), used=True))  # rate limit
-        s.commit()
-        raise HTTPException(409, "To join, reply A to the SMS from 21213 (Tk 50 a month plus VAT). "
-                                 "Then ask for the sign-in code again.")
+    if needs_registration(s, phone):
+        if ref := client(s).request_otp(phone):
+            s.add(LoginCode(phone=phone, code_hash=APPLINK_OTP + ref, expires_at=datetime.now() + CODE_TTL))
+            s.commit()
+            return None  # Applink texts the code itself; we never see it
+        if new_village_doctor or village_doctor(s, phone):
+            # The app's OTP opt-in is off (E1825): Applink texts the user "reply A" and bills the portal price.
+            asked = client(s).subscribe(phone)
+            s.add(LoginCode(phone=phone, code_hash="subscription", expires_at=datetime.now(), used=True))  # rate limit
+            s.commit()
+            if not asked:
+                raise HTTPException(503, "This number could not be registered. Check that it is a Banglalink number and try later.")
+            raise HTTPException(409, "To join, reply A to the SMS from 21213. It states the price, if any. "
+                                     "Then ask for the sign-in code again.")
     code = f"{secrets.randbelow(10**6):06d}"
     attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
     s.add(attempt)
@@ -139,9 +147,9 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     return code
 
 
-def needs_subscription(s: Session, phone: str, new_village_doctor: bool) -> bool:
-    """Live mode: a village doctor whose number is not yet an Applink subscriber signs in with Applink's OTP."""
-    if config.APPLINK_MODE != "live" or not (new_village_doctor or village_doctor(s, phone)):
+def needs_registration(s: Session, phone: str) -> bool:
+    """Live mode: Applink will not text this number until it is registered with the app."""
+    if config.APPLINK_MODE != "live":
         return False
     from app.applink.subscriptions import usable
 
@@ -155,7 +163,11 @@ def consume_code(s: Session, phone: str, code: str) -> bool:
     if not row or row.attempts >= MAX_TRIES:
         return False
     row.attempts += 1
-    if not hmac.compare_digest(row.code_hash, _hash(code.strip())):
+    if row.code_hash.startswith(APPLINK_OTP):
+        ok = client(s).verify_otp(row.code_hash.removeprefix(APPLINK_OTP), code)
+    else:
+        ok = hmac.compare_digest(row.code_hash, _hash(code.strip()))
+    if not ok:
         s.commit()
         return False
     row.used = True

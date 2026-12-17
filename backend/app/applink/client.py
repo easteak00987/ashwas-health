@@ -17,6 +17,7 @@ from app.db.models import Alert, CaseMessage, Charge, Outbox, Subscription
 
 SUCCESS, PENDING = "S1000", "P1003"
 ENC_TEXT, ENC_FLASH, ENC_USSD = "0", "240", "440"
+SHORT_CODE = "21213"
 
 
 class ApplinkClient(Protocol):
@@ -153,6 +154,7 @@ class LiveApplink:
         return data
 
     def send_sms(self, to, text, flash=False, case_id=None):
+        text = with_reply_hint(text)
         data = self._post("/sms/send", {"version": "1.0", "destinationAddresses": [to_tel(to)], "message": text,
                                         "encoding": ENC_FLASH if flash else ENC_TEXT})
         if case_id:
@@ -226,6 +228,14 @@ class LiveApplink:
         """Moves the money. Settled only by the charging notification (POST /applink/caas/charging-notification)."""
         data = self._post("/caas/otp/verify", {"referenceNo": ref, "otp": otp.strip(), "sourceAddress": to_tel(to)})
         return data.get("statusCode") == SUCCESS
+
+
+def with_reply_hint(text: str) -> str:
+    """Our SMS arrive from a name, not a number, so an answer must go to the short code with our keyword."""
+    kw = config.APPLINK_SMS_KEYWORD.strip()
+    if not kw or "RED" in text or not re.search(r"\?|\b(?:pathan|reply|uttor din)\b", text, re.I):
+        return text
+    return f"{text} [SMS korun: {kw} <uttor> likhe {SHORT_CODE} e]"
 
 
 def client(s: Session) -> ApplinkClient:
