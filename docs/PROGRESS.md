@@ -2,7 +2,7 @@
 
 ## Premium pass: dark mode, shrinking hero, hold to confirm (2026-12-18)
 
-- **Dark mode** on the app pages (doctor, village doctor, Try it, family, patient, admin): a sun/moon button in the header; the new theme wipes out in a circle from the button (View Transitions), instantly with reduced motion. The choice is saved and applied before first paint, so there is no light flash. Default stays light. 
+- **Dark mode** on the app pages (doctor, village doctor, Try it, family, patient, admin): a sun/moon button in the header; the new theme bleeds out from the button like ink over 1.4 s (a ragged clip-path over a View Transition; idea and easing after Codemure's MIT-licensed Ink Bleed theme changer, without its page capture and WebGL), instantly with reduced motion. The choice is saved and applied before first paint, so there is no light flash. Default stays light. 
 - **Shrinking hero** on the landing: the night hero settles into a rounded card as you scroll (CSS scroll timeline; static with reduced motion or in browsers without scroll timelines).
 - **Gliding nav pill**: the header highlight slides to the link under the pointer or keyboard focus and back to the current page.
 - **Hold to confirm**: actions that cannot be undone (escalate to RED, stop Kemon Achen, admin delete/reject) still ask first, and the confirm button must now be held for 600 ms while it fills; letting go early cancels. Keyboard and screen readers confirm with one press.
