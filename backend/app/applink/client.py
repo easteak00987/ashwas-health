@@ -56,7 +56,7 @@ class MockApplink:
     def ussd_send(self, session_id, to, text, op):
         if op == "mt-init" and not config.APPLINK_USSD_PUSH_ENABLED:
             raise RuntimeError("push USSD (mt-init) is not enabled; set APPLINK_USSD_PUSH_ENABLED")
-        text = ascii_only(text)
+        text = text if config.UNICODE_SMS else ascii_only(text)  # the simulator can show Bengali; the carrier cannot
         self.s.add(Outbox(to=to, text=text, channel="ussd", session_id=session_id, ussd_op=op))
         audit.log(self.s, "ussd", f"to {to} [{op}]: {text}", {"session": session_id})
         return True
@@ -243,8 +243,9 @@ def client(s: Session) -> ApplinkClient:
 
 
 def parts(text: str) -> int:
-    """SMS parts: 160 chars for one GSM-7 message, 153 per part when split."""
-    return 1 if len(text) <= 160 else -(-len(text) // 153)
+    """SMS parts: GSM-7 is 160 chars (153 per part when split); any other character (Bengali) makes it UCS-2, 70 (67)."""
+    one, each = (160, 153) if text.isascii() else (70, 67)
+    return 1 if len(text) <= one else -(-len(text) // each)
 
 
 def phone_from(address: str) -> str:

@@ -46,6 +46,11 @@ APPLINK_TESTING = env("APPLINK_TESTING").lower() == "true"
 APPLINK_OUTBOUND_ONLY = env("APPLINK_OUTBOUND_ONLY").lower() == "true"
 EMBEDDED_WORKER = env("EMBEDDED_WORKER").lower() == "true"
 APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS with the keyword in front
+# Bengali (Unicode) SMS: Applink documents only encodings 0, 240 and 245, so live stays Banglish until Applink
+# confirms Unicode delivery. The simulator (mock) shows Bengali. USSD on the carrier is always ASCII.
+UNICODE_SMS = env("APPLINK_UNICODE_SMS", "true" if APPLINK_MODE != "live" else "false").lower() == "true"
+# Banglish stays the default (it is what every carrier delivers); a number switches with BANGLA / ENGLISH or USSD 8.
+SMS_DEFAULT_LANG = env("SMS_DEFAULT_LANG", "banglish")
 APPLINK_USSD_PUSH_ENABLED = env("APPLINK_USSD_PUSH_ENABLED", "false").lower() == "true"
 # The sandbox gets its own file by default; production must name its database explicitly.
 DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'ashwas_sandbox.db').as_posix()}" if SANDBOX else "")

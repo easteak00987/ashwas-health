@@ -17,6 +17,7 @@ from app import audit, clock, config
 from app.applink.subscriptions import enroll, usable
 from app.ai import writer
 from app.kemon_achen import followup
+from app.kemon_achen import messages as M
 from app.applink.client import client
 from app.db.models import (ReviewAction, Alert, Case, Checkin, Consent, FamilyContact, Patient, Prescription, PrescriptionItem,
                            Schedule, UssdSession, Vital, VillageDoctor)
@@ -27,7 +28,6 @@ from app.rules.engine import PlanItem
 PHONE = r"01[3-9]\d{8}"
 DOSE_TIMES = {1: [9], 2: [9, 21], 3: [8, 14, 21], 4: [8, 12, 16, 21]}
 MISSED_AFTER = timedelta(hours=6)
-CHECKIN_MENU = "1 bhalo 2 kharap 3 kheyechi"
 # NOT YET CLINICALLY VERIFIED: the questions and which answers count as danger must be checked by a doctor before real use.
 # Each menu: (question, [(words shown, category)]). Categories in DANGER send the RED referral at once.
 MENUS = {
@@ -49,8 +49,6 @@ SYMPTOM_WORDS = {"dizziness": "matha ghora", "chest_pain": "buke betha", "fever"
 CONDITION_DRUGS = {"bp": {"amlodipine", "losartan", "atenolol", "bisoprolol", "hydrochlorothiazide", "enalapril"},
                    "sugar": {"metformin", "gliclazide", "glimepiride", "insulin"},
                    "fever": {"paracetamol", "amoxicillin", "azithromycin", "cefixime", "ciprofloxacin", "metronidazole"}}
-HELP_SMS = ("Ashwas: 3=oshudh kheyechi 1=bhalo 2=kharap. Reading: BP 140/90, SUGAR 7.5, OXY 95, JOR 101. "
-            "OSHUDH=oshudher talika. STOP=bondho. Jorure 999")
 READING_PATTERNS = [  # (kind, pattern); a reading sent by SMS is checked by the vitals rules
     ("bp", r"(?:bp\s*)?(\d{2,3})\s*/\s*(\d{2,3})"),
     ("sugar", r"(?:sugar|suger|glucose|sug)\s*(\d{1,2}(?:\.\d)?)"),
@@ -156,15 +154,14 @@ def verify_consent(s: Session, p: Patient, code: str) -> None:
                        .order_by(Consent.id.desc()))
     own = consent.otp_ref.startswith("own:")
     if not (hmac.compare_digest(consent.otp_ref, _own_ref(code)) if own else api.verify_otp(consent.otp_ref, code)):
-        api.send_sms(p.phone, "Ashwas: code mileni. Abar code ta reply korun.")
+        api.send_sms(p.phone, M.say(s, p.phone, "consent_bad"))
         return
     consent.status, p.enrolled = "granted", True
     audit.log(s, "consent", f"{p.name} gave consent by OTP", {"consent": consent.id})
-    api.send_sms(p.phone, f"Dhonnobad {p.name}. Kemon Achen chalu. Oshudher somoy SMS asbe, uttor din: {CHECKIN_MENU}.")
+    api.send_sms(p.phone, M.say(s, p.phone, "consent_ok", name=p.name))
     for f in family(s, p):
         enroll(s, f.phone, "kemon_achen")
-        api.send_sms(f.phone, f"Ashwas Kemon Achen: {p.name} er oshudh mone korano shuru holo. Oshudh na khele ba "
-                              f"kharap lagle apnake SMS korbo. Soptahe ekbar summary pathabo.")
+        api.send_sms(f.phone, M.say(s, f.phone, "family_welcome", name=p.name))
     maybe_start(s, p)
 
 
@@ -214,7 +211,7 @@ def tick(s: Session) -> None:
         if not claim(s, sc, now):
             continue  # another tick already sent this dose
         p, it = s.get(Patient, sc.patient_id), s.get(PrescriptionItem, sc.item_id)
-        if not api.send_sms(p.phone, f"Kemon achen? Oshudh: {item_label(it, dose_only=True)}. {CHECKIN_MENU}", flash=True):
+        if not api.send_sms(p.phone, M.say(s, p.phone, "reminder", dose=item_label(it, dose_only=True)), flash=True):
             sc.status, sc.sent_at = "failed", None
             s.add(Alert(patient_id=p.id, level="AMBER", to_phone="dashboard",
                         text="Reminder SMS unconfirmed. Check delivery before contacting the patient."))
@@ -241,7 +238,7 @@ def check_missed(s: Session, p: Patient, now: datetime) -> None:
         older = s.scalars(resolved.order_by(Schedule.due_at.desc()).offset(2).limit(1)).first()
         if not older or older.status != "missed":  # alert once, when the streak reaches two
             alert(s, p, "AMBER", f"Kemon Achen: {p.name} porpor 2 bar oshudher SMS er uttor denni. Ekbar phone korun.",
-                  family_only=True)
+                  family_only=True, local=("family_missed", {"name": p.name}))
     last_reply = s.scalar(select(Checkin.created_at).where(Checkin.patient_id == p.id).order_by(Checkin.id.desc()))
     since = last_reply or first_reminder(s, p) or now
     if vd and now - since >= timedelta(days=2):
@@ -253,9 +250,8 @@ def check_missed(s: Session, p: Patient, now: datetime) -> None:
 
 # ---------- replies from patient and family ----------
 
-STOP_WORDS = {"STOP", "BONDHO", "BANDHO"}
-DELETE_WORDS = {"MUCHUN", "DELETE"}
-STOPPED_SMS = "Ashwas Kemon Achen bondho holo. Ar kono SMS jabe na. Shob tottho muchte reply: MUCHUN"
+STOP_WORDS = {"STOP", "BONDHO", "BANDHO", "বন্ধ"}
+DELETE_WORDS = {"MUCHUN", "DELETE", "মুছুন"}
 
 
 def stop(s: Session, p: Patient, by: str) -> None:
@@ -267,29 +263,33 @@ def stop(s: Session, p: Patient, by: str) -> None:
 
 def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
     p = s.scalar(select(Patient).where(Patient.phone == phone))
-    if text.strip().upper() in STOP_WORDS:
+    cmd = M.ascii_digits(text.strip()).upper()  # Bengali digits work like English ones: "৩" is "3"
+    if cmd in STOP_WORDS:
         stopped = [p] if p else [s.get(Patient, f.patient_id) for f in
                                   s.scalars(select(FamilyContact).where(FamilyContact.phone == phone))]
         stopped = [x for x in stopped if x and x.enrolled]
         for x in stopped:
             stop(s, x, "patient" if x is p else "family")
         if stopped:
-            client(s).send_sms(phone, STOPPED_SMS if p else "Ashwas Kemon Achen bondho holo. Ar kono SMS jabe na.")
+            client(s).send_sms(phone, M.say(s, phone, "stopped" if p else "stopped_family"))
             return True
-    if p and text.strip().upper() in DELETE_WORDS:  # only the patient can delete the patient's own record
+    if p and cmd in DELETE_WORDS:  # only the patient can delete the patient's own record
         from app.privacy import delete_patient
 
         delete_patient(s, p, by="patient (SMS)")
-        client(s).send_sms(phone, "Ashwas: apnar shob Kemon Achen tottho muche fela holo.")
+        client(s).send_sms(phone, M.text(M.lang_of(s, phone), "deleted"))
         return True
     if p:
         audit.log(s, "sms_in", f"from patient {p.name}: {text}", actor=p.name)
         pending = s.scalar(select(Consent.id).where(Consent.patient_id == p.id, Consent.status == "pending"))
-        if pending and re.fullmatch(r"\d{4,8}", text.strip()):  # mock OTPs are 4 digits, Applink's 6
-            verify_consent(s, p, text.strip())
-        elif p.enrolled and text.strip().upper() in {"MENU", "HELP"}:
-            client(s).send_sms(p.phone, HELP_SMS)
-        elif p.enrolled and text.strip().upper() in {"OSHUDH", "OUSHUDH", "OSUDH"}:
+        if pending and re.fullmatch(r"\d{4,8}", cmd):  # mock OTPs are 4 digits, Applink's 6
+            verify_consent(s, p, cmd)
+        elif cmd in M.LANG_WORDS:
+            M.set_lang(s, phone, M.LANG_WORDS[cmd])
+            client(s).send_sms(p.phone, M.say(s, phone, "lang_set"))
+        elif p.enrolled and cmd in {"MENU", "HELP", "মেনু", "সাহায্য"}:
+            client(s).send_sms(p.phone, M.say(s, phone, "help"))
+        elif p.enrolled and cmd in {"OSHUDH", "OUSHUDH", "OSUDH", "ওষুধ"}:
             client(s).send_sms(p.phone, my_medicines(s, p))
         elif p.enrolled:
             reply = answer(s, p, text, f"sms-{phone}")
@@ -300,16 +300,23 @@ def handle_patient_or_family_sms(s: Session, phone: str, text: str) -> bool:
     fam = s.scalars(select(FamilyContact).where(FamilyContact.phone == phone)).all()
     if fam:
         audit.log(s, "sms_in", f"from family {phone}: {text}")
-        if text.strip().upper().startswith("SUM"):
+        if cmd in M.LANG_WORDS:
+            M.set_lang(s, phone, M.LANG_WORDS[cmd])
+            client(s).send_sms(phone, M.say(s, phone, "lang_set"))
+        elif cmd.startswith("SUM") or cmd == "সারাংশ":
             for f in fam:
                 send_weekly(s, s.get(Patient, f.patient_id))
         else:
-            client(s).send_sms(phone, "Ashwas Kemon Achen: summary chaile pathan SUMMARY.")
+            client(s).send_sms(phone, M.say(s, phone, "family_hint"))
         return True
     return False
 
 
-def menu_text(name: str) -> str:
+def menu_text(name: str, lang: str = "banglish") -> str:
+    if lang in M.MENU_WORDS:
+        question, words = M.MENU_WORDS[lang][name]
+        num = (lambda i: str(i).translate(M.BN_NUM)) if lang == "bn" else str
+        return question + " " + " ".join(f"{num(i)} {w}" for i, w in enumerate(words, 1))
     question, options = MENUS[name]
     return question + " " + " ".join(f"{i} {words}" for i, (words, _) in enumerate(options, 1))
 
@@ -320,16 +327,19 @@ def condition_of(s: Session, p: Patient) -> str | None:
     return next((c for c, drugs in CONDITION_DRUGS.items() if generics & drugs), None)
 
 
-def ask(s: Session, p: Patient, state_key: str, menu: str) -> str:
+def ask(s: Session, p: Patient, state_key: str, menu: str, lang: str | None = None) -> str:
     s.merge(UssdSession(id=state_key, phone=p.phone, state="symptom_menu",
                         data={"menu": menu, "day": clock.now().date().isoformat()}))
-    return menu_text(menu)
+    return menu_text(menu, lang or M.lang_of(s, p.phone))
 
 
-def answer(s: Session, p: Patient, text: str, state_key: str, dose: Schedule | None = None) -> str:
+def answer(s: Session, p: Patient, text: str, state_key: str, dose: Schedule | None = None, lang: str | None = None) -> str:
     """One check-in answer (SMS, USSD or web). Returns the text to show the patient.
-    `dose`: the reminder the web "Mark taken" button names; SMS and USSD answer the latest reminder."""
-    t = text.strip()
+    `dose`: the reminder the web "Mark taken" button names; SMS and USSD answer the latest reminder.
+    `lang`: the web page's language; SMS and USSD use the number's saved language."""
+    raw = text.strip()
+    t = M.ascii_digits(raw)  # "৩" counts as "3"; the AI still reads the words exactly as sent
+    lang = lang or M.lang_of(s, p.phone)
     state = s.get(UssdSession, state_key)
     if state and state.state == "symptom_menu" and state.data.get("day") != clock.now().date().isoformat():
         s.delete(state)  # yesterday's question is not an answer to today's "2"
@@ -339,55 +349,65 @@ def answer(s: Session, p: Patient, text: str, state_key: str, dose: Schedule | N
     if not state:
         for kind, pattern in READING_PATTERNS:
             if m := re.fullmatch(pattern, t, re.I):
-                return record_vital(s, p, kind, *(float(g) for g in m.groups()))
+                return record_vital(s, p, kind, *(float(g) for g in m.groups()), lang=lang)
     if state:
         s.delete(state)
         options = MENUS[state.data.get("menu", "unwell")][1]
         category = (options[int(t) - 1][1] if t.isdigit() and 1 <= int(t) <= len(options)
-                    else writer.interpret_checkin(t)[0])
+                    else writer.interpret_checkin(raw)[0])
     elif t in {"1", "2", "3"}:
         category = {"1": "fine", "2": "unwell", "3": "taken"}[t]
     else:
-        category, source = writer.interpret_checkin(t)
+        category, source = writer.interpret_checkin(raw)
         audit.log(s, "llm", f"check-in read as {category} via {source}", {"source": source})
 
     if dose is not None and dose.status == "taken":
-        return "Ei dose age-i note kora ache."  # SMS "3" or another tab already confirmed it: no second check-in
+        return M.text(lang, "already_taken")  # SMS "3" or another tab already confirmed it: no second check-in
     sc = dose or s.scalar(select(Schedule).where(Schedule.patient_id == p.id, Schedule.status.in_(["sent", "missed"]))
                          .order_by(Schedule.due_at.desc()))
     today = datetime.combine(clock.now().date(), time())
     first_today = category == "taken" and not s.scalar(select(Checkin.id).where(
         Checkin.patient_id == p.id, Checkin.category == "taken", Checkin.created_at >= today))
-    s.add(Checkin(patient_id=p.id, schedule_id=sc.id if sc else None, answer=t[:160], category=category))
+    s.add(Checkin(patient_id=p.id, schedule_id=sc.id if sc else None, answer=raw[:160], category=category))
 
     if category == "taken":
         if sc:
             sc.status = "taken"
         condition = first_today and condition_of(s, p)  # one question a day, about this patient's illness
-        return "Dhonnobad! Oshudh kheyechen, note korlam." + (f" {ask(s, p, state_key, condition)}" if condition else "")
+        return M.text(lang, "taken") + (f" {ask(s, p, state_key, condition, lang)}" if condition else "")
     if category == "fine":
-        return "Shune bhalo laglo. Bhalo thakun."
+        return M.text(lang, "fine")
     if category == "unwell":
-        return ask(s, p, state_key, "unwell")
+        return ask(s, p, state_key, "unwell", lang)
     if category in DANGER:
         facility = nearest(*vd_place(s, p))
         alert(s, p, "RED", f"Ashwas RED: {p.name} jananen {SYMPTOM_WORDS[category]}. Ekhoni hospital e nin: "
-                           f"{facility_label(facility)}. Ambulance 999.")
-        return f"Ekhoni hospital e jan: {facility_label(facility)}. Ambulance 999. Poribar ke janano holo."
+                           f"{facility_label(facility)}. Ambulance 999.",
+              local=("family_red", {"name": p.name, "what": category, "facility": facility_label(facility)}))
+        return M.text(lang, "danger", facility=facility_label(facility))
     alert(s, p, "AMBER", f"Kemon Achen: {p.name} jananen {SYMPTOM_WORDS.get(category, 'kharap lagche')}. "
-                         f"Gramer daktar khoj niben.")
-    return "Dhonnobad. Apnar poribar o gramer daktar ke janano holo. Beshi kharap lagle 999."
+                         f"Gramer daktar khoj niben.", local=("family_unwell", {"name": p.name, "what": category}))
+    return M.text(lang, "unwell_told")
 
 
-def alert(s: Session, p: Patient, level: str, text: str, family_only: bool = False, vd_only: bool = False) -> None:
+def alert(s: Session, p: Patient, level: str, text: str, family_only: bool = False, vd_only: bool = False,
+          local: tuple[str, dict] | None = None) -> None:
+    """`text` goes to the village doctor and the dashboard as before; `local` (template, values) gives the family
+    the same alert in their own language. A "what" value is a symptom category, worded per language."""
     api = client(s)
     vd = s.get(VillageDoctor, p.village_doctor_id) if p.village_doctor_id else None
-    phones = [] if vd_only else [f.phone for f in family(s, p)]
-    if vd and not family_only:
-        phones.append(vd.phone)
+    fam = [] if vd_only else [f.phone for f in family(s, p)]
+    phones = fam + ([vd.phone] if vd and not family_only else [])
     for ph in phones:
-        if api.send_sms(ph, text):
-            s.add(Alert(patient_id=p.id, level=level, to_phone=ph, text=text))
+        body = text
+        if local and ph in fam:
+            lang = M.lang_of(s, ph)
+            kw = dict(local[1])
+            if "what" in kw:
+                kw["what"] = M.SYMPTOM_WORDS.get(lang, SYMPTOM_WORDS).get(kw["what"], SYMPTOM_WORDS.get(kw["what"], kw["what"]))
+            body = M.text(lang, local[0], **kw)
+        if api.send_sms(ph, body):
+            s.add(Alert(patient_id=p.id, level=level, to_phone=ph, text=body))
         else:
             s.add(Alert(patient_id=p.id, level=level, to_phone="dashboard",
                         text="Alert SMS unconfirmed. Contact the recipient directly."))
@@ -399,23 +419,26 @@ def alert(s: Session, p: Patient, level: str, text: str, family_only: bool = Fal
 
 # ---------- USSD: readings, my medicines, check-in ----------
 
-USSD_ROOT = "Ashwas Kemon Achen\n1 Reading (BP/Sugar)\n2 Amar oshudh\n3 Kemon achen"
+USSD_LANGS = {"1": "bn", "2": "banglish", "3": "en"}
 
 
 def handle_ussd(s: Session, session_id: str, phone: str, text: str) -> None:
-    """One USSD step. Replies go through Applink ussd_send (mt-cont keeps the menu open, mt-fin ends it)."""
+    """One USSD step. Replies go through Applink ussd_send (mt-cont keeps the menu open, mt-fin ends it).
+    Menus follow the number's language; the carrier gets the ASCII Banglish version (USSD is ASCII only)."""
     api = client(s)
     p = s.scalar(select(Patient).where(Patient.phone == phone))
     sess = s.get(UssdSession, session_id)
-    t = text.strip()
+    t = M.ascii_digits(text.strip())
+    lang = M.lang_of(s, phone)
+    say = lambda key, **kw: M.text(lang, key, **kw)  # noqa: E731
     audit.log(s, "ussd", f"from {phone}: {t}", {"session": session_id})
     if not p or not p.enrolled:
-        api.ussd_send(session_id, phone, "Ashwas: Kemon Achen chalu nei. Gramer daktarer sathe kotha bolun.", "mt-fin")
+        api.ussd_send(session_id, phone, say("ussd_not_on"), "mt-fin")
         return
     if not sess:
         sess = UssdSession(id=session_id, phone=phone, state="root", data={})
         s.add(sess)
-        api.ussd_send(session_id, phone, USSD_ROOT, "mt-cont")
+        api.ussd_send(session_id, phone, say("ussd_root"), "mt-cont")
         return
 
     def cont(state: str, msg: str):
@@ -426,44 +449,69 @@ def handle_ussd(s: Session, session_id: str, phone: str, text: str) -> None:
         sess.state = "done"
         api.ussd_send(session_id, phone, msg, "mt-fin")
 
+    def checkin(reply_text: str):
+        reply = answer(s, p, reply_text, f"ussd-{phone}")
+        if s.get(UssdSession, f"ussd-{phone}"):  # a follow-up question: ask it in the same session
+            cont("symptom", re.sub(r" (?=[0-9০-৯] )", "\n", reply.replace("? ", "?\n")))
+        else:
+            fin(reply)
+
     st = sess.state
     if st == "root":
         if t == "1":
-            cont("reading", "1 BP\n2 Sugar")
-        elif t == "2":
             fin(my_medicines(s, p).replace("; ", "\n").replace(": ", ":\n", 1))
+        elif t == "2":
+            checkin("3")
         elif t == "3":
-            cont("checkin", "Kemon achen?\n" + CHECKIN_MENU.replace(" 2", "\n2").replace(" 3", "\n3"))
+            cont("checkin", say("ussd_checkin"))
+        elif t == "4":
+            cont("reading", say("ussd_reading"))
+        elif t == "5":
+            alert(s, p, "AMBER", f"Ashwas: {p.name} apnar sahajjo chacchen. Ekbar phone korun: {p.phone}", family_only=True,
+                  local=("family_help", {"name": p.name, "phone": p.phone}))
+            fin(say("help_sent"))
+        elif t == "6":
+            fin(say("ussd_hospital", facility=facility_label(nearest(*vd_place(s, p)))))
+        elif t == "7":
+            fin(say("ussd_subscription"))
+        elif t == "8":
+            cont("lang", say("ussd_lang"))
+        elif t == "0":
+            fin(say("ussd_bye"))
         else:
-            cont("root", USSD_ROOT)
+            cont("root", say("ussd_root"))
+    elif st == "lang":
+        if t in USSD_LANGS:
+            M.set_lang(s, phone, USSD_LANGS[t])
+            fin(M.say(s, phone, "lang_set"))
+        else:
+            cont("lang", say("ussd_lang"))
     elif st == "reading":
         if t == "1":
-            cont("bp", "BP likhun, jemon 140/90")
+            cont("bp", say("ussd_bp"))
         elif t == "2":
-            cont("sugar", "Sugar likhun (mmol/L), jemon 7.5")
+            cont("sugar", say("ussd_sugar"))
         else:
-            cont("reading", "1 BP\n2 Sugar")
+            cont("reading", say("ussd_reading"))
     elif st == "bp":
         m = re.fullmatch(r"(\d{2,3})\s*[/*# ]\s*(\d{2,3})", t)
-        fin(record_vital(s, p, "bp", float(m.group(1)), float(m.group(2)))) if m else cont("bp", "Bujhini. Likhun jemon 140/90")
+        fin(record_vital(s, p, "bp", float(m.group(1)), float(m.group(2)))) if m else cont("bp", say("ussd_bp_again"))
     elif st == "sugar":
         m = re.fullmatch(r"\d{1,2}(\.\d)?", t)
-        fin(record_vital(s, p, "sugar", float(t))) if m else cont("sugar", "Bujhini. Likhun jemon 7.5")
+        fin(record_vital(s, p, "sugar", float(t))) if m else cont("sugar", say("ussd_sugar_again"))
     elif st == "checkin":
-        reply = answer(s, p, t, f"ussd-{phone}")
-        if s.get(UssdSession, f"ussd-{phone}"):  # "kharap": ask which symptom in the same session
-            cont("symptom", reply.replace("? ", "?\n").replace(" 2", "\n2").replace(" 3", "\n3").replace(" 4", "\n4").replace(" 5", "\n5"))
-        else:
-            fin(reply)
+        checkin(t)
     elif st == "symptom":
         fin(answer(s, p, t, f"ussd-{phone}"))
     else:
-        fin("Dhonnobad.")
+        fin(say("ussd_bye"))
 
 
 def my_medicines(s: Session, p: Patient) -> str:
     rx = active_prescription(s, p)
-    return "Apnar oshudh: " + "; ".join(item_label(it) for it in items_of(s, rx)) if rx else "Kono oshudh nei."
+    if not rx:
+        return M.say(s, p.phone, "no_meds")
+    return M.say(s, p.phone, "meds", items="; ".join(item_label(it) for it in items_of(s, rx)))
 
 
 def reading_label(kind: str, v1: float, v2: float | None = None) -> str:
@@ -471,8 +519,9 @@ def reading_label(kind: str, v1: float, v2: float | None = None) -> str:
             "spo2": f"Oxygen {engine.fmt(v1)}%", "temp": f"Jor {engine.fmt(v1)}F"}[kind]
 
 
-def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None = None) -> str:
+def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None = None, lang: str | None = None) -> str:
     now = clock.now()
+    lang = lang or M.lang_of(s, p.phone)
     count = 0
     if kind == "bp":
         high = s.scalars(select(Vital).where(Vital.patient_id == p.id, Vital.kind == "bp",
@@ -488,15 +537,15 @@ def record_vital(s: Session, p: Patient, kind: str, v1: float, v2: float | None 
     if result.verdict == "RED":
         facility = nearest(*vd_place(s, p))
         alert(s, p, "RED", f"Ashwas RED: {p.name} er {label}. Ekhoni hospital e nin: {facility_label(facility)}. "
-                           f"Ambulance 999.")
-        return f"{label}: bipod. Ekhoni hospital e jan: {facility_label(facility)}. Ambulance 999."
+                           f"Ambulance 999.", local=("family_red_reading", {"name": p.name, "reading": label,
+                                                                             "facility": facility_label(facility)}))
+        return M.text(lang, "reading_red", reading=label, facility=facility_label(facility))
     if result.verdict == "AMBER":
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {label} beshi. Gramer daktar dekhben.", vd_only=True)
-        return (f"{label} beshi. 5 minit bishram niye abar mepe pathan. Gramer daktar ke janano holo. "
-                f"Daktarer poramorsho: 16263. Jorure 999.")
+        return M.text(lang, "reading_high", reading=label)
     if rising:
         alert(s, p, "AMBER", f"Kemon Achen: {p.name} er {kind} trend barche. Review korun.", vd_only=True)
-    return f"{label} note holo. Dhonnobad."
+    return M.text(lang, "reading_ok", reading=label)
 
 
 # ---------- weekly summary ----------

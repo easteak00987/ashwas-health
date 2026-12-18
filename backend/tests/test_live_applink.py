@@ -159,7 +159,7 @@ def test_live_scenario5_kemon_achen(api, mock_applink):
     assert sent(report, "sms-send", SON)[-1]["message"] == summary
 
     session_id = "1330929317043"
-    for op, text in (("mo-init", "*213#"), ("mo-cont", "2")):  # USSD: "Amar oshudh"
+    for op, text in (("mo-init", "*213#"), ("mo-cont", "1")):  # USSD: "Amar oshudh"
         api.post("/applink/ussd/receive", json={
             "version": "1.0", "applicationId": APP_ID, "message": text, "requestId": uuid.uuid4().hex,
             "sessionId": session_id, "ussdOperation": op, "sourceAddress": to_tel(PATIENT), "encoding": "440"})

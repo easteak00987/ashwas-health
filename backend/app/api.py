@@ -27,6 +27,7 @@ from app.conversation import check
 from app.conversation.sms import handle_sms
 from app.db.models import (Alert, AuditLog, Case, CaseMessage, Charge, Checkin, Consent, FamilyContact, Outbox, Patient, Prescription,
                            ReviewAction, RuleHitRow, Schedule, Subscription, User, UssdSession, VillageDoctor, Vital)
+from app.kemon_achen import messages as kemon_messages
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
 from app.referral.directory import facilities
@@ -519,7 +520,7 @@ def kemon_stop(patient_id: int, s: Session = DB, user: User = READER):
     p = patient_for(s, user, patient_id)
     if p.enrolled:
         kemon_achen.stop(s, p, user.role)
-        client(s).send_sms(p.phone, kemon_achen.STOPPED_SMS)
+        client(s).send_sms(p.phone, kemon_messages.say(s, p.phone, "stopped"))
     s.commit()
     return {"ok": True}
 
@@ -605,12 +606,14 @@ def kemon_patient(patient_id: int, s: Session = DB, user: User = READER):
 class CheckinBody(BaseModel):
     answer: Literal["taken", "fine", "unwell", "1", "2", "3", "4", "5"]  # 1-5: the follow-up question's options
     schedule_id: int | None = None
+    lang: Literal["bn", "banglish", "en"] | None = None  # the page's language for the reply
 
 
 class ReadingBody(BaseModel):
     kind: Literal["bp", "sugar"]
     value1: float = Field(ge=1, le=400)  # systolic mmHg or glucose mmol/L; the rules judge the value
     value2: float | None = Field(default=None, ge=1, le=300)
+    lang: Literal["bn", "banglish", "en"] | None = None
 
 
 def own_patient(s: Session, user: User) -> Patient:
@@ -631,7 +634,7 @@ def patient_checkin(body: CheckinBody, s: Session = DB, user: User = PATIENT):
         if not dose or dose.status not in ("sent", "missed", "taken"):
             raise HTTPException(404, "No such reminder.")
     text = {"taken": "3", "fine": "1", "unwell": "2"}.get(body.answer, body.answer)
-    reply = kemon_achen.answer(s, p, text, f"sms-{p.phone}", dose)  # same state key as SMS: either channel answers a question
+    reply = kemon_achen.answer(s, p, text, f"sms-{p.phone}", dose, body.lang)  # same state key as SMS: either channel answers a question
     pending = s.get(UssdSession, f"sms-{p.phone}")
     s.commit()
     return {"reply": reply, "question": pending.data.get("menu") if pending and pending.state == "symptom_menu" else None}
@@ -645,15 +648,18 @@ def patient_reading(body: ReadingBody, s: Session = DB, user: User = PATIENT):
         raise HTTPException(400, "Enter sugar in mmol/L, like 7.5.")
     auth.limit(f"patient:{user.id}", 30, 600)
     p = own_patient(s, user)
-    reply = kemon_achen.record_vital(s, p, body.kind, body.value1, body.value2 if body.kind == "bp" else None)
+    reply = kemon_achen.record_vital(s, p, body.kind, body.value1, body.value2 if body.kind == "bp" else None, body.lang)
     s.commit()
     return {"reply": reply}
 
 
 @router.get("/patient/menu/{name}")
-def patient_menu(name: str, _: User = PATIENT):
+def patient_menu(name: str, lang: str = "banglish", _: User = PATIENT):
     if name not in kemon_achen.MENUS:
         raise HTTPException(404)
+    if lang in kemon_messages.MENU_WORDS:
+        question, words = kemon_messages.MENU_WORDS[lang][name]
+        return {"question": question, "options": words}
     question, options = kemon_achen.MENUS[name]
     return {"question": question, "options": [words for words, _cat in options]}
 

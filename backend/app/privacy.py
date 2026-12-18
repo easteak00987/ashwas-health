@@ -4,13 +4,14 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.db.models import (FollowUp, Alert, AuthSession, Case, Checkin, Consent, FamilyContact, Prescription, PrescriptionItem,
+from app.db.models import (LangPref, FollowUp, Alert, AuthSession, Case, Checkin, Consent, FamilyContact, Prescription, PrescriptionItem,
                            RuleHitRow, Schedule, Subscription, User, UssdSession, Vital, Patient)
 
 
 def _drop_family_user_if_unlinked(s: Session, phone: str) -> None:
     if s.scalar(select(FamilyContact.id).where(FamilyContact.phone == phone)):
         return  # still the family contact of another patient
+    s.execute(delete(LangPref).where(LangPref.phone == phone))
     user = s.scalar(select(User).where(User.phone == phone, User.role == "family"))
     if user:
         s.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
@@ -31,6 +32,7 @@ def delete_patient(s: Session, p: Patient, by: str) -> None:
     s.execute(update(Case).where(Case.patient_id == pid).values(patient_id=None))
     s.execute(delete(Subscription).where(Subscription.phone.in_([p.phone, *family]), Subscription.kind == "kemon_achen"))
     s.execute(delete(UssdSession).where(UssdSession.phone == p.phone))
+    s.execute(delete(LangPref).where(LangPref.phone == p.phone))
     s.execute(delete(UssdSession).where(UssdSession.id == f"sms-{p.phone}"))
     s.delete(p)
     s.flush()

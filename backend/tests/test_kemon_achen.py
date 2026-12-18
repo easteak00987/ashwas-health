@@ -134,23 +134,23 @@ def test_unanswered_question_does_not_swallow_the_next_case(api):
 
 def test_ussd_readings_and_medicines(api):
     enrol(api)
-    assert "1 Reading" in ussd(api, "s1", PATIENT, "")["text"]
-    ussd(api, "s1", PATIENT, "1")
+    assert "4 Reading" in ussd(api, "s1", PATIENT, "")["text"]
+    ussd(api, "s1", PATIENT, "4")
     ussd(api, "s1", PATIENT, "1")
     end = ussd(api, "s1", PATIENT, "162/96")
     assert end["ussd_op"] == "mt-fin" and "note holo" in end["text"]
     ussd(api, "s2", PATIENT, "")
-    ussd(api, "s2", PATIENT, "1")
+    ussd(api, "s2", PATIENT, "4")
     ussd(api, "s2", PATIENT, "1")
     ussd(api, "s2", PATIENT, "165/100")  # second high reading in a week -> AMBER to village doctor
     assert "BP 165/100" in inbox(api, VD)[-1]["text"]  # 162/96 earlier counts as the first
     ussd(api, "s3", PATIENT, "")
-    ussd(api, "s3", PATIENT, "1")
+    ussd(api, "s3", PATIENT, "4")
     ussd(api, "s3", PATIENT, "1")
     ussd(api, "s3", PATIENT, "185/120")
     assert inbox(api, SON)[-1]["text"].startswith("Ashwas RED")
     ussd(api, "s4", PATIENT, "")
-    assert "amlodipine" in ussd(api, "s4", PATIENT, "2")["text"]
+    assert "amlodipine" in ussd(api, "s4", PATIENT, "1")["text"]
     assert all(m["text"].isascii() for m in inbox(api, PATIENT) if m["channel"] == "ussd")
 
 

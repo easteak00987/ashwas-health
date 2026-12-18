@@ -320,6 +320,13 @@ class Outbox(Base):
     created_at: Mapped[datetime] = created()
 
 
+class LangPref(Base):
+    """Message language chosen for a phone number (patient, family or web account): bn | banglish | en."""
+    __tablename__ = "language_prefs"
+    phone: Mapped[str] = mapped_column(Protected("LangPref.phone", searchable=True), primary_key=True)
+    lang: Mapped[str] = mapped_column(String(8))
+
+
 class UssdSession(Base):
     __tablename__ = "ussd_sessions"
     id: Mapped[str] = mapped_column(Protected("UssdSession.id", searchable=True), primary_key=True)
