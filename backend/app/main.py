@@ -116,6 +116,13 @@ def create_app() -> FastAPI:
                                     secure=config.SITE_URL.startswith("https://"), max_age=86400)
             response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Request-ID"] = rid
+        # The API answers JSON only: no sniffing, no framing, no referrer, HTTPS only once deployed.
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if config.SITE_URL.startswith("https://"):
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
     @app.exception_handler(Exception)
