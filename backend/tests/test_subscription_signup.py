@@ -90,14 +90,14 @@ def test_a_number_applink_refuses_gets_an_error_not_a_false_promise(fresh_db, mo
     assert e.value.status_code == 503
 
 
-def test_village_doctor_is_asked_to_reply_a_when_otp_is_off(fresh_db, monkeypatch):
+def test_village_doctor_is_told_to_join_by_sms_when_no_otp_comes(fresh_db, monkeypatch):
     fake = FakeLive(otp_on=False)
     live(monkeypatch, fake)
     with session() as s:
         with pytest.raises(HTTPException) as e:
             auth.send_code(s, NEW_VD, new_village_doctor=True)
-        assert e.value.status_code == 409 and "reply A" in e.value.detail
-        assert fake.subscribed == [NEW_VD] and fake.sms == []
+        assert e.value.status_code == 503 and "START ashwassms" in e.value.detail
+        assert fake.subscribed == [] and fake.sms == []
         assert not auth.consume_code(s, NEW_VD, "000000")
 
 

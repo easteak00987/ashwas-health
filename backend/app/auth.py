@@ -139,14 +139,11 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
             s.commit()
             return None  # Applink texts the code itself; we never see it
         if new_village_doctor or village_doctor(s, phone):
-            # The app's OTP opt-in is off (E1825): Applink texts the user "reply A" and bills the portal price.
-            asked = client(s).subscribe(phone)
-            s.add(LoginCode(phone=phone, code_hash="subscription", expires_at=datetime.now(), used=True))  # rate limit
+            # Applink sent no code (e.g. E8405 after an unused one). Joining by SMS still works: START, then reply A.
+            s.add(LoginCode(phone=phone, code_hash="otp_failed", expires_at=datetime.now(), used=True))  # rate limit
             s.commit()
-            if not asked:
-                raise HTTPException(503, "This number could not be registered. Check that it is a Banglalink number and try later.")
-            raise HTTPException(409, "To join, reply A to the SMS from 21213. It states the price, if any. "
-                                     "Then ask for the sign-in code again.")
+            raise HTTPException(503, "Banglalink did not send a code to this number just now. Try again later, or join by "
+                                     "SMS: send START ashwassms to 21213, reply A, then sign in here.")
     code = f"{secrets.randbelow(10**6):06d}"
     attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
     s.add(attempt)

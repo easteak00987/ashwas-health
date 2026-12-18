@@ -167,6 +167,7 @@ function NewCase({ onSent }: { onSent: (c: VdCase) => void }) {
   const [waiting, setWaiting] = useState(false); // an earlier case still has an unanswered question
   const dict = useT();
   const t = dict.vd;
+  const mock = useStatus().status?.applink === "mock";
 
   async function send(closeOpen = false) {
     setBusy(true);
@@ -203,7 +204,7 @@ function NewCase({ onSent }: { onSent: (c: VdCase) => void }) {
           className="w-full resize-y rounded-[12px] border border-line bg-paper px-3 py-2.5 font-mono text-[14px] leading-relaxed focus:border-primary"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={() => setText(EXAMPLE)} className="min-h-11 rounded-[10px] px-1 text-sm text-primary underline underline-offset-2">{t.useExample}</button>
+          {mock && <button type="button" onClick={() => setText(EXAMPLE)} className="min-h-11 rounded-[10px] px-1 text-sm text-primary underline underline-offset-2">{t.useExample}</button>}
           <button disabled={busy || text.trim().length < 2} className={`${BUTTON.primary} gap-1.5`}>
             <Send className="size-4" aria-hidden /> {busy ? dict.signIn.checking : t.check}
           </button>
