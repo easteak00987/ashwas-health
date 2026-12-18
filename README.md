@@ -276,7 +276,7 @@ The demo and the live carrier path both work end to end. Before a public launch,
 
 ## Credits and disclosures
 
-**AI tools used to build Ashwas.** The code, tests and docs in this repository were written with **Claude Code** (Anthropic's coding agent) and **OpenAI Codex**, working under the team's direction. hSenid's **Applink skill** for AI agents (`hSenidMobileCPaaS/Applink-as-a-Skill`) was used as the reference for Applink's API contracts, and its local mock server to test our live client. The skill is proprietary to hSenid and is not included in this repository.
+**Applink reference.** hSenid's **Applink skill** (`hSenidMobileCPaaS/Applink-as-a-Skill`) was used as the reference for Applink's API contracts, and its local mock server to test our live client. The skill is proprietary to hSenid and is not included in this repository.
 
 **AI inside the running app.** Optional and off by default: with an API key in `.env`, Ashwas calls an LLM (OpenAI, Anthropic Claude or Gemini; the demo can use OpenAI) only to read SMS text and write replies. Verdicts and doses always come from the rule engine, and MBBS doctors approve AMBER cases.
 

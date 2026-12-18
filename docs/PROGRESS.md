@@ -21,7 +21,7 @@ Needs the team
 
 Done
 - Live test server `ashwas-live` on Render (free plan, real Applink, restricted to the six whitelisted SIMs). Vercel forwards Applink callbacks through `/live-api/applink/*` via `LIVE_BACKEND_URL`.
-- Web sign-up by Applink OTP worked on 01915691994; button-phone sign-up (`START ashwassms`, reply A, then `ashwassms REG <name> <union> <upazila>`) worked on 01991000166. Applink reports both REGISTERED.
+- Web sign-up by Applink OTP worked on the SIM ending 1994; button-phone sign-up (`START ashwassms`, reply A, then `ashwassms REG <name> <union> <upazila>`) worked on the SIM ending 0166. Applink reports both REGISTERED.
 - Fixed: OTP codes were limited to 6 digits, but Applink sends 5. Inputs and the API now accept 4 to 8 digits.
 - Fixed: a second OTP is no longer requested while one is still valid, and a failed OTP now says so (with the SMS route) instead of a misleading "reply A".
 - Incoming SMS during carrier testing no longer needs an IP allow-list; only our app ID and whitelisted senders are accepted.
@@ -32,7 +32,7 @@ Decisions
 
 Needs the team
 - Change the Applink portal welcome text, which still says "free registration".
-- 01936300211 is blocked from new OTPs (E8405) after an unverified code; use START ashwassms for it.
+- The SIM ending 0211 is blocked from new OTPs (E8405) after an unverified code; use START ashwassms for it.
 - Send `STOP ashwassms` to 21213 from test SIMs that should stop paying.
 - E8405 (not in Applink's published codes): Applink refuses a new OTP while its earlier one for that number is open. Observed blocked 6 to 8 minutes after the first code and clear again within 2 hours 20 minutes. The site now reopens the earlier code on E8405, so the SMS the user already has still works. Ask Applink how long an OTP stays open.
 
@@ -373,8 +373,8 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - The ৳10 review fee uses Applink CaaS as published: a one-time charge needs an OTP from the payer, so the village doctor replies `PAY <OTP>`. The fee is requested after the approved reply is sent; the reply is never held back for payment. Whether a per-case OTP is acceptable, or reviews should be covered by the subscription instead, is an open question for Applink and the team.
 - The mock settles a charge as soon as the OTP is right; live mode waits for Applink's charging notification, which is the only thing that marks a fee paid.
 
-- The Applink plugin (`/plugin marketplace add …`, `/plugin install applink@applink`) can only be installed by typing those commands in Claude Code; the same skill content was installed from the repository into `~/.claude/skills/applink` and used from there.
-- hSenid's Applink skill (and its mock server) is proprietary, so it is not copied into this repo. The live-client tests look for it in `~/.claude/skills/applink` or `APPLINK_MOCK_DIR` and skip with a clear reason when it or Node.js is missing.
+- hSenid's Applink skill was installed locally from its repository and used as the API reference.
+- hSenid's Applink skill (and its mock server) is proprietary, so it is not copied into this repo. The live-client tests look for it in a local skills folder or `APPLINK_MOCK_DIR` and skip with a clear reason when it or Node.js is missing.
 - The mock always echoes its sample `externalTrxId`, so a mismatched echo on CaaS OTP generation is now logged instead of failing the charge. It stays safe: settlement matches our own `externalTrxId`, so a mismatched charge could never be marked paid.
 - `/applink/notify` is kept as one URL for both notifications (told apart by `externalTrxId` vs `subscriberId` + `status`), next to the two specific routes, so either portal setup works.
 - Team FOUR04 (4 members), track Inter-University, application name Ashwas are filled into `docs/APPLINK_EMAILS.md`. The repository is public, so members' emails and phone numbers are kept only in a local, git-ignored copy (`docs/APPLINK_EMAILS.local.md`, listed in `.git/info/exclude`).
