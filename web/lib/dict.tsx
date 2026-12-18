@@ -46,7 +46,8 @@ export const en = {
     union: "Union",
     upazila: "Upazila",
     joinTerms:
-      "Joining is free on any Banglalink number. Banglalink texts you a code to confirm it is yours. A case an MBBS doctor reviews costs Tk 10, charged only after you enter a separate code for it. Text STOP to leave.",
+      "Ashwas costs Tk 1 a day (about Tk 30 a month) on any Banglalink number, charged by Banglalink. Banglalink texts you a code to confirm it is yours; entering it starts the subscription. A case an MBBS doctor reviews may cost Tk 10 more, charged only after you enter a separate code for it. Text STOP any time to stop the charge.",
+    liveCharge: "On Banglalink, a new number joins Ashwas for Tk 1 a day (about Tk 30 a month), confirmed with the code Banglalink texts you. Send STOP any time to stop the charge.",
     bmdc: "BMDC registration number",
     mobile: "Mobile number",
     sendCode: "Send me a code",
@@ -204,9 +205,9 @@ export const en = {
     whoEyebrow: "Who it's for",
     whoTitle: <>Four people, <em className="font-serif font-normal">one case.</em></>,
     people: [
-      { who: "Village doctor", get: "A guideline check on their plan within a minute, by SMS on any phone, and a safe answer when a case is beyond them.", pays: "Monthly Applink subscription; pricing announced at launch" as ReactNode },
-      { who: "Patient", get: "Daily medicine reminders by Flash SMS and a simple check-in: 1 bhalo, 2 kharap, 3 oshudh kheyechi. Home readings (BP, sugar, oxygen, temperature) by SMS. Messages in Bangla, Banglish or English.", pays: "Nothing to install; consent by OTP" as ReactNode },
-      { who: "Son or daughter", get: "An SMS when a parent misses medicine or feels unwell, and a short weekly summary, from Dhaka or abroad.", pays: "Kemon Achen subscription for a parent" as ReactNode },
+      { who: "Village doctor", get: "A guideline check on their plan within a minute, by SMS on any phone, and a safe answer when a case is beyond them.", pays: <><Tk />1 a day (about <Tk />30 a month) by Banglalink subscription; send STOP to cancel</> as ReactNode },
+      { who: "Patient", get: "Daily medicine reminders by Flash SMS and a simple check-in: 1 bhalo, 2 kharap, 3 oshudh kheyechi. Home readings (BP, sugar, oxygen, temperature) by SMS. Messages in Bangla, Banglish or English.", pays: <>Nothing to install; <Tk />1 a day on the patient&apos;s number after consent by OTP</> as ReactNode },
+      { who: "Son or daughter", get: "An SMS when a parent misses medicine or feels unwell, and a short weekly summary, from Dhaka or abroad.", pays: <><Tk />1 a day for alerts and the weekly summary</> as ReactNode },
       { who: "MBBS doctor", get: "A review queue sorted by urgency, with the AI's summary, the rule that fired and the guideline. Approve or edit in seconds.", pays: <>Doctor-reviewed cases are charged <Tk />10 through Applink CaaS</> as ReactNode },
     ],
     applinkEyebrow: "Built on Applink",
@@ -223,7 +224,7 @@ export const en = {
     faqEyebrow: "Questions",
     faqTitle: <>Before you <em className="font-serif font-normal">ask.</em></>,
     faq: [
-      ["What does it cost?", <>A case a doctor reviews costs the village doctor <Tk />10, charged through Applink and confirmed with a code on their phone. Monthly subscriptions for village doctors and for families: pricing announced at launch. SMS (and USSD, once live) are charged by the mobile operator as usual. Ashwas&apos;s own fees are always shown and confirmed on the phone first.</>],
+      ["What does it cost?", <>A case a doctor reviews costs the village doctor <Tk />10, charged through Applink and confirmed with a code on their phone. Each number that gets Ashwas SMS pays <Tk />1 a day (about <Tk />30 a month) through a Banglalink subscription, confirmed with a code first; send STOP to cancel. SMS (and USSD, once live) are charged by the mobile operator as usual. Ashwas&apos;s own fees are always shown and confirmed on the phone first.</>],
       ["Who sees my data?", <>The MBBS doctors who review cases, the village doctor who sent the case, and for Kemon Achen only the one family member the patient agreed to. A hospital receiving a referral sees a short summary for 72 hours, without the patient&apos;s or family&apos;s phone numbers. Every look and every action is recorded. Details on the <Link href="/privacy" className="underline underline-offset-2">privacy page</Link>.</>],
       ["How do I stop?", <>Reply <span className="code">STOP</span> to any Kemon Achen SMS. The family can also stop it from the family view. To delete the patient&apos;s records, reply <span className="code">MUCHUN</span> from the patient&apos;s phone.</>],
       ["Does it replace my doctor?", <>No. Ashwas checks a village doctor&apos;s plan against guideline rules and asks a registered MBBS doctor to review the cases that need one. The village doctor stays responsible for the patient, and in an emergency you call 999 or go to the hospital.</>],
@@ -385,7 +386,8 @@ export const bn: Dict = {
     union: "ইউনিয়ন",
     upazila: "উপজেলা",
     joinTerms:
-      "যেকোনো বাংলালিংক নম্বরে যোগ দেওয়া ফ্রি। নম্বরটি আপনার কিনা নিশ্চিত করতে বাংলালিংক একটি কোড পাঠাবে। MBBS ডাক্তার রিভিউ করা প্রতিটি কেসে Tk 10 লাগে, আলাদা একটি কোড দেওয়ার পরেই কাটা হয়। বের হতে STOP লিখে পাঠান।",
+      "যেকোনো বাংলালিংক নম্বরে আশ্বাসের খরচ দিনে Tk 1 (মাসে প্রায় Tk 30), বাংলালিংক কাটে। নম্বরটি আপনার কিনা নিশ্চিত করতে বাংলালিংক একটি কোড পাঠাবে; কোড দিলেই সাবস্ক্রিপশন শুরু হয়। MBBS ডাক্তার রিভিউ করা কেসে আরও Tk 10 লাগতে পারে, আলাদা একটি কোড দেওয়ার পরেই কাটা হয়। চার্জ বন্ধ করতে যেকোনো সময় STOP লিখে পাঠান।",
+    liveCharge: "বাংলালিংকে নতুন নম্বর দিনে Tk 1 (মাসে প্রায় Tk 30)-এ আশ্বাসে যুক্ত হয়, বাংলালিংকের পাঠানো কোড দিয়ে নিশ্চিত করতে হয়। চার্জ বন্ধ করতে যেকোনো সময় STOP লিখে পাঠান।",
     bmdc: "BMDC নিবন্ধন নম্বর",
     mobile: "মোবাইল নম্বর",
     sendCode: "কোড পাঠান",
@@ -543,9 +545,9 @@ export const bn: Dict = {
     whoEyebrow: "কাদের জন্য",
     whoTitle: <>চারজন মানুষ, <em className="font-serif font-normal">একটি কেস।</em></>,
     people: [
-      { who: "গ্রামের ডাক্তার", get: "যেকোনো ফোনে SMS-এ এক মিনিটের মধ্যে প্ল্যানের গাইডলাইন যাচাই, আর কেস সামর্থ্যের বাইরে হলে নিরাপদ উত্তর।", pays: "মাসিক Applink সাবস্ক্রিপশন; দাম চালুর সময় জানানো হবে" },
-      { who: "রোগী", get: "Flash SMS-এ প্রতিদিন ওষুধের রিমাইন্ডার আর সহজ উত্তর: 1 ভালো, 2 খারাপ, 3 ওষুধ খেয়েছি। বাড়িতে মাপা প্রেসার, সুগার, অক্সিজেন, তাপমাত্রা SMS-এ। বার্তা বাংলা, বাংলিশ বা ইংরেজিতে।", pays: "কিছু ইনস্টল করতে হয় না; সম্মতি OTP দিয়ে" },
-      { who: "ছেলে বা মেয়ে", get: "মা-বাবা ওষুধ না খেলে বা অসুস্থ বোধ করলে SMS, আর সপ্তাহে একটি ছোট সারাংশ, ঢাকা বা বিদেশ থেকেও।", pays: "মা-বাবার জন্য কেমন আছেন সাবস্ক্রিপশন" },
+      { who: "গ্রামের ডাক্তার", get: "যেকোনো ফোনে SMS-এ এক মিনিটের মধ্যে প্ল্যানের গাইডলাইন যাচাই, আর কেস সামর্থ্যের বাইরে হলে নিরাপদ উত্তর।", pays: <>বাংলালিংক সাবস্ক্রিপশনে দিনে <Tk />1 (মাসে প্রায় <Tk />30); বন্ধ করতে STOP</> },
+      { who: "রোগী", get: "Flash SMS-এ প্রতিদিন ওষুধের রিমাইন্ডার আর সহজ উত্তর: 1 ভালো, 2 খারাপ, 3 ওষুধ খেয়েছি। বাড়িতে মাপা প্রেসার, সুগার, অক্সিজেন, তাপমাত্রা SMS-এ। বার্তা বাংলা, বাংলিশ বা ইংরেজিতে।", pays: <>কিছু ইনস্টল করতে হয় না; OTP দিয়ে সম্মতির পর রোগীর নম্বরে দিনে <Tk />1</> },
+      { who: "ছেলে বা মেয়ে", get: "মা-বাবা ওষুধ না খেলে বা অসুস্থ বোধ করলে SMS, আর সপ্তাহে একটি ছোট সারাংশ, ঢাকা বা বিদেশ থেকেও।", pays: <>সতর্কবার্তা ও সাপ্তাহিক সারাংশের জন্য দিনে <Tk />1</> },
       { who: "MBBS ডাক্তার", get: "জরুরিতা অনুযায়ী সাজানো রিভিউ তালিকা, AI-এর সারাংশ, কোন নিয়ম কাজ করেছে আর গাইডলাইন। কয়েক সেকেন্ডে অনুমোদন বা সংশোধন।", pays: <>ডাক্তার রিভিউ করা প্রতিটি কেসে Applink CaaS-এর মাধ্যমে <Tk />10</> },
     ],
     applinkEyebrow: "Applink-এর উপর তৈরি",
@@ -562,7 +564,7 @@ export const bn: Dict = {
     faqEyebrow: "প্রশ্ন",
     faqTitle: <>জিজ্ঞেস করার <em className="font-serif font-normal">আগেই।</em></>,
     faq: [
-      ["খরচ কত?", <>ডাক্তার রিভিউ করা প্রতিটি কেসে গ্রামের ডাক্তারের খরচ <Tk />10, Applink-এর মাধ্যমে কাটা হয় এবং ফোনে একটি কোড দিয়ে নিশ্চিত করতে হয়। গ্রামের ডাক্তার ও পরিবারের মাসিক সাবস্ক্রিপশনের দাম চালুর সময় জানানো হবে। SMS (এবং চালু হলে USSD) মোবাইল অপারেটর স্বাভাবিক নিয়মে চার্জ করে। আশ্বাসের নিজের যেকোনো ফি আগে ফোনে দেখানো ও নিশ্চিত করা হয়।</>],
+      ["খরচ কত?", <>ডাক্তার রিভিউ করা প্রতিটি কেসে গ্রামের ডাক্তারের খরচ <Tk />10, Applink-এর মাধ্যমে কাটা হয় এবং ফোনে একটি কোড দিয়ে নিশ্চিত করতে হয়। যে নম্বরে আশ্বাসের SMS যায়, সেই নম্বরে বাংলালিংক সাবস্ক্রিপশনে দিনে <Tk />1 (মাসে প্রায় <Tk />30), আগে কোড দিয়ে নিশ্চিত করতে হয়; বন্ধ করতে STOP। SMS (এবং চালু হলে USSD) মোবাইল অপারেটর স্বাভাবিক নিয়মে চার্জ করে। আশ্বাসের নিজের যেকোনো ফি আগে ফোনে দেখানো ও নিশ্চিত করা হয়।</>],
       ["আমার তথ্য কে দেখে?", <>যে MBBS ডাক্তাররা কেস রিভিউ করেন, যে গ্রামের ডাক্তার কেস পাঠিয়েছেন, আর কেমন আছেন-এর ক্ষেত্রে শুধু রোগীর সম্মতি দেওয়া একজন পরিবারের সদস্য। রেফারাল পাওয়া হাসপাতাল 72 ঘণ্টার জন্য একটি ছোট সারাংশ দেখে, রোগী বা পরিবারের ফোন নম্বর ছাড়া। প্রতিটি দেখা ও কাজ রেকর্ড করা হয়। বিস্তারিত <Link href="/privacy" className="underline underline-offset-2">প্রাইভেসি পাতায়</Link>।</>],
       ["কীভাবে বন্ধ করব?", <>যেকোনো কেমন আছেন SMS-এর উত্তরে <span className="code">STOP</span> লিখুন। পরিবারও পরিবারের পাতা থেকে বন্ধ করতে পারে। রোগীর সব তথ্য মুছতে রোগীর ফোন থেকে <span className="code">MUCHUN</span> লিখে পাঠান।</>],
       ["এটা কি আমার ডাক্তারের বদলে?", <>না। আশ্বাস গাইডলাইনের নিয়মে গ্রামের ডাক্তারের প্ল্যান যাচাই করে, আর যে কেসে দরকার সেখানে একজন নিবন্ধিত MBBS ডাক্তারকে রিভিউ করতে বলে। রোগীর দায়িত্ব গ্রামের ডাক্তারেরই থাকে, আর জরুরি অবস্থায় 999-এ ফোন করুন বা হাসপাতালে যান।</>],

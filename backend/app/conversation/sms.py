@@ -26,7 +26,7 @@ def handle_sms(s: Session, phone: str, text: str) -> None:
         # Ending the subscription is never read as a case. Records stay; REG starts it again.
         if client(s).unsubscribe(phone):
             synchronize(s, phone, "UNREGISTERED")
-            client(s).send_sms(phone, "Ashwas Check bondho holo, ar mashik charge hobe na. Abar chalu korte REG pathan.")
+            client(s).send_sms(phone, "Ashwas Check bondho holo, ar protidin Tk 1 kata hobe na. Abar chalu korte REG pathan.")
         else:
             client(s).send_sms(phone, "Ashwas: bondho kora jayni. Ektu pore abar STOP pathan.")
         audit.log(s, "sms_in", f"village doctor {vd.code} asked to stop")

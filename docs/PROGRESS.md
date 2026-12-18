@@ -51,7 +51,8 @@
 - The `codex/ashwas-sms-testing` branch (14 December) is older than `main` and its Applink changes are already in `main`; it was left as is, not merged.
 
 ### Needs the team
-- AshwasSMS (APP_019327): approved on 17 December, but saved with subscription charging BDT 1/day and the API key has not arrived. Do not enrol real numbers until Applink turns the charge off and sends the key.
+- AshwasSMS (APP_019327): approved on 17 December with subscription charging BDT 1/day. Applink sent the API key on 18 December and said charging cannot be fully free (one of SMS, CaaS or subscription must charge). **Decision (18 Dec): we keep Tk 1 a day as the business model.** Every number that receives Ashwas SMS (village doctor, patient, family) subscribes for Tk 1 a day (about Tk 30 a month), confirmed by Banglalink's code, cancelled with STOP. The Tk 10 CaaS review fee stays in the code but is untested on this app. The website and sign-in show the charge before a code is sent.
+- The key is in the git-ignored `.env.carrier` and `handoff/render-live.env`, which also now set `APPLINK_FREE_REGISTRATION_CONFIRMED=true`. Despite its name, that flag now means "the Tk 1 a day charge is accepted, registration may proceed". The Render live service needs the same values set by the team. Subscribe only the team's own whitelisted SIMs.
 - The demo backend on Render must be redeployed (Manual Deploy) for `/patient` to work on the public site; Vercel deploys the page itself from `main`.
 
 ## Doctor and village doctor talk before a decision (2026-12-14)

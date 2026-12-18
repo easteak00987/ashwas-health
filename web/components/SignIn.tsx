@@ -115,6 +115,9 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
       {demo && mode === "signin" && status?.env === "sandbox" && status.applink === "mock" && (
         <p className="mt-4 rounded-[10px] bg-primary-soft px-3 py-2 text-sm">{t.demo}: {demo}</p>
       )}
+      {status?.applink === "live" && !(mode === "signup" && village) && (
+        <p className="mt-4 text-sm text-muted">{t.liveCharge}</p>
+      )}
       {!sent ? (
         <form onSubmit={requestCode} className="mt-6 grid gap-4">
           {mode === "signup" && village && (
