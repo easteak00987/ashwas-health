@@ -129,6 +129,11 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
     if needs_registration(s, phone):
+        pending = s.scalar(select(LoginCode.id).where(LoginCode.phone == phone, LoginCode.used.is_(False),
+                                                      LoginCode.code_hash.startswith(APPLINK_OTP), LoginCode.attempts < MAX_TRIES,
+                                                      LoginCode.expires_at > datetime.now()))
+        if pending:
+            return None  # the code Applink already sent is still valid: never ask Applink for a second one
         if ref := client(s).request_otp(phone):
             s.add(LoginCode(phone=phone, code_hash=APPLINK_OTP + ref, expires_at=datetime.now() + CODE_TTL))
             s.commit()

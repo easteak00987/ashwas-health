@@ -150,7 +150,10 @@ class LiveApplink:
         code = str(data.get("statusCode", ""))
         # Provider details may contain subscriber information or credentials.
         safe_code = code if re.fullmatch(r"[SEP]\d{4}|TRANSPORT|INVALID_RESPONSE", code) else "UNKNOWN"
-        audit.log(self.s, "system", f"applink {path} -> {safe_code}", {"status": safe_code, "ok": code == ok})
+        extra = {"status": safe_code, "ok": code == ok}
+        if code != ok:  # undocumented codes (E8405) are only explained by statusDetail; numbers and refs are scrubbed
+            extra["detail"] = re.sub(r"tel:\S+|\d{4,}", "#", str(data.get("statusDetail", "")))[:160]
+        audit.log(self.s, "system", f"applink {path} -> {safe_code}", extra)
         return data
 
     def send_sms(self, to, text, flash=False, case_id=None):
