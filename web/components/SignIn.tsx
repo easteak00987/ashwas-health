@@ -149,7 +149,7 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
           {sandboxCode && <p className="rounded-[10px] bg-primary-soft px-3 py-2 text-sm">{t.sandbox}</p>}
           <label className="text-sm font-medium">
             {t.code}
-            <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(asciiDigits(e.target.value))} className={`${field} code tracking-[0.3em]`} />
+            <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{4,8}" maxLength={8} value={code} onChange={(e) => setCode(asciiDigits(e.target.value))} className={`${field} code tracking-[0.3em]`} />
           </label>
           <div className="flex flex-wrap gap-3">
             <button disabled={busy} className={button}>{busy ? t.checking : t.signIn}</button>

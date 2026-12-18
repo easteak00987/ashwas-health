@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 const DSN = process.env.NEXT_PUBLIC_SENTRY_DSN ?? "";
 const PHONE = /(?:\+?880|0)1[3-9]\d{8}/g;
-const CODE = /\b\d{6}\b/g;
+const CODE = /\b\d{4,8}\b/g;
 const scrub = (s?: string) => s?.replace(PHONE, "01*****").replace(CODE, "******");
 
 /** Sentry in the browser, only when NEXT_PUBLIC_SENTRY_DSN is set; loaded after the page, so it costs nothing otherwise.

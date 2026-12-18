@@ -220,7 +220,7 @@ class CodeRequest(PhoneBody):
 
 
 class CodeBody(PhoneBody):
-    code: str = Field(pattern=r"^\s*\d{6}\s*$")
+    code: str = Field(pattern=r"^\s*\d{4,8}\s*$")  # Applink OTPs are not always 6 digits
 
 
 class VillageForm(BaseModel):

@@ -164,7 +164,7 @@ export function AccountPanel({ me, onChanged, onGone }: { me: Me; onChanged: () 
         {sent && (
           <label className="text-sm font-medium">
             {t.codeToNew}
-            <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(asciiDigits(e.target.value))} className={`${field} tracking-[0.3em]`} />
+            <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{4,8}" maxLength={8} value={code} onChange={(e) => setCode(asciiDigits(e.target.value))} className={`${field} tracking-[0.3em]`} />
           </label>
         )}
         {error && <p id="acct-err" role="alert" className="text-sm text-verdict-red-strong">{error}</p>}
