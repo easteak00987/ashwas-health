@@ -11,7 +11,7 @@ def test_valid_applink_otp_is_not_requested_twice(fresh_db, monkeypatch):
     phone = "01710000049"
     monkeypatch.setattr(config, "APPLINK_TESTING", True)
     monkeypatch.setattr(config, "APPLINK_TEST_NUMBERS", {phone})
-    monkeypatch.setattr(config, "APPLINK_FREE_REGISTRATION_CONFIRMED", True)
+    monkeypatch.setattr(config, "APPLINK_FREE_REGISTRATION_CONFIRMED", True, raising=False)
     monkeypatch.setattr(auth, "needs_registration", lambda *_: True)
     monkeypatch.setattr(auth, "client", LiveApplink)
     calls = []
