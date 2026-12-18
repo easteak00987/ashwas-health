@@ -337,9 +337,8 @@ kbd {
 }
 
 /* Dark theme for the app pages: a clinic at night. Warm charcoal surfaces (ink on paper, not green-black),
-   lime as the one accent, off-white primary buttons, and the lit phone screens as the bright moment.
-   The landing keeps its own designed dark/light rhythm, so it is left out. */
-html.dark:not(:has(main.landing)) {
+   lime as the one accent, off-white primary buttons, and the lit phone screens as the bright moment. */
+html.dark {
   color-scheme: dark;
   --color-ink: #efe9de; /* primary text */
   --color-muted: #a59e92; /* secondary and meta, 6:1 on cards */

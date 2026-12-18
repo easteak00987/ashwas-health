@@ -32,7 +32,7 @@ export function TiltPhone() {
         aria-hidden
       >
         <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-night/40" />
-        <div className="relative h-[230px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]" style={{ transform: "translateZ(18px)" }}>
+        <div className="relative h-[230px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]" data-light style={{ transform: "translateZ(18px)" }}>
           <div className="dither absolute inset-0 opacity-70" />
           <div className="relative p-3 font-mono text-[13px] leading-relaxed text-ink">
             <p className="text-[10px] uppercase tracking-[0.2em] text-ink/60">USSD menu</p>

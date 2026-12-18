@@ -114,7 +114,7 @@ export function ScrollStory() {
         </ol>
         <div className="mx-auto w-[260px] rounded-[40px] bg-gradient-to-b from-[#1d2c26] to-[#0e1714] p-3.5 pb-10 shadow-[0_24px_48px_-24px_rgb(12_18_16/0.55)]" aria-hidden>
           <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-night/40" />
-          <div className="relative h-[330px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]">
+          <div className="relative h-[330px] overflow-hidden rounded-[12px] border-4 border-[#0a110e] bg-[#dfe6d3]" data-light>
             <div className="dither absolute inset-0 opacity-70" />
             <div className="relative h-full"><Screen step={step} /></div>
           </div>

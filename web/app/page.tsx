@@ -10,6 +10,7 @@ import { Spotlight } from "@/components/landing/Spotlight";
 import { TiltPhone } from "@/components/landing/TiltPhone";
 import { Analytics } from "@/components/Analytics";
 import { PageFade } from "@/components/PageFade";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerdictBadge } from "@/components/VerdictBadge";
 
 // Inter has no taka sign; Hind Siliguri does.
@@ -74,6 +75,7 @@ export default function Home() {
           <a href="#ai" className="hover:text-paper max-sm:hidden">The AI</a>
           <a href="#applink" className="hover:text-paper max-sm:hidden">Applink</a>
           <Link href="/doctor" className="ml-auto hover:text-paper">Ashwas Doctor</Link>
+          <ThemeToggle className="border-paper/25 text-paper/80 hover:border-paper/60 hover:text-paper" />
         </nav>
       </header>
 

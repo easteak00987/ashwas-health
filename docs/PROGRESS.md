@@ -2,12 +2,13 @@
 
 ## Premium pass: dark mode, shrinking hero, hold to confirm (2026-12-18)
 
-- **Dark mode** on the app pages (doctor, village doctor, Try it, family, patient, admin): a sun/moon button in the header; the new theme wipes out in a circle from the button (View Transitions), instantly with reduced motion. The choice is saved and applied before first paint, so there is no light flash. Default stays light. The landing page keeps its own designed dark/light sections and is not themed.
+- **Dark mode** on the app pages (doctor, village doctor, Try it, family, patient, admin): a sun/moon button in the header; the new theme wipes out in a circle from the button (View Transitions), instantly with reduced motion. The choice is saved and applied before first paint, so there is no light flash. Default stays light. 
 - **Shrinking hero** on the landing: the night hero settles into a rounded card as you scroll (CSS scroll timeline; static with reduced motion or in browsers without scroll timelines).
 - **Gliding nav pill**: the header highlight slides to the link under the pointer or keyboard focus and back to the current page.
 - **Hold to confirm**: actions that cannot be undone (escalate to RED, stop Kemon Achen, admin delete/reject) still ask first, and the confirm button must now be held for 600 ms while it fills; letting go early cancels. Keyboard and screen readers confirm with one press.
 - **Dark palette redone** (unslop pass): warm charcoal surfaces in steps (page #161513, cards #1c1a18, raised #2a2824, hairlines at 9%) instead of one green-black; lime is the single accent (links, labels, focus); primary buttons are off-white with dark text; handsets turn graphite so the lit phone screen is the bright moment; "taken" stays semantic green.
 - **Fewer boxes**: the Try it case library and scenario player, and the patient and family sections, are open sections divided by hairlines instead of cards. The family week grid and the reply bubble stay as cards.
+- **Night mode on the landing too**: the switch sits in the landing menu; light sections turn warm charcoal, the dark sections stay, and the phone screens keep their lit LCD look.
 - Fixed: the family week grid used the dose time as a React key, which clashed when two doses share a time.
 
 ### Decisions

@@ -9,8 +9,8 @@ const watch = (onChange: () => void) => {
   return () => o.disconnect();
 };
 
-/** Light/dark switch for the app pages. The new theme wipes out in a circle from the button; instant with reduced motion. */
-export function ThemeToggle() {
+/** Light/dark switch. The new theme wipes out in a circle from the button; instant with reduced motion. */
+export function ThemeToggle({ className = "border-line text-muted hover:border-primary hover:text-ink" }: { className?: string }) {
   const dark = useSyncExternalStore(watch, () => document.documentElement.classList.contains("dark"), () => null);
 
   function apply(next: boolean) {
@@ -44,7 +44,7 @@ export function ThemeToggle() {
       aria-pressed={dark}
       aria-label="Dark mode"
       title={dark ? "Switch to light" : "Switch to dark"}
-      className="grid size-9 place-items-center rounded-full border border-line text-muted transition-colors duration-150 hover:border-primary hover:text-ink"
+      className={`grid size-9 place-items-center rounded-full border transition-colors duration-150 ${className}`}
     >
       {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
     </button>
