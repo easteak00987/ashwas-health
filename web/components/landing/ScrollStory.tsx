@@ -4,19 +4,15 @@ import { loadGsap } from "./gsap";
 import { useEffect, useRef, useState } from "react";
 import { SmsBubble } from "@/components/SmsBubble";
 import { VerdictBadge } from "@/components/VerdictBadge";
+import { useT } from "@/lib/i18n";
 import { useReducedMotion } from "./useReducedMotion";
 
 const RAW = "meye 3 bochor 12kg jor 3 din 102 khashi nishshash 48 dibo zimax syp + napa";
 const REPLY =
   "Ashwas GALBL: Dr. Nusrat Jahan approve korechen. Druto shash = pneumonia lokkhon. Guideline: amoxicillin. Ei antibiotic doctor er onumoti lagbe. Plan: Napa 7.5 ml (180 mg) 3 bar 3 din; Moxacil 9.5 ml (475 mg) 2 bar 5 din.";
 
-const STEPS = [
-  { title: "The village doctor texts the case", body: "Age, weight, symptoms and the medicine they plan to give, in their own words. Any phone, plain SMS." },
-  { title: "Ashwas reads it", body: "The AI turns messy Banglish or Bangla into a structured case and maps brand names to generic drugs." },
-  { title: "Rules check the plan", body: "A fixed rule engine checks danger signs, doses, duplicates and the guideline. It decides the verdict, not the AI." },
-  { title: "A real doctor signs off", body: "AMBER cases go to an MBBS doctor, who approves or edits. If no doctor has answered in 30 minutes, the village doctor is told which danger signs mean refer now." },
-  { title: "The family stays in the loop", body: "For long-term medicines, Kemon Achen sends a daily Flash SMS. If the patient feels unwell, their son or daughter hears at once." },
-];
+
+const STEP_COUNT = 5;
 
 function Screen({ step }: { step: number }) {
   return (
@@ -54,6 +50,7 @@ function Screen({ step }: { step: number }) {
 
 // A sticky phone whose screen is scrubbed by scroll, frame by frame, through the five steps.
 export function ScrollStory() {
+  const steps = useT().landing.story;
   const reduced = useReducedMotion();
   const root = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -71,7 +68,7 @@ export function ScrollStory() {
         end: "bottom bottom",
         scrub: true,
         onUpdate: (self) => {
-          setStep(Math.min(STEPS.length - 1, Math.floor(self.progress * STEPS.length)));
+          setStep(Math.min(STEP_COUNT - 1, Math.floor(self.progress * STEP_COUNT)));
           if (bar.current) bar.current.style.transform = `scaleY(${self.progress})`;
         },
       });
@@ -86,7 +83,7 @@ export function ScrollStory() {
   if (reduced) {
     return (
       <ol className="mx-auto grid max-w-3xl gap-6 px-5">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s.title} className="grid gap-1">
             <span className="font-mono text-[13px] text-muted">0{i + 1}</span>
             <h3 className="font-display text-2xl font-semibold">{s.title}</h3>
@@ -98,13 +95,13 @@ export function ScrollStory() {
   }
 
   return (
-    <div ref={root} className="relative" style={{ height: `${STEPS.length * 90}svh` }}>
+    <div ref={root} className="relative" style={{ height: `${STEP_COUNT * 90}svh` }}>
       <div className="sticky top-0 mx-auto grid h-svh max-w-[1180px] items-center gap-8 px-5 md:grid-cols-[1fr_auto]">
         <ol className="relative grid gap-5 pl-6">
           <div className="absolute inset-y-1 left-0 w-0.5 bg-line" aria-hidden>
             <div ref={bar} className="h-full origin-top bg-primary" style={{ transform: "scaleY(0)" }} />
           </div>
-          {STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <li key={s.title} aria-current={i === step ? "step" : undefined} className={`transition-opacity duration-300 ${i === step ? "opacity-100" : "opacity-35"} ${i === step ? "" : "max-md:hidden"}`}>
               <span className="font-mono text-[13px] text-muted">0{i + 1}</span>
               <h3 className="font-display text-2xl font-semibold tracking-tight md:text-[32px]">{s.title}</h3>

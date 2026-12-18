@@ -34,8 +34,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${interTight.variable} ${instrumentSerif.variable} ${inter.variable} ${hind.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        {/* Set the saved theme before first paint, so dark mode never flashes light. */}
-        <Script id="theme" strategy="beforeInteractive">{`try{localStorage.getItem("theme")==="dark"&&document.documentElement.classList.add("dark")}catch(e){}`}</Script>
+        {/* Set the saved theme and language before first paint, so dark mode never flashes light. */}
+        <Script id="theme" strategy="beforeInteractive">{`try{var d=document.documentElement,l=localStorage.getItem("lang");localStorage.getItem("theme")==="dark"&&d.classList.add("dark");if(l==="bn"||(!l&&/^bn/i.test(navigator.language)))d.lang="bn"}catch(e){}`}</Script>
         <a href="#main" className="skip-link">Skip to content</a>
         {children}
         <ErrorMonitor />

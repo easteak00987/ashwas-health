@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post, type Me } from "@/lib/api";
+import { asciiDigits, useT } from "@/lib/i18n";
 import { useStatus } from "@/lib/status";
 
 /** The signed-in account: undefined while loading, null when signed out. */
@@ -64,6 +65,9 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
   const [sandboxCode, setSandboxCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const dict = useT();
+  const t = dict.signIn;
+  const sending = dict.common.sending;
   const { box: turnstileBox, token: turnstileToken, reset: resetTurnstile } = useTurnstile();
 
   const message = (e: unknown) => String(e).replace(/^Error: \d+: /, "");
@@ -106,56 +110,56 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
 
   return (
     <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-      <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? (village ? "Join Ashwas Check" : "Ask for a doctor account") : title}</h1>
-      <p className="mt-2 text-muted">{mode === "signup" ? (village ? "The same as texting REG by SMS. Your account is made once the code proves this is your phone." : "An admin checks your BMDC registration before you can review cases.") : intro}</p>
+      <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? (village ? t.joinCheck : t.askAccount) : title}</h1>
+      <p className="mt-2 text-muted">{mode === "signup" ? (village ? t.joinCheckIntro : t.askAccountIntro) : intro}</p>
       {demo && mode === "signin" && status?.env === "sandbox" && status.applink === "mock" && (
-        <p className="mt-4 rounded-[10px] bg-primary-soft px-3 py-2 text-sm">Demo: {demo}</p>
+        <p className="mt-4 rounded-[10px] bg-primary-soft px-3 py-2 text-sm">{t.demo}: {demo}</p>
       )}
       {!sent ? (
         <form onSubmit={requestCode} className="mt-6 grid gap-4">
           {mode === "signup" && village && (
             <>
-              <label className="text-sm font-medium">Full name<input required minLength={3} maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+              <label className="text-sm font-medium">{t.fullName}<input required minLength={3} maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-sm font-medium">Union<input required minLength={2} maxLength={60} value={union} onChange={(e) => setUnion(e.target.value)} className={field} /></label>
-                <label className="text-sm font-medium">Upazila<input required minLength={2} maxLength={60} value={upazila} onChange={(e) => setUpazila(e.target.value)} className={field} /></label>
+                <label className="text-sm font-medium">{t.union}<input required minLength={2} maxLength={60} value={union} onChange={(e) => setUnion(e.target.value)} className={field} /></label>
+                <label className="text-sm font-medium">{t.upazila}<input required minLength={2} maxLength={60} value={upazila} onChange={(e) => setUpazila(e.target.value)} className={field} /></label>
               </div>
-              <p className="text-sm text-muted">Joining is free on any Banglalink number. Banglalink texts you a code to confirm it is yours. A case an MBBS doctor reviews costs Tk 10, charged only after you enter a separate code for it. Text STOP to leave.</p>
+              <p className="text-sm text-muted">{t.joinTerms}</p>
             </>
           )}
           {mode === "signup" && !village && (
             <>
-              <label className="text-sm font-medium">Full name<input required minLength={3} maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
-              <label className="text-sm font-medium">BMDC registration number<input required minLength={3} maxLength={20} value={bmdc} onChange={(e) => setBmdc(e.target.value)} className={`${field} code`} /></label>
+              <label className="text-sm font-medium">{t.fullName}<input required minLength={3} maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+              <label className="text-sm font-medium">{t.bmdc}<input required minLength={3} maxLength={20} value={bmdc} onChange={(e) => setBmdc(e.target.value)} className={`${field} code`} /></label>
             </>
           )}
           <label className="text-sm font-medium">
-            Mobile number
-            <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className={`${field} code`} />
+            {t.mobile}
+            <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(asciiDigits(e.target.value))} placeholder="01XXXXXXXXX" className={`${field} code`} />
           </label>
           {TURNSTILE_KEY && <div ref={turnstileBox} />}
-          <button disabled={busy || (!!TURNSTILE_KEY && !turnstileToken)} className={button}>{busy ? "Sending…" : "Send me a code"}</button>
+          <button disabled={busy || (!!TURNSTILE_KEY && !turnstileToken)} className={button}>{busy ? sending : t.sendCode}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-6 grid gap-4">
-          <p className="text-sm">If <span className="code">{phone}</span> {mode === "signup" ? "can sign up" : "has access"}, a 6-digit code is on its way by SMS.</p>
-          {sandboxCode && <p className="rounded-[10px] bg-primary-soft px-3 py-2 text-sm">Sandbox: no SMS is sent, so the code is filled in for you.</p>}
+          <p className="text-sm">{t.codeOnWay(phone, mode === "signup")}</p>
+          {sandboxCode && <p className="rounded-[10px] bg-primary-soft px-3 py-2 text-sm">{t.sandbox}</p>}
           <label className="text-sm font-medium">
-            Code
-            <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} className={`${field} code tracking-[0.3em]`} />
+            {t.code}
+            <input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(asciiDigits(e.target.value))} className={`${field} code tracking-[0.3em]`} />
           </label>
           <div className="flex flex-wrap gap-3">
-            <button disabled={busy} className={button}>{busy ? "Checking…" : "Sign in"}</button>
-            <button type="button" onClick={() => setSent(false)} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">Use another number</button>
+            <button disabled={busy} className={button}>{busy ? t.checking : t.signIn}</button>
+            <button type="button" onClick={() => setSent(false)} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-muted hover:text-ink">{t.otherNumber}</button>
           </div>
         </form>
       )}
       {error && <p role="alert" className="mt-4 text-sm text-verdict-red-strong">{error}</p>}
       {allowSignup && !sent && (
         <p className="mt-8 text-sm text-muted">
-          {mode === "signin" ? (village ? "New village doctor? " : "New MBBS doctor? ") : "Already have an account? "}
+          {mode === "signin" ? (village ? t.newVillage : t.newDoctor) : t.haveAccount}
           <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="text-primary underline underline-offset-2">
-            {mode === "signin" ? (village ? "Join Ashwas" : "Ask for an account") : "Sign in"}
+            {mode === "signin" ? (village ? t.joinAshwas : t.askForAccount) : t.signIn}
           </button>
         </p>
       )}

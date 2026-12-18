@@ -37,9 +37,10 @@ export function TiltPhone() {
           <div className="relative p-3 font-mono text-[13px] leading-relaxed text-ink">
             <p className="text-[10px] uppercase tracking-[0.2em] text-ink/60">USSD menu</p>
             <p className="mt-2">Ashwas Kemon Achen</p>
-            <p>1 Reading (BP/Sugar)</p>
-            <p>2 Amar oshudh</p>
+            <p>1 Amar oshudh</p>
+            <p>2 Oshudh kheyechi</p>
             <p>3 Kemon achen</p>
+            <p>4 Reading (BP/Sugar)</p>
             <p className="mt-3 border-t border-ink/20 pt-2">&gt; 1_</p>
           </div>
         </div>

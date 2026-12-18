@@ -122,3 +122,12 @@ def test_village_doctor_case_text_is_not_normalised(api):
     sms(api, VD, text)
     with session() as s:
         assert s.scalars(select(Case.raw_text)).all()[-1] == text  # the AI reads exactly what the doctor typed
+
+
+def test_bengali_digit_phone_is_the_same_person(api):
+    from app import auth
+
+    assert auth.normalize_phone("০১৭১০০০০০০২") == "01710000002"
+    enrol(api)
+    sms(api, VD, "KA ০১৭১০০০০০০২ ০১৭১০০০০০০৩ Rahima")  # same patient typed in Bengali digits: no second record
+    assert len(api.get("/kemon/patients").json()) == 1

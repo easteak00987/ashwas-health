@@ -25,7 +25,7 @@ from app.referral.directory import label as facility_label, nearest
 from app.rules import engine
 from app.rules.engine import PlanItem
 
-PHONE = r"01[3-9]\d{8}"
+PHONE = r"01[3-9][0-9]{8}"
 DOSE_TIMES = {1: [9], 2: [9, 21], 3: [8, 14, 21], 4: [8, 12, 16, 21]}
 MISSED_AFTER = timedelta(hours=6)
 # NOT YET CLINICALLY VERIFIED: the questions and which answers count as danger must be checked by a doctor before real use.
@@ -62,7 +62,7 @@ READING_PATTERNS = [  # (kind, pattern); a reading sent by SMS is checked by the
 def start_enrolment(s: Session, vd: VillageDoctor, text: str, case: Case | None = None) -> bool | None:
     """KA <patient no> <family no> [patient name]. By SMS it is for the latest final case; the web app names the case."""
     api = client(s)
-    m = re.match(rf"KA\s+({PHONE})\s+({PHONE})\s*(.*)$", text.strip(), re.I)
+    m = re.match(rf"KA\s+({PHONE})\s+({PHONE})\s*(.*)$", M.ascii_digits(text.strip()), re.I)
     if not m:
         api.send_sms(vd.phone, "Kemon Achen: pathan KA <rogir number> <poribar number> <rogir nam>")
         return

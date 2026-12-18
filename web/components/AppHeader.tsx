@@ -5,21 +5,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LangToggle, useT } from "@/lib/i18n";
 import { useStatus } from "@/lib/status";
 
 const NAV = [
-  { href: "/doctor", label: "Ashwas Doctor" },
-  { href: "/vd", label: "Village doctor" },
-  { href: "/try", label: "Try it" },
-  { href: "/family", label: "Family view" },
-  { href: "/patient", label: "Patient" },
-];
+  { href: "/doctor", key: "doctor" },
+  { href: "/vd", key: "vd" },
+  { href: "/try", key: "try" },
+  { href: "/family", key: "family" },
+  { href: "/patient", key: "patient" },
+] as const;
 
 /** `waiting`: AMBER cases waiting for review, shown to signed-in doctors in the sticky header. */
 export function AppHeader({ waiting }: { waiting?: number }) {
   const path = usePathname();
   const { status, down } = useStatus();
   const still = useReducedMotion();
+  const t = useT();
   const [hover, setHover] = useState<string | null>(null);
   const current = NAV.find((n) => path.startsWith(n.href))?.href;
   const pill = hover ?? current;
@@ -54,23 +56,24 @@ export function AppHeader({ waiting }: { waiting?: number }) {
                   aria-hidden
                 />
               )}
-              {n.label}
+              {t.header.nav[n.key]}
             </Link>
           ))}
         </nav>
         {!!waiting && (
           <span className="whitespace-nowrap rounded-full bg-verdict-amber/15 px-3 py-1 text-sm font-medium text-ink">
-            AMBER: {waiting} waiting for review
+            {t.header.waiting(waiting)}
           </span>
         )}
         <div className="ml-auto flex items-center gap-2 font-mono text-[13px]">
+          <LangToggle />
           <ThemeToggle />
-          {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red-strong">Ashwas is not reachable right now</span>}
+          {down && <span className="rounded-full bg-verdict-red/10 px-2 py-1 text-verdict-red-strong">{t.header.down}</span>}
           {status && (
             <>
               <span
                 className="rounded-full border border-line px-2 py-1"
-                title={status.ai === "live" ? `${status.ai_provider} · ${status.ai_model}` : "No LLM key set: rule-based extractor and template replies"}
+                title={status.ai === "live" ? `${status.ai_provider} · ${status.ai_model}` : t.header.aiFallback}
               >
                 AI: {status.ai}
               </span>

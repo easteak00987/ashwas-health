@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { useT } from "@/lib/i18n";
 
 const watch = (onChange: () => void) => {
   const o = new MutationObserver(onChange);
@@ -52,6 +53,7 @@ function inkFrames(x: number, y: number): string[] {
 /** Light/dark switch. The new theme bleeds out from the button like ink; instant with reduced motion. */
 export function ThemeToggle({ className = "border-line text-muted hover:border-primary hover:text-ink" }: { className?: string }) {
   const dark = useSyncExternalStore(watch, () => document.documentElement.classList.contains("dark"), () => null);
+  const t = useT().header;
 
   function apply(next: boolean) {
     document.documentElement.classList.toggle("dark", next);
@@ -79,8 +81,8 @@ export function ThemeToggle({ className = "border-line text-muted hover:border-p
       type="button"
       onClick={toggle}
       aria-pressed={dark}
-      aria-label="Dark mode"
-      title={dark ? "Switch to light" : "Switch to dark"}
+      aria-label={t.darkMode}
+      title={dark ? t.toLight : t.toDark}
       className={`grid size-9 place-items-center rounded-full border transition-colors duration-150 ${className}`}
     >
       {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}

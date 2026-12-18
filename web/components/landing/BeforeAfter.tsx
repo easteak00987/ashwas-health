@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { ChevronsLeftRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { VerdictBadge } from "@/components/VerdictBadge";
@@ -17,6 +18,7 @@ function Field({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
 
 // Drag the divider: the messy SMS on the left becomes the structured case Ashwas works with on the right.
 export function BeforeAfter() {
+  const t = useT().landing.beforeAfter;
   const [pos, setPos] = useState(50);
   const box = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -37,7 +39,7 @@ export function BeforeAfter() {
       {/* after: the structured case */}
       <div className="absolute inset-0 grid content-center p-6 sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-muted">What Ashwas reads</p>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-muted">{t.reads}</p>
           <VerdictBadge verdict="AMBER" />
         </div>
         <dl className="mt-3 grid gap-x-10 sm:grid-cols-2">
@@ -48,17 +50,17 @@ export function BeforeAfter() {
           <Field k="Napa" v="paracetamol" />
           <Field k="Rule" v="Guideline first line: amoxicillin" warn />
         </dl>
-        <p className="mt-4 text-sm text-muted">An MBBS doctor approves the correction before the reply goes out.</p>
+        <p className="mt-4 text-sm text-muted">{t.approves}</p>
       </div>
 
       {/* before: the SMS as it arrives */}
       <div className="absolute inset-0 z-10 bg-ink" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         <div className="dither-dark absolute inset-0" aria-hidden />
         <div className="relative grid h-full max-w-3xl content-center gap-4 p-6 sm:p-10">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent">SMS from a village doctor</p>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent">{t.from}</p>
           <p className="font-mono text-xl leading-relaxed text-paper sm:text-2xl">{RAW}</p>
           <p lang="bn" className="font-bangla text-lg text-paper/70">মেয়ে ৪ বছর ১৫ কেজি জ্বর ২ দিন ১০১ দিবো নাপা সিরাপ ৭ মিলি ৩ বার</p>
-          <p className="text-sm text-paper/60">Banglish or Bangla, typed on any phone.</p>
+          <p className="text-sm text-paper/60">{t.anyPhone}</p>
         </div>
       </div>
 
@@ -66,7 +68,7 @@ export function BeforeAfter() {
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Compare the raw SMS with the structured case"
+        aria-label={t.compare}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(pos)}

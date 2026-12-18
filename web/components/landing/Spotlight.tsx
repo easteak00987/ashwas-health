@@ -1,10 +1,12 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { Eye } from "lucide-react";
 import { useRef, useState } from "react";
 
 // Messy SMS on top; the cursor's circle reveals what Ashwas extracts underneath. A button reveals it all.
 export function Spotlight() {
+  const t = useT().landing.spotlight;
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const [all, setAll] = useState(false);
@@ -39,7 +41,7 @@ export function Spotlight() {
         </div>
       </div>
       <button onClick={() => setAll((a) => !a)} aria-pressed={all} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 justify-self-start rounded-[10px] border border-line px-4 text-sm hover:border-primary">
-        <Eye className="size-4" aria-hidden /> {all ? "Show the SMS" : "Show what Ashwas reads"}
+        <Eye className="size-4" aria-hidden /> {all ? t.showSms : t.showReads}
       </button>
     </div>
   );

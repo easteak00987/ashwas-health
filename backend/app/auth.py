@@ -28,7 +28,8 @@ CODE_TTL = timedelta(minutes=5)
 MAX_TRIES = 5
 APPLINK_OTP = "applink:"  # LoginCode.code_hash of a code Applink sent: this prefix and its referenceNo
 MAX_CODES_PER_HOUR = 5
-PHONE = re.compile(r"^01[3-9]\d{8}$")
+PHONE = re.compile(r"^01[3-9][0-9]{8}$")
+BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 log = logging.getLogger("ashwas.auth")
 
 
@@ -63,7 +64,7 @@ def _hash(value: str) -> str:
 
 
 def normalize_phone(raw: str) -> str:
-    digits = re.sub(r"\D", "", raw or "")
+    digits = re.sub(r"[^0-9]", "", (raw or "").translate(BN_DIGITS))  # "০১৭..." is the same number as "017..."
     if digits.startswith("880"):
         digits = digits[2:]
     if not PHONE.match(digits):

@@ -288,7 +288,7 @@ def auth_village_signup(body: VillageSignupBody, request: Request, s: Session = 
 def auth_verify(body: VerifyBody, request: Request, response: Response, s: Session = DB):
     auth.limit(f"verify:{client_ip(request)}", 20, 600)
     form = body.village and (" ".join(body.village.name.split()), body.village.union.strip(), body.village.upazila.strip())
-    user = auth.check_code(s, auth.normalize_phone(body.phone), body.code, form or None)
+    user = auth.check_code(s, auth.normalize_phone(body.phone), body.code.strip().translate(auth.BN_DIGITS), form or None)
     if not user:
         raise HTTPException(400, "That code is wrong or has expired. Ask for a new one.")
     auth.start_session(s, user, response, request)

@@ -38,9 +38,20 @@ body {
   line-height: 1.6;
 }
 
-:lang(bn),
+:lang(bn):not(.font-mono, .code),
 .bn {
   font-family: var(--font-bangla);
+}
+/* Bengali conjuncts and vowel signs need normal tracking and taller lines than the Latin display type. */
+:lang(bn) {
+  letter-spacing: normal;
+}
+:lang(bn) :is(h1, h2, h3) {
+  line-height: 1.3;
+}
+/* The serif accent has no Bengali glyphs: a slanted fallback reads as a mistake, so it stays upright. */
+:lang(bn) em {
+  font-style: normal;
 }
 
 :focus-visible {
