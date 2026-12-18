@@ -1,5 +1,27 @@
 # Progress
 
+## Bangla website and Bengali SMS (2026-12-18)
+
+- The website switches between Bangla and English from the header (also in the account panel). The choice is saved in the browser; on a first visit a Bangla browser gets Bangla. Bangla text uses Hind Siliguri.
+- Translated: landing page, header, sign-in, account panel, patient, family, village doctor (`/vd`) and the `/try` simulator chrome. All text is in one typed dictionary, `web/lib/dict.tsx`. Nothing is translated by AI.
+- Patients and families can choose Bangla-script SMS: send `BANGLA`, `BANGLISH` or `ENGLISH`, or use USSD option 8. Templates are in `backend/app/kemon_achen/messages.py`. Medicine names, doses, readings, phone numbers and commands are copied in unchanged.
+- Bengali digits (০-৯) work in SMS, USSD, phone numbers, sign-in codes and web forms. They are converted before parsing, so `০১৭...` and `017...` are the same person.
+- The USSD root menu now follows the agreed order: 1 my medicines, 2 taken, 3 how are you, 4 BP/sugar, 5 family help, 6 nearest hospital, 7 subscription, 8 language, 0 exit.
+- `/try` has scenario 8, which plays the Bangla SMS flow.
+- The LLM is unchanged: prompts, extraction, rules, doctor summaries and village-doctor replies are untouched, and free-text replies reach the AI as typed. The village doctor and the dashboard always get Banglish.
+
+### Decisions
+- Default SMS language stays Banglish. Bangla script is per phone and opt-in.
+- Bangla SMS is on in the sandbox only. Applink documents encodings 0, 240 and 245 and nothing for Unicode, so in live mode Bangla falls back to Banglish until Applink confirms (`APPLINK_UNICODE_SMS`). USSD in live mode stays ASCII.
+- Bengali SMS is counted as UCS-2 (70 characters, 67 per part).
+- Bangla website text uses 0-9 digits, so numbers, doses and phone numbers read the same in both languages.
+- The MBBS doctor dashboard and admin pages stay in English for now (clinical staff). Scenario notes in `/try` stay in English.
+- The language preference lives in the browser, not on the server account.
+
+### Needs the team
+- A native speaker, and a doctor for the clinical lines, should review every Bangla string in `web/lib/dict.tsx` and `backend/app/kemon_achen/messages.py`.
+- Ask Applink whether Bangla (Unicode) SMS is delivered, how it is billed per part, and which encoding value to send.
+
 ## Premium pass: dark mode, shrinking hero, hold to confirm (2026-12-18)
 
 - **Dark mode** on the app pages (doctor, village doctor, Try it, family, patient, admin): a sun/moon button in the header; the new theme bleeds out from the button like ink over 1.4 s (a ragged clip-path over a View Transition; idea and easing after Codemure's MIT-licensed Ink Bleed theme changer, without its page capture and WebGL), instantly with reduced motion. The choice is saved and applied before first paint, so there is no light flash. Default stays light. 

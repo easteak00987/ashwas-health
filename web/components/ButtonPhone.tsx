@@ -4,6 +4,7 @@ import { Decision } from "@/components/Decision";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { SmsBubble } from "./SmsBubble";
+import { useT } from "@/lib/i18n";
 
 export type PhoneMsg = { key: string; text: string; out: boolean; time: string; channel: string; fresh?: boolean };
 export type UssdScreen = { session: string; text: string; final: boolean };
@@ -26,6 +27,7 @@ export function ButtonPhone({
   onSend: (text: string) => Promise<void> | void; busy?: boolean; highlight?: boolean;
   ussd?: UssdScreen | null; onUssd?: (text: string) => void; onUssdClose?: () => void;
 }) {
+  const t = useT().phone;
   const [draft, setDraft] = useState("");
   const [ussdDraft, setUssdDraft] = useState("");
   const [closed, setClosed] = useState<Set<string>>(new Set());
@@ -71,17 +73,17 @@ export function ButtonPhone({
           <div className="dither absolute inset-0 opacity-70" aria-hidden />
           <div className="relative flex items-center justify-between px-2.5 pt-1.5 font-mono text-[10px] text-ink/70">
             <span>▂▄▆ BL</span>
-            <span>{busy ? "sending…" : "Ashwas"}</span>
+            <span>{busy ? t.sending : "Ashwas"}</span>
             <span>▮▮▮▯</span>
           </div>
           <div
             ref={screen}
             role="log"
-            aria-label={`${label} messages`}
+            aria-label={t.messages(label)}
             aria-live="polite"
             tabIndex={0} className="relative flex h-[330px] flex-col gap-1.5 overflow-y-auto px-2 py-2"
           >
-            {messages.length === 0 && <p className="m-auto px-4 text-center font-mono text-xs text-ink/60">No messages yet</p>}
+            {messages.length === 0 && <p className="m-auto px-4 text-center font-mono text-xs text-ink/60">{t.none}</p>}
             {messages.map((m) => (
               <div key={m.key}><SmsBubble text={m.text} out={m.out} time={m.time} flash={m.channel === "flash"} />{!m.out && <Decision message={m.text} />}</div>
             ))}
@@ -93,22 +95,22 @@ export function ButtonPhone({
               send();
             }}
           >
-            <label className="sr-only" htmlFor={`draft-${number}`}>Message from {label}</label>
+            <label className="sr-only" htmlFor={`draft-${number}`}>{t.messageFrom(label)}</label>
             <input
               id={`draft-${number}`}
               ref={input}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={`SMS, or dial ${USSD_CODE}`}
+              placeholder={t.placeholder(USSD_CODE)}
               className="min-w-0 flex-1 bg-transparent font-mono text-[12.5px] text-ink placeholder:text-ink/45 focus:outline-none"
             />
             <button type="submit" disabled={busy || !draft.trim()} className="rounded-md bg-ink px-2 py-0.5 font-mono text-[11px] text-paper disabled:opacity-40">
-              Send
+              {t.send}
             </button>
           </form>
 
           {ussd && (
-            <div role="dialog" aria-label="USSD menu" className="absolute inset-0 z-10 flex flex-col bg-[#dfe6d3] p-3 text-ink">
+            <div role="dialog" aria-label={t.ussdMenu} className="absolute inset-0 z-10 flex flex-col bg-[#dfe6d3] p-3 text-ink">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ink/60">USSD</span>
               <p className="mt-2 flex-1 whitespace-pre-line font-mono text-[14px] leading-snug">{ussd.text}</p>
               {ussd.final ? (
@@ -123,7 +125,7 @@ export function ButtonPhone({
                     setUssdDraft("");
                   }}
                 >
-                  <label className="sr-only" htmlFor={`ussd-${number}`}>USSD reply</label>
+                  <label className="sr-only" htmlFor={`ussd-${number}`}>{t.ussdReply}</label>
                   <input
                     id={`ussd-${number}`}
                     autoFocus
@@ -131,8 +133,8 @@ export function ButtonPhone({
                     onChange={(e) => setUssdDraft(e.target.value)}
                     className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink/30 bg-white/60 px-2 font-mono text-sm"
                   />
-                  <button type="submit" className="min-h-11 rounded-lg bg-ink px-3 font-mono text-sm text-paper">Send</button>
-                  <button type="button" onClick={onUssdClose} className="min-h-11 rounded-lg px-2 font-mono text-sm text-ink/70">Cancel</button>
+                  <button type="submit" className="min-h-11 rounded-lg bg-ink px-3 font-mono text-sm text-paper">{t.send}</button>
+                  <button type="button" onClick={onUssdClose} className="min-h-11 rounded-lg px-2 font-mono text-sm text-ink/70">{t.cancel}</button>
                 </form>
               )}
             </div>
@@ -152,7 +154,7 @@ export function ButtonPhone({
                   <span className="blip absolute inset-0 rounded-full bg-white" />
                   <span className="relative size-2 rounded-full bg-white" />
                 </span>
-                Refer now · 999
+                {t.referNow}
               </motion.div>
             )}
           </AnimatePresence>
@@ -185,11 +187,11 @@ export function ButtonPhone({
         {/* soft keys + keypad */}
         <div className="mt-4 grid grid-cols-3 gap-2 px-1">
           <button type="button" onClick={() => setDraft((d) => d.slice(0, -1))} className="h-8 rounded-full bg-white/10 font-mono text-[11px] text-paper/80 hover:bg-white/15">
-            Clear
+            {t.clear}
           </button>
           <span className="mx-auto h-8 w-12 rounded-full border border-white/15" aria-hidden />
           <button type="button" onClick={send} disabled={busy} className="h-8 rounded-full bg-primary font-mono text-[11px] text-paper hover:brightness-110 disabled:opacity-50">
-            Send
+            {t.send}
           </button>
           {KEYS.map(([k, sub]) => (
             <button

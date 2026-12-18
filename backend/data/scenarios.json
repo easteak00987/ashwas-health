@@ -75,6 +75,23 @@
         {"who": "vd", "sms": "mohila 31 jor 3 din 103 chokhe betha dibo napa 500",
          "note": "Third: far above Kumarpur's usual level. Every village doctor in Kumarpur gets a warning SMS, and the Signals tab in Ashwas Doctor shows why. It is a warning to watch for danger signs, not a diagnosis."}
       ]
+    },
+    {
+      "id": "bangla-sms", "title": "8. Bangla SMS for patient and family",
+      "steps": [
+        {"who": "patient", "sms": "BANGLA",
+         "note": "Play scenario 5 first. Rahima asks for her messages in Bangla script (on USSD: dial *213#, then 8). BANGLISH or ENGLISH switch back."},
+        {"who": "family", "sms": "BANGLA",
+         "note": "Karim chooses Bangla too. Each phone keeps its own language; the village doctor stays on Banglish."},
+        {"action": "advance", "hours": 24,
+         "note": "Next dose: the Flash SMS reminder now arrives in Bangla. The medicine name and dose are never translated."},
+        {"who": "patient", "sms": "৩",
+         "note": "A Bengali digit works like an English one: ৩ = 3 = medicine taken. Ashwas then asks today's question in Bangla."},
+        {"who": "patient", "sms": "২",
+         "note": "২ = headache or dizziness. Karim is alerted in Bangla, the village doctor in Banglish."},
+        {"who": "patient", "sms": "১৬৫/১০০",
+         "note": "A BP reading typed in Bengali digits is read as 165/100 and checked by the same rules."}
+      ]
     }
   ]
 }

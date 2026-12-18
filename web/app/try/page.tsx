@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { ButtonPhone, USSD_CODE, type PhoneMsg, type UssdScreen } from "@/components/ButtonPhone";
 import { SANDBOX_URL, useStatus } from "@/lib/status";
 import { api, post, type OutMsg, type ScenarioFile, type Step } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 type Who = "vd" | "patient" | "family";
 const WHO: Who[] = ["vd", "patient", "family"];
@@ -36,6 +37,7 @@ export default function TryPage() {
 }
 
 function Player({ timeTravel }: { timeTravel: boolean }) {
+  const t = useT().tryIt;
   const [file, setFile] = useState<ScenarioFile | null>(null);
   const [msgs, setMsgs] = useState<Record<string, PhoneMsg[]>>({});
   const [ussd, setUssd] = useState<Record<string, UssdScreen | null>>({});
@@ -180,30 +182,28 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="font-display text-[32px] font-bold tracking-tight">
-                Try it <em className="font-serif font-normal">on any phone.</em>
+                {t.title}
               </h1>
-              <a className="underline" href="/try/ai-report">Case library report</a> · Use fictional data only
+              <a className="underline" href="/try/ai-report">{t.report}</a> · {t.fictional}
               <p className="mt-1 max-w-2xl text-muted">
-                Send a case from a button phone and see what Ashwas replies. This is a sandbox: nothing here reaches a real patient. Type an SMS,
-                or play a scenario step by step. AMBER cases
-                land in <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>. Once a patient is
-                enrolled in Kemon Achen, send <code className="font-mono text-ink">MENU</code>, <code className="font-mono text-ink">BP 150/95</code> or{" "}
-                <code className="font-mono text-ink">OSHUDH</code> from their phone, or try the USSD menu at <code className="font-mono text-ink">{USSD_CODE}</code>{" "}
-                (sandbox only until Applink assigns our code).
+                {t.intro1} <Link href="/doctor" className="text-primary underline underline-offset-2">Ashwas Doctor</Link>{t.intro2}{" "}
+                <code className="font-mono text-ink">MENU</code>, <code className="font-mono text-ink">BP 150/95</code> {t.or}{" "}
+                <code className="font-mono text-ink">OSHUDH</code> {t.intro3} <code className="font-mono text-ink">{USSD_CODE}</code>{" "}
+                {t.intro4}
               </p>
             </div>
           </div>
 
           <details className="mt-6 border-y border-line py-4">
-            <summary className="cursor-pointer font-medium">Case library · {library.length} unreviewed examples</summary>
+            <summary className="cursor-pointer font-medium">{t.library(library.length)}</summary>
             <div className="max-h-64 overflow-y-auto">{library.map(row=><article className="border-b border-line py-3" key={row.id}>
               <p>{row.text}</p><small>{row.source.title}</small>
-              <button type="button" disabled={playing || !!busy} onClick={()=>sendSms("vd",row.text)} className="ml-3 underline">Send example</button>
+              <button type="button" disabled={playing || !!busy} onClick={()=>sendSms("vd",row.text)} className="ml-3 underline">{t.sendExample}</button>
             </article>)}</div>
           </details>
-          <section aria-label="Scenario player" className="border-b border-line py-5">
+          <section aria-label={t.player} className="border-b border-line py-5">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm font-medium" htmlFor="scenario">Scenario</label>
+              <label className="text-sm font-medium" htmlFor="scenario">{t.scenario}</label>
               <select
                 id="scenario"
                 value={scenarioId}
@@ -218,18 +218,18 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
                 ))}
               </select>
               <button onClick={next} disabled={!step || playing || !!busy} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-sm font-medium text-paper disabled:opacity-40">
-                Next step <ChevronRight className="size-4" aria-hidden />
+                {t.next} <ChevronRight className="size-4" aria-hidden />
               </button>
               <button onClick={playAll} disabled={done || playing || !!busy} className="inline-flex whitespace-nowrap min-h-11 items-center gap-1.5 rounded-[10px] border border-line px-4 text-sm disabled:opacity-40">
-                <Play className="size-4" aria-hidden /> Play all
+                <Play className="size-4" aria-hidden /> {t.playAll}
               </button>
               {timeTravel && (
-                <button onClick={() => runStep({ action: "advance", hours: 24, note: "" })} disabled={playing} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm disabled:opacity-40" title="Move the sandbox clock forward one day">
-                  <FastForward className="size-4" aria-hidden /> +1 day
+                <button onClick={() => runStep({ action: "advance", hours: 24, note: "" })} disabled={playing} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm disabled:opacity-40" title={t.plusDayTitle}>
+                  <FastForward className="size-4" aria-hidden /> {t.plusDay}
                 </button>
               )}
               <button onClick={reset} disabled={playing} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 text-sm text-muted hover:text-ink disabled:opacity-40">
-                <RotateCcw className="size-4" aria-hidden /> Start over
+                <RotateCcw className="size-4" aria-hidden /> {t.startOver}
               </button>
             </div>
             {scenario && (
@@ -249,6 +249,7 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
                 ))}
               </ol>
             )}
+            {scenario && t.stepsNote && <p className="mt-2 text-[13px] text-muted">{t.stepsNote}</p>}
             {error && <p role="alert" className="mt-3 text-sm text-verdict-red-strong">{error}</p>}
           </section>
 
