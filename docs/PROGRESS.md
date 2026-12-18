@@ -17,6 +17,7 @@ Needs the team
 - Change the Applink portal welcome text, which still says "free registration".
 - 01936300211 is blocked from new OTPs (E8405) after an unverified code; use START ashwassms for it.
 - Send `STOP ashwassms` to 21213 from test SIMs that should stop paying.
+- E8405 (not in Applink's published codes): Applink refuses a new OTP while its earlier one for that number is open. Observed blocked 6 to 8 minutes after the first code and clear again within 2 hours 20 minutes. The site now reopens the earlier code on E8405, so the SMS the user already has still works. Ask Applink how long an OTP stays open.
 
 ## Bangla website and Bengali SMS (2026-12-18)
 
