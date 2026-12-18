@@ -1,5 +1,22 @@
 # Progress
 
+## Full flow on the real network, and live mode on the public site (2026-12-18, night)
+
+Done
+- One real SMS case ran end to end on three whitelisted SIMs (22:14 to 22:31): case from the village doctor, GREEN with the correct Napa dose, `KA <patient> <family> Rahima`, patient consent by code (22:25:43), `DISP OK` and the prescription record, then a check-in answer of chest pain sent RED to the village doctor with the nearest Upazila Health Complex and 999, and the family alert went out (22:31).
+- The button-phone flow was recorded on the SIM ending 0166: `START ashwassms`, reply A, then a case answered GREEN by SMS.
+- Live mode on https://ashwas.vercel.app works: `CARRIER_WEB_URL` was missing on Vercel, so the "Try live SMS" switch was off. It is now set to the `ashwas-live` server and production was redeployed. `/carrier-ready` returns 204.
+- README rewritten as the project's front page: live links, roles, architecture, API, setup, tests and docs.
+
+Decisions
+- Applink returned E1351 on `/otp/request` for the patient during `KA`. The existing fallback (subscription check, then our own consent code by SMS) handled it and consent succeeded; no code change.
+- The public site keeps demo mode as the default. Live mode is opt-in from the header and only works for whitelisted SIMs.
+
+Needs the team
+- Callback IP allow-list: Applink publishes no callback IPs. Testing accepts callbacks by app ID and whitelisted sender; production startup refuses to run without `APPLINK_ALLOWED_IPS`. Ask Applink for its callback IPs before a public launch.
+- Timed Flash SMS reminders (dose hours 8, 12, 16, 21) have not yet been seen on a real handset; check the next one.
+- No footage exists of the patient's (0211) or family's (1994) phone for the full flow; screenshots would complete the video.
+
 ## Live Applink end to end (2026-12-18)
 
 Done
