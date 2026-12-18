@@ -1,5 +1,23 @@
 # Progress
 
+## Live Applink end to end (2026-12-18)
+
+Done
+- Live test server `ashwas-live` on Render (free plan, real Applink, restricted to the six whitelisted SIMs). Vercel forwards Applink callbacks through `/live-api/applink/*` via `LIVE_BACKEND_URL`.
+- Web sign-up by Applink OTP worked on 01915691994; button-phone sign-up (`START ashwassms`, reply A, then `ashwassms REG <name> <union> <upazila>`) worked on 01991000166. Applink reports both REGISTERED.
+- Fixed: OTP codes were limited to 6 digits, but Applink sends 5. Inputs and the API now accept 4 to 8 digits.
+- Fixed: a second OTP is no longer requested while one is still valid, and a failed OTP now says so (with the SMS route) instead of a misleading "reply A".
+- Incoming SMS during carrier testing no longer needs an IP allow-list; only our app ID and whitelisted senders are accepted.
+
+Decisions
+- Applink does not forward SMS from numbers that have not joined. Button-phone users join with `START ashwassms` first, then `REG`.
+- The first charge is Tk 1.39 a day including tax; a SIM without that balance stays at INITIAL CHARGING PENDING.
+
+Needs the team
+- Change the Applink portal welcome text, which still says "free registration".
+- 01936300211 is blocked from new OTPs (E8405) after an unverified code; use START ashwassms for it.
+- Send `STOP ashwassms` to 21213 from test SIMs that should stop paying.
+
 ## Bangla website and Bengali SMS (2026-12-18)
 
 - The website switches between Bangla and English from the header (also in the account panel). The choice is saved in the browser; on a first visit a Bangla browser gets Bangla. Bangla text uses Hind Siliguri.
