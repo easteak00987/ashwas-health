@@ -336,33 +336,47 @@ kbd {
   }
 }
 
-/* Dark theme for the app pages. The landing keeps its own designed dark/light rhythm, so it is left out.
-   Tokens used as text flip (ink, primary, muted); surfaces that carry light text (primary and ink buttons) are pinned back. */
+/* Dark theme for the app pages: a clinic at night. Warm charcoal surfaces (ink on paper, not green-black),
+   lime as the one accent, off-white primary buttons, and the lit phone screens as the bright moment.
+   The landing keeps its own designed dark/light rhythm, so it is left out. */
 html.dark:not(:has(main.landing)) {
   color-scheme: dark;
-  --color-ink: #ebe7dc;
-  --color-primary: #8bd3b1;
-  --color-muted: #a0aca5;
-  --color-white: #141d19;
-  --color-line: #27332e;
-  --color-primary-soft: #1a3a2f;
-  background: #0b1210;
+  --color-ink: #efe9de; /* primary text */
+  --color-muted: #a59e92; /* secondary and meta, 6:1 on cards */
+  --color-primary: #c9f25c; /* links, eyebrows, focus, selection: the lime accent */
+  --color-white: #1c1a18; /* cards */
+  --color-line: rgb(239 233 222 / 0.09); /* hairlines */
+  --color-primary-soft: #2a2824; /* raised: selection, active rows, hover */
+  background: #161513;
 
-  & .bg-paper { background-color: #0b1210; }
-  & .bg-paper\/90 { background-color: rgb(11 18 16 / 0.9); }
-  & .bg-paper\/60 { background-color: rgb(11 18 16 / 0.6); }
-  & :is(.bg-ink, .bg-ink\/90) { background-color: #23302a; }
+  & .bg-paper { background-color: #161513; }
+  & .bg-paper\/90 { background-color: rgb(18 17 15 / 0.9); }
+  & .bg-paper\/60 { background-color: rgb(22 21 19 / 0.6); }
+  & .bg-night { background-color: #0f0e0c; box-shadow: inset 0 0 0 1px rgb(239 233 222 / 0.07); }
+  & :is(.bg-ink, .bg-ink\/90) { background-color: #2a2824; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+
+  /* Primary action: off-white with dark text, the way a lit label reads at night. */
   & :is(.bg-primary, .hover\:bg-primary:hover, [aria-current="true"].aria-\[current\=true\]\:bg-primary, [aria-current="page"].aria-\[current\=page\]\:bg-primary) {
-    background-color: #0f5a47;
+    background-color: #efe9de;
+    color: #161513;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
   }
-  & .bg-night { box-shadow: inset 0 0 0 1px rgb(235 231 220 / 0.08); }
-  & .dither { background-image: radial-gradient(rgb(235 231 220 / 0.08) 0.6px, transparent 0.7px); }
+  & .bg-primary:hover:not(:disabled) { background-color: #fffaf0; }
+  /* "Taken" keeps its meaning: semantic green, not the off-white button colour. */
+  & .bg-primary.dose-taken { background-color: #4cc38a; color: #0f1a14; box-shadow: none; }
+  /* Handsets: graphite plastic instead of green, so the lit screen is the only colour on them. */
+  & .from-\[\#1d2c26\] { --tw-gradient-from: #2e2b27; }
+  & .to-\[\#0e1714\] { --tw-gradient-to: #141311; }
+  & .from-\[\#2b3d35\] { --tw-gradient-from: #3a3732; }
+  & .to-\[\#1d2a24\] { --tw-gradient-to: #262420; }
+  & .dither { background-image: radial-gradient(rgb(239 233 222 / 0.07) 0.6px, transparent 0.7px); }
 
   /* Light islands keep the light tokens: lime buttons and the feature-phone screen. */
   & :is(.bg-accent, [data-light]) {
     --color-ink: #13201b;
     --color-primary: #0f5a47;
     --color-muted: #5f6863;
+    --color-line: #e2ddd1;
     color: var(--color-ink);
   }
 }

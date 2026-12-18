@@ -14,7 +14,7 @@ import { api, post, type DoseStatus, type KaPatient, type KaPatientRow, type Me 
 import { CHECKIN_LABEL } from "@/lib/format";
 
 const DOSE: Record<DoseStatus, { label: string; cls: string; Icon?: typeof Check }> = {
-  taken: { label: "Taken", cls: "bg-primary text-paper", Icon: Check },
+  taken: { label: "Taken", cls: "bg-primary text-paper dose-taken", Icon: Check },
   missed: { label: "No reply", cls: "border-2 border-ink/70 text-ink", Icon: X },
   sent: { label: "Reminder sent", cls: "border-2 border-dashed border-primary text-primary" },
   pending: { label: "Reminder sent", cls: "border-2 border-dashed border-primary text-primary" },
@@ -129,8 +129,8 @@ function Leave({ me, data, onStopped, onChanged }: { me: Me; data: KaPatient; on
   const [error, setError] = useState("");
   const name = data.patient.name;
   return (
-    <div className="mt-6 grid items-start gap-6 md:grid-cols-2">
-      <section aria-labelledby="stop-h" className="rounded-[16px] border border-line bg-white p-5">
+    <div className="mt-10 grid items-start gap-x-12 gap-y-10 md:grid-cols-2">
+      <section aria-labelledby="stop-h" className="border-t border-line pt-5">
         <h2 id="stop-h" className="font-display text-lg font-semibold">Stop Kemon Achen</h2>
         <p className="mt-1 text-sm text-muted">No more reminders, check-ins, alerts or summaries for {name}. Only the village doctor can start it again. {name} can also reply STOP to any Kemon Achen SMS.</p>
         <div className="mt-3">
@@ -209,8 +209,8 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
         </ul>
       </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section aria-labelledby="sum-h" className="rounded-[16px] border border-line bg-white p-5">
+      <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+        <section aria-labelledby="sum-h" className="border-t border-line pt-5">
           <div className="flex items-center gap-2">
             <h2 id="sum-h" className="font-display text-lg font-semibold">Weekly summary</h2>
             <span className="rounded bg-ink px-1 font-mono text-[10px] text-paper">AI</span>
@@ -228,7 +228,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           </button>
         </section>
 
-        <section aria-labelledby="alerts-h" className="rounded-[16px] border border-line bg-white p-5">
+        <section aria-labelledby="alerts-h" className="border-t border-line pt-5">
           <h2 id="alerts-h" className="font-display text-lg font-semibold">Alerts</h2>
           {data.alerts.length ? (
             <ul className="mt-3 grid gap-3">
@@ -247,7 +247,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           )}
         </section>
 
-        <section aria-labelledby="ci-h" className="rounded-[16px] border border-line bg-white p-5">
+        <section aria-labelledby="ci-h" className="border-t border-line pt-5">
           <h2 id="ci-h" className="font-display text-lg font-semibold">Recent check-ins</h2>
           {data.checkins.length ? (
             <ul className="mt-3 divide-y divide-line">
@@ -263,7 +263,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           )}
         </section>
 
-        <section aria-labelledby="rd-h" className="rounded-[16px] border border-line bg-white p-5">
+        <section aria-labelledby="rd-h" className="border-t border-line pt-5">
           <h2 id="rd-h" className="font-display text-lg font-semibold">Readings and medicines</h2>
           {data.readings.length ? (
             <ul className="mt-3 grid gap-2">

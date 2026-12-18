@@ -194,14 +194,14 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
             </div>
           </div>
 
-          <details className="mt-5 rounded-xl border border-line bg-white/70 p-4">
+          <details className="mt-6 border-y border-line py-4">
             <summary className="cursor-pointer font-medium">Case library · {library.length} unreviewed examples</summary>
             <div className="max-h-64 overflow-y-auto">{library.map(row=><article className="border-b border-line py-3" key={row.id}>
               <p>{row.text}</p><small>{row.source.title}</small>
               <button type="button" disabled={playing || !!busy} onClick={()=>sendSms("vd",row.text)} className="ml-3 underline">Send example</button>
             </article>)}</div>
           </details>
-          <section aria-label="Scenario player" className="mt-6 rounded-[16px] border border-line bg-white/70 p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
+          <section aria-label="Scenario player" className="border-b border-line py-5">
             <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm font-medium" htmlFor="scenario">Scenario</label>
               <select

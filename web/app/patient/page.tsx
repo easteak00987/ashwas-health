@@ -151,8 +151,8 @@ function PatientView({ data, reply, menu, act, onStopped }: {
         )}
       </AnimatePresence>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section aria-labelledby="today-h" className="rounded-[16px] border border-line bg-white p-5">
+      <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+        <section aria-labelledby="today-h" className="border-t border-line pt-5">
           <h2 id="today-h" className="font-display text-lg font-semibold">Today&apos;s doses</h2>
           {today.length ? (
             <ul className="mt-3 divide-y divide-line">
@@ -166,7 +166,7 @@ function PatientView({ data, reply, menu, act, onStopped }: {
           </ul>
         </section>
 
-        <section aria-labelledby="feel-h" className="rounded-[16px] border border-line bg-white p-5">
+        <section aria-labelledby="feel-h" className="border-t border-line pt-5">
           <h2 id="feel-h" className="font-display text-lg font-semibold">How are you today?</h2>
           {menu ? (
             <>
@@ -190,7 +190,7 @@ function PatientView({ data, reply, menu, act, onStopped }: {
 
         <ReadingForm disabled={!on} act={act} />
 
-        <section aria-labelledby="hist-h" className="rounded-[16px] border border-line bg-white p-5">
+        <section aria-labelledby="hist-h" className="border-t border-line pt-5">
           <h2 id="hist-h" className="font-display text-lg font-semibold">Recent</h2>
           {data.readings.length + data.checkins.length ? (
             <ul className="mt-3 divide-y divide-line">
@@ -215,7 +215,7 @@ function PatientView({ data, reply, menu, act, onStopped }: {
       </div>
 
       {on && (
-        <section aria-labelledby="stop-h" className="rounded-[16px] border border-line bg-white p-5">
+        <section aria-labelledby="stop-h" className="border-t border-line pt-5">
           <h2 id="stop-h" className="font-display text-lg font-semibold">Stop Kemon Achen</h2>
           <p className="mt-1 text-sm text-muted">No more reminders, alerts or family summaries. Same as replying STOP to any Kemon Achen SMS.</p>
           <div className="mt-3">
@@ -254,7 +254,7 @@ function ReadingForm({ disabled, act }: { disabled: boolean; act: (path: string,
   const [b, setB] = useState("");
   const field = "mt-1 block min-h-11 w-full rounded-[10px] border border-line bg-white px-3 font-mono";
   return (
-    <section aria-labelledby="read-h" className="rounded-[16px] border border-line bg-white p-5">
+    <section aria-labelledby="read-h" className="border-t border-line pt-5">
       <h2 id="read-h" className="font-display text-lg font-semibold">Enter a reading</h2>
       <div role="radiogroup" aria-label="Reading" className="mt-3 inline-flex rounded-[10px] border border-line p-1 text-sm">
         {(["bp", "sugar"] as const).map((k) => (
