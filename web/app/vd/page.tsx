@@ -277,7 +277,7 @@ function CaseThread({ c, onBack, onChanged }: { c: VdCase; onBack: () => void; o
       </header>
 
       {c.verdict === "RED" && (
-        <a href="tel:999" className="flex items-center justify-center gap-2 bg-verdict-red-strong px-4 py-2.5 font-medium text-white">
+        <a href="tel:999" className="flex items-center justify-center gap-2 bg-verdict-red-strong px-4 py-2.5 font-medium text-paper">
           <Siren className="size-4" aria-hidden /> Refer now · Ambulance 999 <Phone className="size-4" aria-hidden />
         </a>
       )}

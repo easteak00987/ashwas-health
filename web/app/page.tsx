@@ -79,7 +79,7 @@ export default function Home() {
 
       <main id="main" className="landing">
         {/* 1. Hero: split-flap */}
-        <section className="relative overflow-hidden bg-night text-paper">
+        <section className="hero-shrink relative overflow-hidden bg-night text-paper">
           <div className="dither-dark parallax pointer-events-none absolute inset-x-0 -top-[18svh] bottom-0" aria-hidden />
           <div className="relative mx-auto grid min-h-svh max-w-[1180px] content-center gap-8 px-5 pb-16 pt-28">
             <div className="text-[32px] sm:text-[48px] lg:text-[72px]">

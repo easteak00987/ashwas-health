@@ -67,7 +67,7 @@ export function ButtonPhone({
       >
         <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-night/40" aria-hidden />
         {/* screen */}
-        <div className="relative overflow-hidden rounded-[14px] border-4 border-[#0a110e] bg-[#dfe6d3]">
+        <div className="relative overflow-hidden rounded-[14px] border-4 border-[#0a110e] bg-[#dfe6d3]" data-light>
           <div className="dither absolute inset-0 opacity-70" aria-hidden />
           <div className="relative flex items-center justify-between px-2.5 pt-1.5 font-mono text-[10px] text-ink/70">
             <span>▂▄▆ BL</span>
@@ -146,7 +146,7 @@ export function ButtonPhone({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="absolute inset-x-0 top-5 z-20 flex items-center gap-2 bg-verdict-red px-3 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-white shadow-[0_8px_18px_-8px_rgb(120_20_20/0.7)]"
+                className="absolute inset-x-0 top-5 z-20 flex items-center gap-2 bg-verdict-red px-3 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-paper shadow-[0_8px_18px_-8px_rgb(120_20_20/0.7)]"
               >
                 <span className="relative grid size-3 place-items-center" aria-hidden>
                   <span className="blip absolute inset-0 rounded-full bg-white" />

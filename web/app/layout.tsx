@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Instrument_Serif, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { ErrorMonitor } from "@/components/ErrorMonitor";
 
@@ -29,9 +30,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${interTight.variable} ${instrumentSerif.variable} ${inter.variable} ${hind.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        {/* Set the saved theme before first paint, so dark mode never flashes light. */}
+        <Script id="theme" strategy="beforeInteractive">{`try{localStorage.getItem("theme")==="dark"&&document.documentElement.classList.add("dark")}catch(e){}`}</Script>
         <a href="#main" className="skip-link">Skip to content</a>
         {children}
         <ErrorMonitor />

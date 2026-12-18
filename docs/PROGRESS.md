@@ -1,5 +1,16 @@
 # Progress
 
+## Premium pass: dark mode, shrinking hero, hold to confirm (2026-12-18)
+
+- **Dark mode** on the app pages (doctor, village doctor, Try it, family, patient, admin): a sun/moon button in the header; the new theme wipes out in a circle from the button (View Transitions), instantly with reduced motion. The choice is saved and applied before first paint, so there is no light flash. Default stays light. The landing page keeps its own designed dark/light sections and is not themed.
+- **Shrinking hero** on the landing: the night hero settles into a rounded card as you scroll (CSS scroll timeline; static with reduced motion or in browsers without scroll timelines).
+- **Gliding nav pill**: the header highlight slides to the link under the pointer or keyboard focus and back to the current page.
+- **Hold to confirm**: actions that cannot be undone (escalate to RED, stop Kemon Achen, admin delete/reject) still ask first, and the confirm button must now be held for 600 ms while it fills; letting go early cancels. Keyboard and screen readers confirm with one press.
+- Fixed: the family week grid used the dose time as a React key, which clashed when two doses share a time.
+
+### Decisions
+- References reviewed: codemure.com (dark hero, numbered process; no dark/light switch on the site), the codemure burn-or-shred repo (no license, so no code was taken; only the hold-to-confirm idea), and three reels (@kopp hero reveals, @thedzianis effects, @2.bhai.in.ai effects). Decorative effects (cloth, glass shatter, ripple, burn, book flip, photo trail, particle vortex) were left out: they do not fit a medical service for village doctors.
+
 ## Patient web page: phone and web give the same records (2026-12-18)
 
 - **`/patient`** (new): a Kemon Achen patient signs in with the number the village doctor enrolled (same code sign-in as everyone else; only numbers that agreed by OTP can sign in). The page shows today's doses with **Mark taken**, **I feel fine / I feel unwell** with the follow-up options, a **BP or sugar reading** form, their medicines, recent check-ins and readings, and **Stop my reminders**.

@@ -1,11 +1,11 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { post, type Me } from "@/lib/api";
 
 const btn = "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-4 text-sm";
-export const BUTTON = { primary: `${btn} bg-primary font-medium text-paper disabled:opacity-50`, quiet: `${btn} border border-line hover:border-primary disabled:opacity-50`, danger: `${btn} bg-verdict-red-strong font-medium text-white disabled:opacity-50` };
+export const BUTTON = { primary: `${btn} bg-primary font-medium text-paper disabled:opacity-50`, quiet: `${btn} border border-line hover:border-primary disabled:opacity-50`, danger: `${btn} bg-verdict-red-strong font-medium text-paper disabled:opacity-50` };
 
 /** Copies a code or link and shows a "Copied" tick for two seconds. */
 export function CopyButton({ value, label }: { value: string; label: string }) {
@@ -28,7 +28,7 @@ export function Tel({ phone, className = "" }: { phone: string; className?: stri
   return <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={`code underline decoration-line underline-offset-2 hover:decoration-primary ${className}`}>{phone}</a>;
 }
 
-/** Only for actions that cannot be undone: the first click asks, the second does it. */
+/** Only for actions that cannot be undone: the first click asks, then the confirm button is pressed and held. */
 export function ConfirmButton({ label, question, confirmLabel, onConfirm, busy, className = BUTTON.quiet }: {
   label: React.ReactNode; question: string; confirmLabel: string; onConfirm: () => void; busy?: boolean; className?: string;
 }) {
@@ -36,10 +36,44 @@ export function ConfirmButton({ label, question, confirmLabel, onConfirm, busy, 
   if (!asking) return <button type="button" onClick={() => setAsking(true)} disabled={busy} className={className}>{label}</button>;
   return (
     <span role="group" aria-label={question} className="inline-flex flex-wrap items-center gap-2 text-sm">
-      <span>{question}</span>
-      <button type="button" autoFocus onClick={() => { setAsking(false); onConfirm(); }} disabled={busy} className={BUTTON.danger}>{confirmLabel}</button>
+      <span>{question} <span className="text-muted">Press and hold to confirm.</span></span>
+      <HoldButton onDone={() => { setAsking(false); onConfirm(); }} disabled={busy} className={BUTTON.danger}>{confirmLabel}</HoldButton>
       <button type="button" onClick={() => setAsking(false)} className={`${btn} text-muted hover:text-ink`}>Cancel</button>
     </span>
+  );
+}
+
+const HOLD_MS = 600;
+
+/** Pointer: hold for 600 ms while the button fills; let go early to cancel. Keyboard and screen readers confirm with one press. */
+function HoldButton({ children, onDone, disabled, className }: { children: React.ReactNode; onDone: () => void; disabled?: boolean; className: string }) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const cancel = () => { window.clearTimeout(timer.current); setHolding(false); };
+  return (
+    <button
+      type="button"
+      autoFocus
+      disabled={disabled}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        setHolding(true);
+        timer.current = window.setTimeout(() => { setHolding(false); onDone(); }, HOLD_MS);
+      }}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => { if (e.detail === 0) onDone(); }}
+      className={`relative overflow-hidden select-none touch-none ${className}`}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-0 origin-left bg-black/30"
+        style={{ scale: holding ? "1 1" : "0 1", transition: `scale ${holding ? `${HOLD_MS}ms linear` : "200ms var(--ease-out-soft)"}` }}
+      />
+      <span className="relative">{children}</span>
+    </button>
   );
 }
 

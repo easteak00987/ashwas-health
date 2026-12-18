@@ -190,7 +190,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
                 {d.doses.map((dose) => {
                   const st = DOSE[dose.status];
                   return (
-                    <span key={dose.at} title={`${dose.at.slice(11, 16)}: ${st.label}`} className={`grid size-7 place-items-center rounded-full ${st.cls}`}>
+                    <span key={dose.id} title={`${dose.at.slice(11, 16)}: ${st.label}`} className={`grid size-7 place-items-center rounded-full ${st.cls}`}>
                       {st.Icon && <st.Icon className="size-3.5" aria-hidden />}
                       <span className="sr-only">{dose.at.slice(11, 16)} {st.label}</span>
                     </span>

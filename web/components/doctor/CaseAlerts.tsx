@@ -6,7 +6,7 @@ import { MessageSquare, Siren, Stethoscope, X } from "lucide-react";
 export type CaseAlert = { id: number; caseId: number; kind: "red" | "amber" | "answer"; title: string; body: string };
 
 const TONE = {
-  red: { ring: "border-verdict-red/60", icon: "bg-verdict-red text-white", Icon: Siren },
+  red: { ring: "border-verdict-red/60", icon: "bg-verdict-red text-paper", Icon: Siren },
   amber: { ring: "border-line", icon: "bg-verdict-amber text-ink", Icon: Stethoscope },
   answer: { ring: "border-line", icon: "bg-primary text-paper", Icon: MessageSquare },
 };
