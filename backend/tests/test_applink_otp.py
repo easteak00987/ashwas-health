@@ -36,3 +36,25 @@ def test_failed_applink_call_keeps_scrubbed_detail(fresh_db, monkeypatch):
         LiveApplink(s).request_otp("01710000049")
         detail = s.scalars(select(AuditLog)).all()[-1].detail["detail"]
     assert "Pending request" in detail and "8801710000049" not in detail and "123456789" not in detail
+
+
+def test_testing_callbacks_open_without_ip_list_but_only_for_whitelisted_senders(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app.applink.client import allowed_test_number
+
+    monkeypatch.setattr(config, "APPLINK_MODE", "live")
+    monkeypatch.setattr(config, "APPLINK_TESTING", True)
+    monkeypatch.setattr(config, "APPLINK_OUTBOUND_ONLY", False)
+    monkeypatch.setattr(config, "APPLINK_ALLOWED_IPS", set())
+    monkeypatch.setattr(config, "APPLINK_APP_ID", "APP_TEST")
+    monkeypatch.setattr(config, "APPLINK_API_KEY", "k" * 32)
+    monkeypatch.setattr(config, "APPLINK_TEST_NUMBERS", {"01710000050"})
+    assert not any("ALLOWED_IPS" in p for p in config.live_config_problems())
+    from starlette.requests import Request
+    from app.api import verify_applink
+    req = Request({"type": "http", "client": ("203.0.113.9", 1), "headers": [], "path": "/x"})
+    verify_applink(req, {"applicationId": "APP_TEST"})  # our app ID from any IP passes
+    with pytest.raises(HTTPException):
+        verify_applink(req, {"applicationId": "APP_OTHER"})
+    assert allowed_test_number("tel:8801710000050") and not allowed_test_number("tel:8801710000099")

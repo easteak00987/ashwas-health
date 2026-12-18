@@ -107,6 +107,4 @@ def live_config_problems() -> list[str]:
     if APPLINK_TESTING:
         if not APPLINK_TEST_NUMBERS:
             problems.append("APPLINK_TEST_NUMBERS must list approved Banglalink test numbers")
-        if not APPLINK_ALLOWED_IPS and not APPLINK_OUTBOUND_ONLY:
-            problems.append("APPLINK_ALLOWED_IPS must list Applink's callback source addresses")
     return problems
