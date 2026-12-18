@@ -121,7 +121,11 @@ txt(59,298,'MONTH 6 TARGET   /   ILLUSTRATIVE MONTHLY BILLING',11,'M',lime)
 txt(59,333,'300 numbers + 200 reviews = BDT 11,000',21,'B',paper)
 para(59,358,'100 doctors, 100 patients, 100 family at BDT 30 = BDT 9,000, plus BDT 2,000 in reviews. BDT 9,600 left after doctor fees, before operator share and costs.',479,11,paper)
 for i,(a,b) in enumerate([('01','Recruit two reviewing doctors. Validate the rules and agree on escalation hours before any patient pilot.'),('02','Demonstrate fictional cases at ten pharmacies. Test whether providers understand pricing and consent.'),('03','Invite 20 providers after safety clearance. Measure delivery failures and time to review.'),('04','Run Bangla counter demonstrations with pharmacy partners. Aim for 40 paying providers.'),('05','Use referrals and short training sessions to reach 70 providers. Track renewal and support costs.'),('06','Target 100 providers, 100 enrolled patients and 200 reviews. Expand only if review times and unit costs are sustainable.')]):
- y=421+57*i;txt(44,y,'M'+a,14,'M',ac);para(108,y,b,440,12)
+ y=412+42*i;txt(44,y,'M'+a,13,'M',ac);para(108,y,b,440,11)
+txt(44,672,'Marketing plan',16,'B',ac)
+y=694
+for t in ['Village doctors: live demos at pharmacy counters and village doctor association meetings; the first doctor review free; a free review for each doctor referred.','Families: the village doctor offers Kemon Achen at the visit; the first SMS explains the BDT 1 a day charge and STOP.','Partners: ask Banglalink and Applink to promote it to rural subscribers; NGOs and child-health programmes sponsor districts.']:
+ y=para(44,y,t,505,10.5)+2
 start('08   /   Blank Page Challenge',True)
 head('One real case,','three phones, 17 minutes.')
 para(44,190,'Captured on 18 December 2026 on whitelisted Banglalink SIMs. The patient is fictional; the messages are real carrier SMS.',505,13)
