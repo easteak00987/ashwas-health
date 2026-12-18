@@ -85,11 +85,11 @@ export function CardSkeleton({ lines = 3, className = "" }: { lines?: number; cl
   return (
     <div className={`rounded-[14px] border border-line bg-white p-3 ${className}`} aria-hidden>
       <div className="flex items-center gap-2">
-        <span className="h-5 w-28 animate-pulse rounded-full bg-line/70" />
-        <span className="ml-auto h-3 w-16 animate-pulse rounded bg-line/70" />
+        <span className="h-5 w-28 shimmer rounded-full bg-line/70" />
+        <span className="ml-auto h-3 w-16 shimmer rounded bg-line/70" />
       </div>
       {Array.from({ length: lines }, (_, i) => (
-        <span key={i} className="mt-2.5 block h-3.5 animate-pulse rounded bg-line/70" style={{ width: `${90 - i * 18}%` }} />
+        <span key={i} className="mt-2.5 block h-3.5 shimmer rounded bg-line/70" style={{ width: `${90 - i * 18}%` }} />
       ))}
     </div>
   );

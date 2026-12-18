@@ -233,7 +233,7 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
               </button>
             </div>
             {scenario && (
-              <ol className="mt-4 grid gap-1.5 text-sm">
+              <ol className="stagger mt-4 grid gap-1.5 text-sm">
                 {scenario.steps.map((s, i) => (
                   <li key={i} className={`flex gap-3 rounded-lg px-2 py-1.5 ${i === stepIdx ? "bg-primary-soft" : i < stepIdx ? "text-muted" : ""}`}>
                     <span className="w-5 shrink-0 font-mono text-[13px] leading-5 text-muted">{i + 1}</span>
@@ -253,7 +253,7 @@ function Player({ timeTravel }: { timeTravel: boolean }) {
             {error && <p role="alert" className="mt-3 text-sm text-verdict-red-strong">{error}</p>}
           </section>
 
-          <div className="mt-10 grid justify-items-center gap-10 md:grid-cols-2 xl:grid-cols-3">
+          <div className="stagger mt-10 grid justify-items-center gap-10 md:grid-cols-2 xl:grid-cols-3">
             {file &&
               WHO.map((w) => (
                 <ButtonPhone

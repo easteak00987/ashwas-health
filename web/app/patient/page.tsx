@@ -103,7 +103,7 @@ export default function PatientPage() {
         {error && <p role="alert" className="mb-4 text-sm text-verdict-red-strong">{error}</p>}
         {data === undefined ? (
           <Loading label={t.loadingMeds}>
-            <div className="h-44 animate-pulse rounded-[20px] bg-ink/90" />
+            <div className="h-44 shimmer rounded-[20px] bg-ink/90" />
             <div className="grid gap-2 md:grid-cols-2"><CardSkeleton className="p-5" /><CardSkeleton className="p-5" /></div>
           </Loading>
         ) : data === null ? (
@@ -158,10 +158,10 @@ function PatientView({ data, reply, menu, act, onStopped }: {
       </AnimatePresence>
 
       <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
-        <section aria-labelledby="today-h" className="border-t border-line pt-5">
+        <section aria-labelledby="today-h" className="reveal border-t border-line pt-5">
           <h2 id="today-h" className="font-display text-lg font-semibold">{t.today}</h2>
           {today.length ? (
-            <ul className="mt-3 divide-y divide-line">
+            <ul className="stagger mt-3 divide-y divide-line">
               {today.map((d) => <DoseRow key={d.id} dose={d} t={t} disabled={!on} onTaken={() => act("/patient/checkin", { answer: "taken", schedule_id: d.id })} />)}
             </ul>
           ) : <p className="mt-3 text-muted">{t.noDoses}</p>}
@@ -172,7 +172,7 @@ function PatientView({ data, reply, menu, act, onStopped }: {
           </ul>
         </section>
 
-        <section aria-labelledby="feel-h" className="border-t border-line pt-5">
+        <section aria-labelledby="feel-h" className="reveal border-t border-line pt-5">
           <h2 id="feel-h" className="font-display text-lg font-semibold">{t.howToday}</h2>
           {menu ? (
             <>
@@ -196,10 +196,10 @@ function PatientView({ data, reply, menu, act, onStopped }: {
 
         <ReadingForm disabled={!on} act={act} />
 
-        <section aria-labelledby="hist-h" className="border-t border-line pt-5">
+        <section aria-labelledby="hist-h" className="reveal border-t border-line pt-5">
           <h2 id="hist-h" className="font-display text-lg font-semibold">{t.recent}</h2>
           {data.readings.length + data.checkins.length ? (
-            <ul className="mt-3 divide-y divide-line">
+            <ul className="stagger mt-3 divide-y divide-line">
               {data.readings.slice(0, 3).map((r) => (
                 <li key={"r" + r.at} className="flex items-center justify-between gap-2 py-2">
                   <span className="font-mono text-sm">{r.kind === "bp" ? `BP ${r.value1}/${r.value2}` : r.kind === "sugar" ? `${dict.reading.sugar} ${r.value1}` : r.kind === "spo2" ? `${dict.reading.oxygen} ${r.value1}%` : `${dict.reading.temp} ${r.value1}°F`}</span>
@@ -221,7 +221,7 @@ function PatientView({ data, reply, menu, act, onStopped }: {
       </div>
 
       {on && (
-        <section aria-labelledby="stop-h" className="border-t border-line pt-5">
+        <section aria-labelledby="stop-h" className="reveal border-t border-line pt-5">
           <h2 id="stop-h" className="font-display text-lg font-semibold">{t.stopTitle}</h2>
           <p className="mt-1 text-sm text-muted">{t.stopText}</p>
           <div className="mt-3">
@@ -262,7 +262,7 @@ function ReadingForm({ disabled, act }: { disabled: boolean; act: (path: string,
   const dict = useT();
   const t = dict.patient;
   return (
-    <section aria-labelledby="read-h" className="border-t border-line pt-5">
+    <section aria-labelledby="read-h" className="reveal border-t border-line pt-5">
       <h2 id="read-h" className="font-display text-lg font-semibold">{t.enterReading}</h2>
       <div role="radiogroup" aria-label={t.enterReading} className="mt-3 inline-flex rounded-[10px] border border-line p-1 text-sm">
         {(["bp", "sugar"] as const).map((k) => (

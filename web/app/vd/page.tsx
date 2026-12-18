@@ -106,7 +106,7 @@ export default function VillageDoctorPage() {
         {error && <p role="alert" className="mb-4 text-sm text-verdict-red-strong">{dict.family.unreachable} {error}</p>}
         {!profile || !cases ? (
           <Loading label={t.loading}>
-            <div className="h-40 animate-pulse rounded-[20px] bg-ink/90" />
+            <div className="h-40 shimmer rounded-[20px] bg-ink/90" />
             <CardSkeleton lines={3} className="p-5" />
           </Loading>
         ) : (
@@ -415,10 +415,10 @@ function Enrol({ busy, onEnrol }: { busy: boolean; onEnrol: (b: { patient_phone:
 function Learning({ profile }: { profile: VdMe }) {
   const t = useT().vd;
   return (
-    <section aria-labelledby="learn-h" className="rounded-[16px] border border-line bg-white p-5">
+    <section aria-labelledby="learn-h" className="reveal rounded-[16px] border border-line bg-white p-5">
       <h2 id="learn-h" className="flex items-center gap-2 font-display text-lg font-semibold"><BookOpen className="size-4 text-primary" aria-hidden /> {t.learned}</h2>
       {profile.learning.length ? (
-        <ul className="mt-3 grid gap-3">
+        <ul className="stagger mt-3 grid gap-3">
           {profile.learning.map((x) => (
             <li key={x.topic} className="text-sm">
               <span className="font-medium">{x.title}</span>

@@ -22,7 +22,7 @@ export function Signals() {
     api<SignalData>("/signals").then(setData, () => setData({ windows: [], symptoms: [] }));
   }, []);
 
-  if (!data) return <div className="mt-5 h-64 animate-pulse rounded-[16px] bg-white/60" aria-label="Loading" />;
+  if (!data) return <div className="mt-5 h-64 shimmer rounded-[16px] bg-white/60" aria-label="Loading" />;
   if (!data.symptoms.length) return <p className="mt-8 text-muted">No cases in the last 5 weeks yet.</p>;
 
   const s = data.symptoms.find((x) => x.name === pick) ?? data.symptoms[0];
