@@ -50,4 +50,4 @@ Also try: a USSD reading on Rahima's phone (`*213#` → `1` → `1` → `185/120
 
 ## Live AI (optional)
 
-Put `ANTHROPIC_API_KEY=` (or `OPENAI_API_KEY` / `GEMINI_API_KEY` with `LLM_PROVIDER`) in `.env` and restart. The header badge changes from "AI: fallback" to "AI: live". Verdicts do not change: they come from the rules either way.
+Put `OPENAI_API_KEY` (or `GEMINI_API_KEY` with `LLM_PROVIDER=gemini`) in `.env` and restart. The header badge changes from "AI: fallback" to "AI: live". Verdicts do not change: they come from the rules either way.

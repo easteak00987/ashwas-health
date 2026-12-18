@@ -340,7 +340,7 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - Antibiotic "indication" is a small table in `doses.yaml` (amoxicillin for fast breathing; azithromycin/cipro/metronidazole for bloody stool). Anything else with an antibiotic goes AMBER.
 - Facilities are SAMPLE DATA with placeholder phone numbers in `backend/data/facilities.json`.
 
-- LLM default model is `claude-opus-5-5` (Anthropic, via the official `anthropic` SDK, effort `low` for speed). Extraction uses `messages.parse` with the Pydantic schema; text replies use server-side refusal fallbacks (`fallbacks: "default"`). OpenAI and Gemini are thin HTTP calls with guessed default models (`gpt-4.1-mini`, `gemini-2.5-flash`), marked `TODO(llm-providers)`.
+- LLM providers are OpenAI and Gemini, both thin HTTP calls with JSON-schema output validated by Pydantic.
 - The fallback extractor always runs as a cross-check. If the LLM and the keyword checker disagree on danger signs, both sets are kept and `AMBER_AI_RULE_DISAGREE` fires (or RED if a danger sign is present).
 - RED replies always use the fixed template (fastest, no LLM wording risk).
 - Replies never name a drug the rules removed, even to say "don't give it", because the output checker blocks any unapproved drug name. Corrections are phrased as "Guideline: amoxicillin".
@@ -381,7 +381,7 @@ All ten milestones are done and pushed; stretch goals partly done (see below). F
 - `APPLINK_APP_ID` and `APPLINK_API_KEY` come only from `.env`. The app is not approved yet, so mock stays the default; with `APPLINK_MODE=live` and an empty or `<…>` placeholder value, the backend refuses to start and names the missing value, so placeholders are never sent to Applink.
 
 ## Needs the team
-- An LLM API key in `.env` (`ANTHROPIC_API_KEY` preferred) to try live mode. Without it everything runs in fallback mode.
+- An LLM API key in `.env` (`OPENAI_API_KEY`) to try live mode. Without it everything runs in fallback mode.
 - A qualified doctor must verify every clinical number and statement in `backend/data/rules/*.yaml` against Bangladesh national guidelines and WHO IMCI. All are demo placeholders.
 - 14 rows of `backend/data/drugs.csv` are still `verified=false` (see docs/DATA_SOURCES.md).
 - Call to confirm the phones in `backend/data/facilities.json` (Rajshahi district, from the DGHS registry).

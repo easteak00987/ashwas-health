@@ -2,8 +2,8 @@
 
 The mock (scripts/mock-applink.mjs in hSenid's Applink skill) checks every request body against the
 published contract and answers with the published sample responses. It is proprietary, so it is not
-copied into this repo: install the skill and, if it is not in ~/.claude/skills/applink, set
-APPLINK_MOCK_DIR. Without it (or without Node.js) these tests are skipped.
+copied into this repo: install the skill and set
+APPLINK_MOCK_DIR to its folder. Without it (or without Node.js) these tests are skipped.
 
 Inbound messages are posted in Applink's real callback format (tel: addresses, requestId, applicationId).
 """
@@ -30,7 +30,7 @@ from app.main import app
 
 APP_ID, API_KEY = "APP_000001", "test-api-key"
 VD, PATIENT, SON = "01710000001", "01710000002", "01710000003"
-MOCK = Path(os.environ.get("APPLINK_MOCK_DIR", Path.home() / ".claude/skills/applink")) / "scripts/mock-applink.mjs"
+MOCK = Path(os.environ.get("APPLINK_MOCK_DIR", "applink-skill-not-set")) / "scripts/mock-applink.mjs"
 
 
 @pytest.fixture

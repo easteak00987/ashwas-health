@@ -41,7 +41,7 @@ if __name__=="__main__":
     with tempfile.TemporaryDirectory() as directory:
         os.environ.update(APP_ENV="sandbox",APPLINK_MODE="mock",DEMO_TIME_ACCELERATION="true",
                           DATABASE_URL="sqlite:///"+Path(directory,"demo.db").as_posix(),
-                          ANTHROPIC_API_KEY="",OPENAI_API_KEY="",LLM_PROVIDER="gemini")
+                          OPENAI_API_KEY="",LLM_PROVIDER="gemini")
         if "--online" not in sys.argv:
             os.environ["GEMINI_API_KEY"]=""
         run()

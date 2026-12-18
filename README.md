@@ -114,7 +114,7 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Motion, GSAP, Lenis, lucide-react |
 | Data | PostgreSQL (Supabase) in production, SQLite locally |
 | Carrier | Applink SMS, Subscription, OTP and CaaS (USSD in the simulator) |
-| AI (optional) | OpenAI, Anthropic Claude or Gemini, through one provider-agnostic client with a no-key fallback |
+| AI (optional) | OpenAI or Gemini, through one provider-agnostic client with a no-key fallback |
 | Hosting | Vercel (web), Render (APIs), Fixie (static outbound IP for Applink) |
 
 ## Repository layout
@@ -211,7 +211,7 @@ Copy [.env.example](.env.example) to `.env`. Every variable is listed there, and
 | :--- | :--- |
 | `APP_ENV` | `sandbox` (demo) or `production` |
 | `DATABASE_URL` | SQLite locally, PostgreSQL in production |
-| `LLM_PROVIDER`, `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Live AI. Leave the keys empty to use the fallback |
+| `LLM_PROVIDER`, `OPENAI_API_KEY` / `GEMINI_API_KEY` | Live AI. Leave the keys empty to use the fallback |
 | `APPLINK_MODE` | `mock` (default) or `live` |
 | `APPLINK_APP_ID`, `APPLINK_API_KEY`, `FIXIE_URL` | Applink credentials and the allow-listed outbound IP |
 | `APPLINK_TESTING`, `APPLINK_TEST_NUMBERS` | Limited Production: only these SIMs are served |
@@ -278,7 +278,7 @@ The demo and the live carrier path both work end to end. Before a public launch,
 
 **Applink reference.** hSenid's **Applink skill** (`hSenidMobileCPaaS/Applink-as-a-Skill`) was used as the reference for Applink's API contracts, and its local mock server to test our live client. The skill is proprietary to hSenid and is not included in this repository.
 
-**AI inside the running app.** Optional and off by default: with an API key in `.env`, Ashwas calls an LLM (OpenAI, Anthropic Claude or Gemini; the demo can use OpenAI) only to read SMS text and write replies. Verdicts and doses always come from the rule engine, and MBBS doctors approve AMBER cases.
+**AI inside the running app.** Optional and off by default: with an API key in `.env`, Ashwas calls an LLM (OpenAI or Gemini; the demo uses OpenAI) only to read SMS text and write replies. Verdicts and doses always come from the rule engine, and MBBS doctors approve AMBER cases.
 
 **Main open-source libraries** (versions as installed):
 
@@ -293,7 +293,6 @@ The demo and the live carrier path both work end to end. Before a public launch,
 | PyYAML 6.0 | Rule files | MIT |
 | RapidFuzz 3.14 | Fuzzy brand-name matching | MIT |
 | python-dotenv 1.2 | `.env` loading | BSD-3-Clause |
-| anthropic 2.20 | Anthropic SDK (optional live AI) | Apache-2.0 |
 | pytest 9.2 | Tests | MIT |
 | Next.js 16.5, React 19.3 | Web app | MIT |
 | Tailwind CSS 4.3 | Styling | MIT |

@@ -12,7 +12,7 @@ if not load_dotenv("../.env.carrier", override=True, interpolate=False):
 os.environ.update(APPLINK_FREE_REGISTRATION_CONFIRMED="true", EMBEDDED_WORKER="true", APPLINK_OUTBOUND_ONLY="false", APPLINK_MODE="live", APPLINK_ALLOWED_IPS="testclient", APPLINK_APP_ID="APP_000001",
                   APPLINK_API_KEY="synthetic", APPLINK_TEST_NUMBERS="01710000001,01710000002,01710000003", FIXIE_URL="",
                   APPLINK_BASE_URL="https://example.invalid", APPLINK_SMS_KEYWORD="ashwassms",
-                  GEMINI_API_KEY="", OPENAI_API_KEY="", ANTHROPIC_API_KEY="", LLM_PROVIDER="fallback")
+                  GEMINI_API_KEY="", OPENAI_API_KEY="", LLM_PROVIDER="fallback")
 
 from app.db.session import engine, SessionLocal
 from app.main import app

@@ -92,7 +92,7 @@ sequenceDiagram
 | `api.py` | Applink webhooks (`/applink/sms/receive`, `/applink/ussd/receive`, `/applink/subscription/notify`, `/applink/caas/charging-notification`, `/applink/notify`) and the REST API for the web app |
 | `conversation/sms.py` | Routes an incoming SMS by sender: `REG`, `KA`, `DISP`, a case message, or a patient / family reply |
 | `conversation/check.py` | Ashwas Check: clarifying questions, verdict routing, RED referral |
-| `ai/llm.py` | Provider-agnostic client (Anthropic via the official SDK; OpenAI and Gemini over HTTP) |
+| `ai/llm.py` | Provider-agnostic client (OpenAI and Gemini over HTTP) |
 | `ai/extract.py`, `ai/fallback.py` | Extraction with schema validation; the offline keyword extractor that always runs as a cross-check |
 | `ai/writer.py`, `ai/prompts/` | Reply writer, doctor summary, check-in reader, weekly summary; versioned prompt files |
 | `rules/engine.py`, `data/rules/*.yaml` | Rules as data with a small condition language (no `eval`); dose, duplicate and interaction checks; vitals rules |

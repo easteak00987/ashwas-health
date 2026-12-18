@@ -9,4 +9,4 @@
 backend/backups
 backend/review
 .design
-CLAUDE.local.md
+*.local.md

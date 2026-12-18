@@ -1,7 +1,6 @@
 """Provider-agnostic LLM client. With no key set, `available()` is False and callers use the fallback.
 
-Anthropic goes through the official SDK. OpenAI and Gemini are thin HTTP calls kept for the team's
-choice of provider.
+OpenAI and Gemini are thin HTTP calls.
 """
 import json
 import os
@@ -14,8 +13,8 @@ from pydantic import BaseModel
 
 from app import config
 
-DEFAULT_MODELS = {"anthropic": "claude-opus-5-5", "openai": "gpt-6-luna", "gemini": "gemini-3.5-flash-lite"}
-KEY_VARS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
+DEFAULT_MODELS = {"openai": "gpt-6-luna", "gemini": "gemini-3.5-flash-lite"}
+KEY_VARS = {"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
 TIMEOUT = 25.0  # seconds; the village doctor waits for an SMS, so fail fast and fall back
 
 
@@ -91,21 +90,9 @@ def _json(p: str, system: str, user: str, schema: type[BaseModel]) -> tuple[Base
     m, t0 = model(p), time.perf_counter()
     user = redact(user)
     try:
-        if p == "anthropic":
-            import anthropic
-
-            r = anthropic.Anthropic(api_key=_key(p), timeout=TIMEOUT, max_retries=1).messages.parse(
-                model=m, max_tokens=4000, system=system,
-                messages=[{"role": "user", "content": user}],
-                output_format=schema, output_config={"effort": "low"},
-            )
-            if r.stop_reason == "refusal" or r.parsed_output is None:
-                raise ValueError(f"no parsed output (stop_reason={r.stop_reason})")
-            out = r.parsed_output
-        else:
-            text = _http_text(p, m, system + "\nReply with JSON only, matching this schema:\n"
-                              + json.dumps(schema.model_json_schema()), user, json_mode=True, schema=schema.model_json_schema())
-            out = schema.model_validate_json(text)
+        text = _http_text(p, m, system + "\nReply with JSON only, matching this schema:\n"
+                          + json.dumps(schema.model_json_schema()), user, json_mode=True, schema=schema.model_json_schema())
+        out = schema.model_validate_json(text)
         return out, Meta(p, m, _ms(t0), True)
     except Exception as e:  # any provider failure -> caller falls back to rules/templates
         return None, Meta(p, m, _ms(t0), False, type(e).__name__)
@@ -119,20 +106,7 @@ def _text(p: str, system: str, user: str, max_tokens: int) -> tuple[str | None, 
     m, t0 = model(p), time.perf_counter()
     user = redact(user)
     try:
-        if p == "anthropic":
-            import anthropic
-
-            r = anthropic.Anthropic(api_key=_key(p), timeout=TIMEOUT, max_retries=1).beta.messages.create(
-                model=m, max_tokens=max_tokens, system=system,
-                messages=[{"role": "user", "content": user}],
-                output_config={"effort": "low"},
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            )
-            if r.stop_reason == "refusal":
-                raise ValueError("refusal")
-            text = "".join(b.text for b in r.content if b.type == "text")
-        else:
-            text = _http_text(p, m, system, user, json_mode=False)
+        text = _http_text(p, m, system, user, json_mode=False)
         return text.strip(), Meta(p, m, _ms(t0), True)
     except Exception as e:
         return None, Meta(p, m, _ms(t0), False, type(e).__name__)

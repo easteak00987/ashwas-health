@@ -59,7 +59,7 @@ DEMO_TIME_ACCELERATION=false        # turns off the demo "+1 day" clock
 DATABASE_URL=sqlite:///./ashwas.db  # fine for Limited Production; use Postgres for Production
 BACKEND_URL=http://127.0.0.1:8000
 
-ANTHROPIC_API_KEY=                  # optional; empty = offline fallback AI
+OPENAI_API_KEY=                     # optional; empty = offline fallback AI
 ```
 
 Until both values are real, the backend refuses to start in live mode (it says which value is missing) instead of sending placeholders to Applink; keep `APPLINK_MODE=mock` until the app is approved. In live mode the backend also refuses the demo reset (`POST /demo/reset`) and refuses to start, rather than wipe the data, if the database schema is out of date.

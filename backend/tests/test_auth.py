@@ -151,7 +151,7 @@ def test_the_ai_provider_never_sees_phone_numbers_or_names(monkeypatch):
     assert redact("baba 01712345678, +880 1712-345678 ba 8801712345678") == "baba [phone], [phone] ba [phone]"
     seen = []
     monkeypatch.setattr(llm, "available", lambda: True)
-    monkeypatch.setattr(llm, "provider", lambda: "anthropic")
+    monkeypatch.setattr(llm, "provider", lambda: "openai")
 
     def fake_text(system, user, max_tokens=600):
         seen.append(redact(user))  # what complete_text would send
