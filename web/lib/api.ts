@@ -51,7 +51,7 @@ export type CaseDetail = CaseRow & {
   facility: { name: string; phone: string; type: string } | null;
 };
 
-export type Me = { id: number; role: "admin" | "doctor" | "family" | "village"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" | "closed" };
+export type Me = { id: number; role: "admin" | "doctor" | "family" | "village" | "patient"; name: string; phone: string; bmdc: string; status: "pending" | "approved" | "rejected" | "closed" };
 export type VdNeeds = "answer" | "doctor_question" | "pay" | "dispense" | "kemon_achen" | null;
 export type VdCase = {
   id: number; code: string; status: string; verdict: Verdict | null; needs: VdNeeds; fee: string | null; sandbox_otp: string | null;
@@ -73,7 +73,7 @@ export type DoseStatus = "failed" | "taken" | "missed" | "sent" | "skipped" | "u
 export type KaPatient = {
   patient: { id: number; name: string; phone: string; age_years: number | null; enrolled: boolean };
   family: { name: string; phone: string }[]; medicines: string[]; adherence: { taken: number; due: number };
-  week: { date: string; doses: { at: string; status: DoseStatus }[] }[]; now: string;
+  week: { date: string; doses: { id: number; at: string; status: DoseStatus }[] }[]; now: string;
   checkins: { answer: string; category: string; at: string }[];
   readings: { kind: "bp" | "sugar" | "spo2" | "temp"; value1: number; value2: number | null; verdict: Verdict; at: string }[];
   alerts: { level: Verdict; text: string; to: string; at: string }[];

@@ -4,6 +4,7 @@ import { Check, Minus, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { Odometer } from "@/components/Motion";
 import { SignIn, useMe } from "@/components/SignIn";
 import { AccountPanel, CardSkeleton, ConfirmButton, Loading } from "@/components/ui";
 import { useStatus } from "@/lib/status";
@@ -163,7 +164,7 @@ function FamilyView({ data, patients, onPick, onSummary, sending }: {
           </h1>
           <p className="mt-3 text-lg text-paper/80">
             {adherence.due ? (
-              <>Took <strong className="text-paper">{adherence.taken} of {adherence.due}</strong> reminded doses in the last 7 days.</>
+              <>Took <strong className="text-paper"><Odometer value={adherence.taken} /> of {adherence.due}</strong> reminded doses in the last 7 days.</>
             ) : (
               <>Reminders start at the next dose time.</>
             )}

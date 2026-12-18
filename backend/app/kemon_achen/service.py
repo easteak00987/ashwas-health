@@ -326,8 +326,9 @@ def ask(s: Session, p: Patient, state_key: str, menu: str) -> str:
     return menu_text(menu)
 
 
-def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
-    """One check-in answer (SMS or USSD). Returns the text to show the patient."""
+def answer(s: Session, p: Patient, text: str, state_key: str, dose: Schedule | None = None) -> str:
+    """One check-in answer (SMS, USSD or web). Returns the text to show the patient.
+    `dose`: the reminder the web "Mark taken" button names; SMS and USSD answer the latest reminder."""
     t = text.strip()
     state = s.get(UssdSession, state_key)
     if state and state.state == "symptom_menu" and state.data.get("day") != clock.now().date().isoformat():
@@ -350,8 +351,10 @@ def answer(s: Session, p: Patient, text: str, state_key: str) -> str:
         category, source = writer.interpret_checkin(t)
         audit.log(s, "llm", f"check-in read as {category} via {source}", {"source": source})
 
-    sc = s.scalar(select(Schedule).where(Schedule.patient_id == p.id, Schedule.status.in_(["sent", "missed"]))
-                  .order_by(Schedule.due_at.desc()))
+    if dose is not None and dose.status == "taken":
+        return "Ei dose age-i note kora ache."  # SMS "3" or another tab already confirmed it: no second check-in
+    sc = dose or s.scalar(select(Schedule).where(Schedule.patient_id == p.id, Schedule.status.in_(["sent", "missed"]))
+                         .order_by(Schedule.due_at.desc()))
     today = datetime.combine(clock.now().date(), time())
     first_today = category == "taken" and not s.scalar(select(Checkin.id).where(
         Checkin.patient_id == p.id, Checkin.category == "taken", Checkin.created_at >= today))

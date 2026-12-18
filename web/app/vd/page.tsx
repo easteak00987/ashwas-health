@@ -94,7 +94,7 @@ export default function VillageDoctorPage() {
           <h1 className="font-display text-[32px] font-bold tracking-tight">Ashwas Check</h1>
           <p className="mt-3 text-muted">This page is for village doctors. You are signed in with another kind of account.</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href={me.role === "family" ? "/family" : "/doctor"} className={BUTTON.primary}>Go to your page</Link>
+            <Link href={me.role === "family" ? "/family" : me.role === "patient" ? "/patient" : "/doctor"} className={BUTTON.primary}>Go to your page</Link>
             <button onClick={signOut} className={BUTTON.quiet}>Sign out</button>
           </div>
         </main>

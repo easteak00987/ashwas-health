@@ -9,6 +9,7 @@ const NAV = [
   { href: "/vd", label: "Village doctor" },
   { href: "/try", label: "Try it" },
   { href: "/family", label: "Family view" },
+  { href: "/patient", label: "Patient" },
 ];
 
 /** `waiting`: AMBER cases waiting for review, shown to signed-in doctors in the sticky header. */

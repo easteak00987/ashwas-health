@@ -1,5 +1,23 @@
 # Progress
 
+## Patient web page: phone and web give the same records (2026-12-18)
+
+- **`/patient`** (new): a Kemon Achen patient signs in with the number the village doctor enrolled (same code sign-in as everyone else; only numbers that agreed by OTP can sign in). The page shows today's doses with **Mark taken**, **I feel fine / I feel unwell** with the follow-up options, a **BP or sugar reading** form, their medicines, recent check-ins and readings, and **Stop my reminders**.
+- **Same logic as SMS**: every button calls the code the SMS replies use (`kemon_achen.answer`, `record_vital`, `stop`), with the same rules, alerts and replies. A follow-up question asked on the web can be answered by SMS and the other way round (one shared question state). "Mark taken" names the exact reminder, so a dose already confirmed by SMS or another tab is not counted twice.
+- **Access**: a patient sees only their own record (404 for anyone else's), cannot open the doctor queue, and actions are refused once Kemon Achen is stopped (history stays visible). Actions are rate-limited per patient because they can text the family and village doctor.
+- **Motion**: the dose count rolls like an odometer, Mark taken turns into a spinner and then a tick that draws itself; all static with reduced motion. The family view uses the same odometer.
+- Checked: 285 backend tests (5 new in `test_patient_web.py`), ruff, offline evaluation (`red_misses: []`), lint, typecheck, `next build`; in the browser with scenario 5: sign-in as Rahima, Mark taken, the daily BP question, a RED BP reading, and the phone layout at 375 px.
+- No database schema change (`users.role` is a free text column; the new role is `patient`).
+
+### Decisions
+- From the master plan, today's slice is the patient web account only. Supabase Auth, email or Google login, a second live server, pricing tiers, structured plan edits and the other dashboard additions are not started: they cannot be built and verified before the 18 December deadline without risking the working demo.
+- Patients cannot change their number on the web yet (the number is their identity in Kemon Achen); the village doctor re-enrols them.
+- The `codex/ashwas-sms-testing` branch (14 December) is older than `main` and its Applink changes are already in `main`; it was left as is, not merged.
+
+### Needs the team
+- AshwasSMS (APP_019327): approved on 17 December, but saved with subscription charging BDT 1/day and the API key has not arrived. Do not enrol real numbers until Applink turns the charge off and sends the key.
+- The demo backend on Render must be redeployed (Manual Deploy) for `/patient` to work on the public site; Vercel deploys the page itself from `main`.
+
 ## Doctor and village doctor talk before a decision (2026-12-14)
 
 - **Ask before deciding**: on an AMBER case the MBBS doctor can ask the village doctor a question. It goes by SMS; the village doctor replies `<CASE CODE> <answer>` from any phone, and the answer appears in a conversation thread on the case, with a notification. Asking takes the case, so two doctors never work on it at once, and the 30-minute overdue warning stops (the wait is now on the village doctor).

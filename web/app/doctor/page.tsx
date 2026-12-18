@@ -119,6 +119,8 @@ export default function DoctorPage() {
           <p className="mt-3 text-muted">
             {doctor.role === "village"
               ? "Your village doctor account can submit cases. The review queue is for approved MBBS doctors."
+              : doctor.role === "patient"
+              ? "This account is for your own medicines and check-ins. The review queue is for registered MBBS doctors."
               : doctor.role === "family"
               ? "This account is for the family view. The review queue is for registered MBBS doctors."
               : doctor.status === "pending"
@@ -127,6 +129,7 @@ export default function DoctorPage() {
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             {doctor.role === "village" && <a href="/vd" className="inline-flex min-h-11 items-center rounded-[10px] bg-primary px-5 text-paper">Open my cases</a>}
+            {doctor.role === "patient" && <a href="/patient" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-5 font-medium text-paper">Open my medicines</a>}
             {doctor.role === "family" && <a href="/family" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-5 font-medium text-paper">Open family view</a>}
             <button onClick={signOut} className="min-h-11 whitespace-nowrap rounded-[10px] border border-line px-4 text-sm">Sign out</button>
           </div>

@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -25,7 +26,7 @@ from app.applink.client import phone_from
 from app.conversation import check
 from app.conversation.sms import handle_sms
 from app.db.models import (Alert, AuditLog, Case, CaseMessage, Charge, Checkin, Consent, FamilyContact, Outbox, Patient, Prescription,
-                           ReviewAction, RuleHitRow, Schedule, Subscription, User, VillageDoctor, Vital)
+                           ReviewAction, RuleHitRow, Schedule, Subscription, User, UssdSession, VillageDoctor, Vital)
 from app.kemon_achen import service as kemon_achen
 from app.db.session import get_db
 from app.referral.directory import facilities
@@ -41,6 +42,8 @@ STAFF = Depends(require_role("doctor", "admin"))
 DOCTOR = Depends(require_role("doctor"))
 ADMIN = Depends(require_role("admin"))
 ANYONE = Depends(require_role("doctor", "admin", "family"))
+READER = Depends(require_role("doctor", "admin", "family", "patient"))  # Kemon Achen records; patients see only their own
+PATIENT = Depends(require_role("patient"))
 VILLAGE = Depends(require_role("village"))
 
 
@@ -490,10 +493,12 @@ class SummaryBody(BaseModel):
 
 
 def visible_patients(s: Session, user: User) -> set[int] | None:
-    """Patient ids this user may see: None means all (admin). Family: patients whose enrolment lists their number.
+    """Patient ids this user may see: None means all (admin). Patient: their own record. Family: patients whose enrolment lists their number.
     Doctor: patients of cases they reviewed."""
     if user.role == "admin":
         return None
+    if user.role == "patient":
+        return set(s.scalars(select(Patient.id).where(Patient.phone == user.phone)))
     if user.role == "family":
         return set(s.scalars(select(FamilyContact.patient_id).join(Patient, Patient.id == FamilyContact.patient_id)
                              .where(FamilyContact.phone == user.phone, Patient.enrolled.is_(True))))
@@ -510,7 +515,7 @@ def patient_for(s: Session, user: User, patient_id: int | None) -> Patient:
 
 
 @router.post("/kemon/patients/{patient_id}/stop")
-def kemon_stop(patient_id: int, s: Session = DB, user: User = ANYONE):
+def kemon_stop(patient_id: int, s: Session = DB, user: User = READER):
     p = patient_for(s, user, patient_id)
     if p.enrolled:
         kemon_achen.stop(s, p, user.role)
@@ -539,7 +544,7 @@ def adherence(s: Session, p: Patient, days: int = 7) -> tuple[int, int]:
 
 
 @router.get("/kemon/patients")
-def kemon_patients(s: Session = DB, user: User = ANYONE):
+def kemon_patients(s: Session = DB, user: User = READER):
     out = []
     allowed = visible_patients(s, user)
     q = select(Patient).order_by(Patient.id.desc())
@@ -560,7 +565,7 @@ def kemon_patients(s: Session = DB, user: User = ANYONE):
 
 
 @router.get("/kemon/patients/{patient_id}")
-def kemon_patient(patient_id: int, s: Session = DB, user: User = ANYONE):
+def kemon_patient(patient_id: int, s: Session = DB, user: User = READER):
     p = patient_for(s, user, patient_id)
     audit.log(s, "access", "Patient record opened", {"user_id": user.id, "patient_id": p.id},
               actor=f"{user.role} #{user.id}")
@@ -572,7 +577,7 @@ def kemon_patient(patient_id: int, s: Session = DB, user: User = ANYONE):
     week = []
     for d in range(7):
         day = start + timedelta(days=d)
-        doses = [{"at": x.due_at.isoformat(timespec="minutes"), "status": x.status if x.due_at <= now or x.status != "pending" else "upcoming"}
+        doses = [{"id": x.id, "at": x.due_at.isoformat(timespec="minutes"), "status": x.status if x.due_at <= now or x.status != "pending" else "upcoming"}
                  for x in scheds if x.due_at.date() == day.date()]
         week.append({"date": day.date().isoformat(), "doses": doses})
     rx = kemon_achen.active_prescription(s, p)
@@ -593,6 +598,64 @@ def kemon_patient(patient_id: int, s: Session = DB, user: User = ANYONE):
                              .order_by(Alert.id.desc()).limit(10))],
         "summary": {"text": summary.text, "at": iso(summary.created_at)} if summary else None,
     }
+
+
+# ---------------------------------------------------------------- patient's own web page: the same answers as SMS
+
+class CheckinBody(BaseModel):
+    answer: Literal["taken", "fine", "unwell", "1", "2", "3", "4", "5"]  # 1-5: the follow-up question's options
+    schedule_id: int | None = None
+
+
+class ReadingBody(BaseModel):
+    kind: Literal["bp", "sugar"]
+    value1: float = Field(ge=1, le=400)  # systolic mmHg or glucose mmol/L; the rules judge the value
+    value2: float | None = Field(default=None, ge=1, le=300)
+
+
+def own_patient(s: Session, user: User) -> Patient:
+    p = s.scalar(select(Patient).where(Patient.phone == user.phone))
+    if not p or not p.enrolled:
+        raise HTTPException(409, "Kemon Achen is not active for your number. Your village doctor can start it again.")
+    return p
+
+
+@router.post("/patient/checkin")
+def patient_checkin(body: CheckinBody, s: Session = DB, user: User = PATIENT):
+    """Web buttons for the SMS replies 3 (taken), 1 (fine), 2 (unwell) and the follow-up options."""
+    auth.limit(f"patient:{user.id}", 30, 600)  # answers can text the family and village doctor
+    p = own_patient(s, user)
+    dose = None
+    if body.schedule_id is not None:
+        dose = s.scalar(select(Schedule).where(Schedule.id == body.schedule_id, Schedule.patient_id == p.id))
+        if not dose or dose.status not in ("sent", "missed", "taken"):
+            raise HTTPException(404, "No such reminder.")
+    text = {"taken": "3", "fine": "1", "unwell": "2"}.get(body.answer, body.answer)
+    reply = kemon_achen.answer(s, p, text, f"sms-{p.phone}", dose)  # same state key as SMS: either channel answers a question
+    pending = s.get(UssdSession, f"sms-{p.phone}")
+    s.commit()
+    return {"reply": reply, "question": pending.data.get("menu") if pending and pending.state == "symptom_menu" else None}
+
+
+@router.post("/patient/reading")
+def patient_reading(body: ReadingBody, s: Session = DB, user: User = PATIENT):
+    if body.kind == "bp" and (body.value2 is None or body.value2 >= body.value1):
+        raise HTTPException(400, "Enter BP as two numbers, the bigger one first, like 140/90.")
+    if body.kind == "sugar" and body.value1 > 40:
+        raise HTTPException(400, "Enter sugar in mmol/L, like 7.5.")
+    auth.limit(f"patient:{user.id}", 30, 600)
+    p = own_patient(s, user)
+    reply = kemon_achen.record_vital(s, p, body.kind, body.value1, body.value2 if body.kind == "bp" else None)
+    s.commit()
+    return {"reply": reply}
+
+
+@router.get("/patient/menu/{name}")
+def patient_menu(name: str, _: User = PATIENT):
+    if name not in kemon_achen.MENUS:
+        raise HTTPException(404)
+    question, options = kemon_achen.MENUS[name]
+    return {"question": question, "options": [words for words, _cat in options]}
 
 
 # ---------------------------------------------------------------- doctor dashboard

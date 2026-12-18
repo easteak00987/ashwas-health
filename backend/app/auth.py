@@ -94,11 +94,16 @@ def can_sign_in(s: Session, phone: str) -> bool:
     user = s.scalar(select(User).where(User.phone == phone))
     if user:
         return user.status != "rejected"
-    return family_name(s, phone) is not None or village_doctor(s, phone) is not None
+    return family_name(s, phone) is not None or village_doctor(s, phone) is not None or patient(s, phone) is not None
 
 
 def village_doctor(s: Session, phone: str) -> VillageDoctor | None:
     return s.scalar(select(VillageDoctor).where(VillageDoctor.phone == phone))
+
+
+def patient(s: Session, phone: str) -> Patient | None:
+    """The enrolled Kemon Achen patient with this number: they gave consent by OTP, so they may sign in."""
+    return s.scalar(select(Patient).where(Patient.phone == phone, Patient.enrolled.is_(True)))
 
 
 def family_name(s: Session, phone: str) -> str | None:
@@ -205,6 +210,9 @@ def check_code(s: Session, phone: str, code: str, register: tuple[str, str, str]
         s.flush()
     if not user and (vd := village_doctor(s, phone)):
         user = User(role="village", name=vd.name, phone=phone, status="approved", is_sandbox=config.SANDBOX)
+        s.add(user)
+    elif not user and (pt := patient(s, phone)):
+        user = User(role="patient", name=pt.name, phone=phone, status="approved", is_sandbox=config.SANDBOX)
         s.add(user)
     elif not user and (name := family_name(s, phone)) is not None:
         user = User(role="family", name=name, phone=phone, status="approved", is_sandbox=config.SANDBOX)
