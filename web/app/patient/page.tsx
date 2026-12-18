@@ -22,7 +22,7 @@ const reason = (e: unknown) => String(e).replace(/^Error: \d+: /, "");
 
 export default function PatientPage() {
   const { me, refresh, signOut } = useMe();
-  const { status } = useStatus();
+  const { demoEnabled } = useStatus();
   const [data, setData] = useState<KaPatient | null | undefined>(undefined);
   const [reply, setReply] = useState("");
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -60,7 +60,7 @@ export default function PatientPage() {
         <SignIn
           title="Kemon Achen"
           intro={t.intro}
-          demo={status?.env === "sandbox" ? t.demo : undefined}
+          demo={demoEnabled ? t.demo : undefined}
           onDone={refresh}
         />
       </>

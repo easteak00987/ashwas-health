@@ -21,7 +21,7 @@ const STATUS_LABEL: Record<string, string> = { amber_pending: "Needs review", ap
 
 export default function DoctorPage() {
   const { me: doctor, refresh, signOut } = useMe();
-  const { status } = useStatus();
+  const { status, demoEnabled } = useStatus();
   const [tab, setTab] = useState<Tab>("queue");
   const [results,setResults]=useState<{code:string;test:string;result:string}[]>([]);
   const [cases, setCases] = useState<CaseRow[] | null>(null);
@@ -216,7 +216,7 @@ export default function DoctorPage() {
                   <Inbox className="size-6" aria-hidden />
                   <p>{q || verdict ? "No case matches. Clear the search or pick another verdict." : filter === "review" ? "No cases waiting. New AMBER cases appear here within seconds." : "No cases yet."}</p>
                   {(q || verdict) && <button onClick={() => { setQuery(""); setVerdict(""); }} className="min-h-11 whitespace-nowrap rounded-[10px] px-3 text-sm text-primary underline">Clear search</button>}
-                  {status?.env === "sandbox" && <p className="text-sm">Send one from <a href="/try" className="text-primary underline">Try it</a>.</p>}
+                  {demoEnabled && <p className="text-sm">Send one from <a href="/try" className="text-primary underline">Try it</a>.</p>}
                 </div>
               ) : (
                 <motion.ul layout className="grid gap-2">

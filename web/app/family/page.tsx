@@ -28,7 +28,7 @@ const when = (iso: string, locale: string) => new Date(iso).toLocaleString(local
 
 export default function FamilyPage() {
   const { me, refresh, signOut } = useMe();
-  const { status } = useStatus();
+  const { demoEnabled } = useStatus();
   const [patients, setPatients] = useState<KaPatientRow[] | null>(null);
   const [id, setId] = useState<number | null>(null);
   const [data, setData] = useState<KaPatient | null>(null);
@@ -112,7 +112,7 @@ export default function FamilyPage() {
             <h1 className="font-display text-[32px] font-bold tracking-tight">Kemon Achen</h1>
             <p className="mt-3 text-muted">
               {t.nobody}
-              {status?.env === "sandbox" && <> {t.seeItWork} <Link href="/try" className="text-primary underline">{dict.header.nav.try}</Link>.</>}
+              {demoEnabled && <> {t.seeItWork} <Link href="/try" className="text-primary underline">{dict.header.nav.try}</Link>.</>}
             </p>
             {me && <div className="mt-10 text-left"><AccountPanel me={me} onChanged={refresh} onGone={refresh} /></div>}
           </div>

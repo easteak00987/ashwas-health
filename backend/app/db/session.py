@@ -38,13 +38,16 @@ def verify_database():
     """Check the API and reminder worker against the same environment boundary."""
     if config.APPLINK_TESTING and config.APPLINK_MODE != "live":
         raise RuntimeError("Carrier testing requires live mode with restricted recipients")
-    if config.SANDBOX and not config.APPLINK_TESTING:
+    demo = config.SANDBOX and not config.APPLINK_TESTING
+    if demo and config.APPLINK_MODE != "mock":
+        raise RuntimeError("Live sandbox traffic requires restricted carrier testing")
+    if demo and engine.dialect.name == "sqlite":
         return
     if engine.dialect.name != "postgresql":
         raise RuntimeError("PostgreSQL required for carrier testing and production")
     if not (engine.url.host or "").endswith(".supabase.com"):
         return
-    expected = "ashwas_carrier" if config.APPLINK_TESTING else "ashwas_production"
+    expected = "ashwas" if demo else ("ashwas_carrier" if config.APPLINK_TESTING else "ashwas_production")
     with engine.connect() as conn:
         identity = conn.exec_driver_sql("SELECT current_schema(), current_user").one()
         if identity != (expected, expected + "_app"):

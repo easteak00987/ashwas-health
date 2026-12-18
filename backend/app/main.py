@@ -49,11 +49,15 @@ async def lifespan(app: FastAPI):
     # Production sends reminders from one separate worker (python -m app.worker), never from each API worker.
     if config.SANDBOX and (not config.APPLINK_TESTING or config.EMBEDDED_WORKER) and "pytest" not in sys.modules:  # tests call tick() themselves
         scheduler = BackgroundScheduler()
-        scheduler.add_job(reminder_tick, "interval", seconds=60, max_instances=1, coalesce=True)
+        scheduler.add_job(reminder_tick, "interval", seconds=60, max_instances=1, coalesce=True,
+                          id="ashwas_reminders", misfire_grace_time=60)
         scheduler.start()
-    yield
-    if scheduler:
-        scheduler.shutdown(wait=False)
+    app.state.reminder_scheduler = scheduler
+    try:
+        yield
+    finally:
+        if scheduler:
+            scheduler.shutdown(wait=False)
 
 
 def schema_outdated() -> bool:
@@ -96,6 +100,12 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def body_limit_and_request_id(request: Request, call_next):
+        expected = request.headers.get("x-ashwas-mode")
+        if expected:
+            actual = ("carrier" if config.APPLINK_TESTING and config.APPLINK_MODE == "live" else
+                      "demo" if config.SANDBOX and config.APPLINK_MODE == "mock" else "production")
+            if expected != actual:
+                return JSONResponse({"detail": "Wrong service for this mode."}, status_code=409)
         rid = request.headers.get("x-request-id", "")[:64] or secrets.token_hex(8)
         request_id.set(rid)
         if int(request.headers.get("content-length") or 0) > MAX_BODY:
@@ -131,7 +141,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": "Something went wrong. Please try again."}, status_code=500)
 
     app.include_router(router)
-    if config.SANDBOX and not config.APPLINK_TESTING:
+    if config.SANDBOX and config.APPLINK_MODE == "mock" and not config.APPLINK_TESTING:
         app.include_router(demo)
     return app
 

@@ -9,9 +9,9 @@ from httpx import Response
 
 if not load_dotenv("../.env.carrier", override=True, interpolate=False):
     raise RuntimeError("Run from backend with the isolated carrier profile")
-os.environ.update(APPLINK_MODE="live", APPLINK_ALLOWED_IPS="testclient", APPLINK_APP_ID="APP_000001",
+os.environ.update(APPLINK_FREE_REGISTRATION_CONFIRMED="true", EMBEDDED_WORKER="true", APPLINK_OUTBOUND_ONLY="false", APPLINK_MODE="live", APPLINK_ALLOWED_IPS="testclient", APPLINK_APP_ID="APP_000001",
                   APPLINK_API_KEY="synthetic", APPLINK_TEST_NUMBERS="01710000001,01710000002,01710000003", FIXIE_URL="",
-                  APPLINK_BASE_URL="https://example.invalid", APPLINK_SMS_KEYWORD="ashwashealth",
+                  APPLINK_BASE_URL="https://example.invalid", APPLINK_SMS_KEYWORD="ashwassms",
                   GEMINI_API_KEY="", OPENAI_API_KEY="", ANTHROPIC_API_KEY="", LLM_PROVIDER="fallback")
 
 from app.db.session import engine, SessionLocal
@@ -34,7 +34,7 @@ with engine.connect() as connection:
         for message, verdict in cases:
             post.reset_mock()
             body = dict(applicationId="APP_000001", sourceAddress="tel:+8801710000001",
-                        message="ashwashealth " + message, requestId=uuid4().hex)
+                        message="ashwassms " + message, requestId=uuid4().hex)
             result = api.post("/applink/sms/receive", json=body)
             assert result.status_code == 200, result.status_code
             assert post.called and post.call_args.args[0].endswith("/sms/send")
@@ -54,12 +54,18 @@ with engine.connect() as connection:
         assert api.post("/applink/caas/charging-notification", json={}).status_code == 403
         print("Unlisted sender and charging blocked")
         from app import clock
-        from app.worker import reminder_tick
+        from threading import Event
+        from datetime import datetime
+        from apscheduler.events import EVENT_JOB_EXECUTED
+        scheduler = app.state.reminder_scheduler
+        assert api.get("/status").json()["embedded_worker_running"]
+        done = Event()
+        scheduler.add_listener(lambda event: done.set(), EVENT_JOB_EXECUTED)
 
         def sms(number, message):
             post.reset_mock()
             payload = dict(body, sourceAddress="tel:88" + number, requestId=uuid4().hex,
-                           message="ashwashealth " + message)
+                           message="ashwassms " + message)
             assert api.post("/applink/sms/receive", json=payload).status_code == 200
 
         def delivered(number):
@@ -67,8 +73,15 @@ with engine.connect() as connection:
                     if call.kwargs["json"].get("destinationAddresses") == ["tel:88" + number]]
 
         doctor, patient, family = "01710000001", "01710000002", "01710000003"
+        # A registered number receives a regular sign-in SMS. Unknown status uses carrier OTP.
+        def gateway(url, **kwargs):
+            data = {"statusCode": "S1000", "referenceNo": "test-ref"}
+            if url.endswith("/getSubscriberChargingInfo"):
+                data["subscriberInfo"] = [{"subscriptionStatus": "REGISTERED"}]
+            return Response(200, json=data)
+        post.side_effect = gateway
         post.reset_mock()
-        result = api.post("/auth/code", json={"phone": doctor})
+        result = api.post("/auth/code", json={"phone": doctor, "daily_fee_ack": True})
         assert result.status_code == 200 and "sandbox_code" not in result.json()
         code = delivered(doctor)[0].split(": ")[1].split(".")[0]
         signed_in = api.post("/auth/verify", json={"phone": doctor, "code": code})
@@ -89,7 +102,10 @@ with engine.connect() as connection:
         sms(doctor, "DISP OK")
         post.reset_mock()
         clock.advance(24)
-        reminder_tick()
+        scheduler.modify_job("ashwas_reminders", next_run_time=datetime.now())
+        assert done.wait(20), "Reminder scheduler did not complete"
+        assert api.get("/status").json()["last_local_reminder_tick"]
+        print("Embedded scheduler tick OK")
         assert delivered(patient)
         sms(patient, "3")
         assert delivered(patient)

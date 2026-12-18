@@ -4,12 +4,14 @@
   "scripts": {
     "setup": "cd backend && uv sync && cd ../web && npm install",
     "seed": "cd backend && uv run python -m app.db.seed",
-    "dev:backend": "cd backend && uv run uvicorn app.main:app --port 8000",
+    "dev:backend": "cd backend && uv run uvicorn app.main:app --port 8360",
     "dev:web": "cd web && npm run dev",
+    "dev:carrier": "cd backend && uv run python -c \"import os,uvicorn; os.environ['ASHWAS_PROFILE']='carrier'; uvicorn.run('app.main:app',host='127.0.0.1',port=8361)\"",
+    "dev:hybrid": "concurrently -n demo,carrier,web -c green,yellow,cyan \"npm:dev:backend\" \"npm:dev:carrier\" \"npm:dev:web\"",
     "dev": "concurrently -n api,web -c green,cyan \"npm:dev:backend\" \"npm:dev:web\"",
     "test": "cd backend && uv run pytest -q",
     "build": "cd web && npm run build",
-    "dev:backend:reload": "cd backend && uv run uvicorn app.main:app --reload --reload-dir app --port 8000"
+    "dev:backend:reload": "cd backend && uv run uvicorn app.main:app --reload --reload-dir app --port 8360"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

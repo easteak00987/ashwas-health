@@ -13,7 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.protected import demo_scope
-from app.db.models import FollowUp
+from app.db.models import FollowUp, LangPref
 from app import signals as signals_mod
 from app import audit, auth, clock, config, privacy
 from app.applink.client import allowed_test_number, client
@@ -193,15 +193,19 @@ async def applink_notify(request: Request, s: Session = DB):
 # ---------------------------------------------------------------- status (public, no data)
 
 @router.get("/status")
-def status(response: Response, s: Session = DB):
+def status(response: Response, request: Request, s: Session = DB):
     try:
-        s.execute(select(User.id).limit(1))
+        s.execute(select(User.id).limit(0))
+        s.execute(select(LangPref.phone, LangPref.lang).limit(0))
         db = "ok"
     except Exception:
         db, response.status_code = "down", 503
     from app.worker import last_tick
+    scheduler = getattr(request.app.state, "reminder_scheduler", None)
     return {"database": db, "database_engine": s.get_bind().dialect.name,
+            "embedded_worker_running": bool(scheduler and scheduler.running),
             "callbacks_paused": config.APPLINK_OUTBOUND_ONLY,
+            "registration_paused": config.APPLINK_TESTING and not config.APPLINK_FREE_REGISTRATION_CONFIRMED,
             "last_local_reminder_tick": last_tick.isoformat() if last_tick else None,
             "ai": "live" if llm.available() else "fallback", "ai_free": llm.provider() == "gemini" and config.GEMINI_FREE, "ai_provider": llm.provider(), "ai_model": llm.model(),
             "applink": config.APPLINK_MODE, "restricted_testing": config.APPLINK_TESTING, "env": config.APP_ENV, "rules_version": config.RULES_VERSION,
@@ -216,6 +220,7 @@ class PhoneBody(BaseModel):
 
 
 class CodeRequest(PhoneBody):
+    daily_fee_ack: bool = False
     turnstile: str | None = Field(None, max_length=4096)
 
 
@@ -250,8 +255,14 @@ def _code_reply(code: str | None) -> dict:
     return out
 
 
+def _check_daily_fee(body: CodeRequest):
+    if config.APPLINK_TESTING and not body.daily_fee_ack:
+        raise HTTPException(409, "Please acknowledge the Tk 1 daily subscription before requesting a code.")
+
+
 @router.post("/auth/code")
 def auth_code(body: CodeRequest, request: Request, s: Session = DB):
+    _check_daily_fee(body)
     auth.limit(f"code:{client_ip(request)}", 10, 600)
     auth.check_turnstile(body.turnstile, client_ip(request))
     return _code_reply(auth.send_code(s, auth.normalize_phone(body.phone)))
@@ -260,11 +271,14 @@ def auth_code(body: CodeRequest, request: Request, s: Session = DB):
 @router.post("/auth/signup")
 def auth_signup(body: SignupBody, request: Request, s: Session = DB):
     """A doctor asks for an account. It stays pending until an admin checks the BMDC number."""
+    _check_daily_fee(body)
     auth.limit(f"code:{client_ip(request)}", 10, 600)
     auth.check_turnstile(body.turnstile, client_ip(request))
     phone = auth.normalize_phone(body.phone)
     if config.APPLINK_TESTING and not allowed_test_number(phone):
-        return _code_reply(None)
+        raise HTTPException(403, "Only approved SIMs can use live testing. Switch to Demo.")
+    if config.APPLINK_TESTING and not config.APPLINK_FREE_REGISTRATION_CONFIRMED:
+        raise HTTPException(409, "Registration paused pending fee confirmation. Switch to Demo.")
     bmdc = body.bmdc.strip().upper()
     if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{2,19}", bmdc):
         raise HTTPException(400, "Enter the BMDC registration number as printed on your certificate.")
@@ -279,6 +293,7 @@ def auth_signup(body: SignupBody, request: Request, s: Session = DB):
 @router.post("/auth/village-signup")
 def auth_village_signup(body: VillageSignupBody, request: Request, s: Session = DB):
     """A village doctor joins from the web app. Nothing is saved until the code proves the phone."""
+    _check_daily_fee(body)
     auth.limit(f"code:{client_ip(request)}", 10, 600)
     auth.check_turnstile(body.turnstile, client_ip(request))
     return _code_reply(auth.send_code(s, auth.normalize_phone(body.phone), new_village_doctor=True))

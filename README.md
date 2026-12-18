@@ -75,7 +75,7 @@ git clone https://github.com/easteak00987/ashwas-health.git
 cd ashwas-health
 npm install          # root helper (concurrently)
 npm run setup        # backend deps (uv sync) + web deps (npm install)
-npm run dev          # backend on :8000, web on :3000
+npm run dev          # backend on :8360, web on :3000
 ```
 
 Open http://localhost:3000. The demo database is created and seeded on first start.

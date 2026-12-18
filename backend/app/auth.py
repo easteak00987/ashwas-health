@@ -23,7 +23,7 @@ from app.applink.client import client
 from app.db.models import AuthSession, FamilyContact, LoginCode, Patient, User, VillageDoctor
 from app.db.session import get_db
 
-COOKIE = "ashwas_session"
+COOKIE = "ashwas_carrier_session" if config.APPLINK_TESTING else "ashwas_session"
 CODE_TTL = timedelta(minutes=5)
 MAX_TRIES = 5
 APPLINK_OTP = "applink:"  # LoginCode.code_hash of a code Applink sent: this prefix and its referenceNo
@@ -53,7 +53,11 @@ def client_ip(request: Request) -> str:
     peer = request.client.host if request.client else ""
     fwd = request.headers.get("x-forwarded-for", "")
     if fwd and peer in config.TRUSTED_PROXIES:
-        return fwd.split(",")[0].strip()
+        # Ignore caller-supplied prefixes. Only peel known proxy hops.
+        for hop in reversed(fwd.split(",")):
+            if peer not in config.TRUSTED_PROXIES:
+                break
+            peer = hop.strip()
     return peer
 
 
@@ -117,6 +121,10 @@ def family_name(s: Session, phone: str) -> str | None:
 def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str | None:
     """Sends a sign-in code if the number may sign in, or may register as a village doctor.
     Returns the code (the caller decides whether to show it)."""
+    if config.APPLINK_TESTING:
+        from app.applink.client import allowed_test_number
+        if not allowed_test_number(phone):
+            raise HTTPException(403, "Only approved SIMs can use live testing. Switch to Demo.")
     hour_ago = datetime.now() - timedelta(hours=1)
     recent = s.scalar(select(func.count()).select_from(LoginCode)
                       .where(LoginCode.phone == phone, LoginCode.created_at >= hour_ago))
@@ -129,21 +137,35 @@ def send_code(s: Session, phone: str, new_village_doctor: bool = False) -> str |
     if not (can_sign_in(s, phone) or (new_village_doctor and not s.scalar(select(User.id).where(User.phone == phone)))):
         return None
     if needs_registration(s, phone):
+        if config.APPLINK_TESTING and not config.APPLINK_FREE_REGISTRATION_CONFIRMED:
+            raise HTTPException(409, "New carrier registration is paused until Banglalink confirms the fee. Try Demo.")
         pending = s.scalar(select(LoginCode.id).where(LoginCode.phone == phone, LoginCode.used.is_(False),
                                                       LoginCode.code_hash.startswith(APPLINK_OTP), LoginCode.attempts < MAX_TRIES,
                                                       LoginCode.expires_at > datetime.now()))
         if pending:
             return None  # the code Applink already sent is still valid: never ask Applink for a second one
-        if ref := client(s).request_otp(phone):
+        gateway = client(s)
+        if ref := gateway.request_otp(phone):
             s.add(LoginCode(phone=phone, code_hash=APPLINK_OTP + ref, expires_at=datetime.now() + CODE_TTL))
             s.commit()
             return None  # Applink texts the code itself; we never see it
-        if new_village_doctor or village_doctor(s, phone):
-            # Applink sent no code (e.g. E8405 after an unused one). Joining by SMS still works: START, then reply A.
+        # Applink refuses a new code (E8405) while its earlier one is open, which outlasts our 5 minutes.
+        # Reopen that earlier code so the SMS the user already has still works; Applink's verify decides.
+        earlier = s.scalar(select(LoginCode).where(LoginCode.phone == phone, LoginCode.used.is_(False),
+                                                   LoginCode.code_hash.startswith(APPLINK_OTP), LoginCode.attempts < MAX_TRIES,
+                                                   LoginCode.created_at > datetime.now() - timedelta(hours=3))
+                           .order_by(LoginCode.id.desc()).limit(1))
+        if earlier:
+            earlier.expires_at = datetime.now() + CODE_TTL
+            s.commit()
+            return None
+        if config.APPLINK_TESTING or new_village_doctor or village_doctor(s, phone):
             s.add(LoginCode(phone=phone, code_hash="otp_failed", expires_at=datetime.now(), used=True))  # rate limit
             s.commit()
-            raise HTTPException(503, "Banglalink did not send a code to this number just now. Try again later, or join by "
-                                     "SMS: send START ashwassms to 21213, reply A, then sign in here.")
+            error = getattr(gateway, "otp_error", "")
+            raise HTTPException(503, f"Banglalink did not send a new code just now{f' ({error})' if error else ''}. "
+                                     "Wait 30 minutes and try again, or join by SMS: send START ashwassms to 21213, "
+                                     "reply A, then sign in here.")
     code = f"{secrets.randbelow(10**6):06d}"
     attempt = LoginCode(phone=phone, code_hash=_hash(code), expires_at=datetime.now() + CODE_TTL)
     s.add(attempt)

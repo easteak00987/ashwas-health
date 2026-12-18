@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const backend = process.env.BACKEND_URL ?? "http://localhost:8000";
+const backend = process.env.BACKEND_URL ?? "http://127.0.0.1:8360";
 
 const dev = process.env.NODE_ENV !== "production";
 // Cloudflare Turnstile is allowed only when its site key is set.

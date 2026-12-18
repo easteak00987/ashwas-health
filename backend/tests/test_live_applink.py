@@ -53,7 +53,7 @@ def mock_applink(monkeypatch):
     else:
         proc.kill()
         pytest.fail("mock Applink did not start")
-    for name, value in {"APPLINK_MODE": "live", "APPLINK_BASE_URL": base, "APPLINK_APP_ID": APP_ID,
+    for name, value in {"APPLINK_BASE_URL": base, "APPLINK_APP_ID": APP_ID,
                         "APPLINK_API_KEY": API_KEY}.items():
         monkeypatch.setattr(config, name, value)
 
@@ -66,8 +66,11 @@ def mock_applink(monkeypatch):
 
 
 @pytest.fixture
-def api(fresh_db, mock_applink):
+def api(fresh_db, mock_applink, monkeypatch):
     with TestClient(app, base_url="https://testserver") as c:
+        # Start as an isolated demo, then exercise the HTTP client against loopback only.
+        assert config.APPLINK_BASE_URL.startswith("http://127.0.0.1:")
+        monkeypatch.setattr(config, "APPLINK_MODE", "live")
         yield sign_in(c)
 
 

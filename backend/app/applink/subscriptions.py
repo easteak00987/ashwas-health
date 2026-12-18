@@ -44,7 +44,7 @@ def enroll(s, phone, kind):
     """Live: a number that is not yet a subscriber is asked to confirm (Applink texts "reply A")."""
     api = client(s)
     status = api.subscription_status(phone) if config.APPLINK_MODE == "live" else "REGISTERED"
-    if not usable(status):
+    if not usable(status) and (not config.APPLINK_TESTING or config.APPLINK_FREE_REGISTRATION_CONFIRMED):
         status = api.subscribe(phone) or status
     synchronize(s, phone, status, kind)
     return usable(status)

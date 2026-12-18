@@ -1,8 +1,10 @@
 // Browser -> /api/* -> FastAPI backend (see next.config.ts rewrite).
+// Pin the mode to this document. A second tab changing modes must never reroute a pending form.
+export const carrierMode = typeof document !== "undefined" && document.documentElement.dataset.mode === "carrier";
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", ...init?.headers, "X-Ashwas-View": carrierMode ? "carrier" : "demo" },
     cache: "no-store",
   });
   if (!res.ok) {
@@ -22,7 +24,7 @@ export type Verdict = "GREEN" | "AMBER" | "RED";
 
 export type OutMsg = { id: number; to: string; text: string; channel: "sms" | "flash" | "ussd" | "otp"; session_id: string | null; ussd_op: string | null; at: string };
 
-export type Status = { ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; env: "production" | "sandbox"; rules_version: string; rules_signed_off: boolean; now: string; time_acceleration: boolean };
+export type Status = { restricted_testing: boolean; registration_paused: boolean; callbacks_paused: boolean; ai: "live" | "fallback"; ai_provider: string; ai_model: string; applink: string; env: "production" | "sandbox"; rules_version: string; rules_signed_off: boolean; now: string; time_acceleration: boolean };
 
 export type Step = { who?: "vd" | "patient" | "family"; sms?: string; ussd?: string; action?: "approve" | "advance" | "summary"; hours?: number; note: string };
 export type Scenario = { id: string; title: string; steps: Step[] };

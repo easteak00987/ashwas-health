@@ -15,8 +15,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hhmm = (iso: string) => iso.slice(11, 16);
 
 export default function TryPage() {
-  const { status } = useStatus();
-  if (status?.env !== "production") return <Player timeTravel={status?.time_acceleration ?? false} />;
+  const { status, down, demoEnabled } = useStatus();
+  if (!status) return <main role="status" className="p-6">{down ? "Server unavailable. Please reload. / সার্ভারে সংযোগ নেই। আবার চেষ্টা করুন।" : "Loading… / লোড হচ্ছে…"}</main>;
+  if (demoEnabled) return <Player timeTravel={status?.time_acceleration ?? false} />;
   return (
     <>
       <AppHeader />

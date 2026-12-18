@@ -42,8 +42,11 @@ APPLINK_APP_ID = env("APPLINK_APP_ID")
 APPLINK_API_KEY = env("APPLINK_API_KEY")
 APPLINK_PROXY_URL = env("FIXIE_URL")
 APPLINK_TEST_NUMBERS = {part.strip() for part in env("APPLINK_TEST_NUMBERS").split(",") if part.strip()}
+APPLINK_FREE_REGISTRATION_CONFIRMED = env("APPLINK_FREE_REGISTRATION_CONFIRMED").lower() == "true"
 APPLINK_TESTING = env("APPLINK_TESTING").lower() == "true"
-APPLINK_OUTBOUND_ONLY = env("APPLINK_OUTBOUND_ONLY").lower() == "true"
+# Testing callbacks without an IP list are paused unless set to false: then only whitelisted senders and our app ID pass
+APPLINK_OUTBOUND_ONLY = env("APPLINK_OUTBOUND_ONLY", str(
+    APPLINK_TESTING and APPLINK_MODE == "live" and not APPLINK_ALLOWED_IPS)).lower() == "true"
 EMBEDDED_WORKER = env("EMBEDDED_WORKER").lower() == "true"
 APPLINK_SMS_KEYWORD = env("APPLINK_SMS_KEYWORD", "")  # Applink delivers MO SMS with the keyword in front
 # Bengali (Unicode) SMS: Applink documents only encodings 0, 240 and 245, so live stays Banglish until Applink
@@ -101,7 +104,8 @@ def live_config_problems() -> list[str]:
         return []
     problems = [f"{name} is not set (provide it in the server environment)" for name, value in
             (("APPLINK_APP_ID", APPLINK_APP_ID), ("APPLINK_API_KEY", APPLINK_API_KEY))
-            if not value or value.startswith("<") or value.endswith(">")]
+            if not value or value.startswith("<") or value.endswith(">") or
+            value.lower().startswith(("paste_", "replace_", "your_"))]
     if APPLINK_OUTBOUND_ONLY and not (APPLINK_TESTING and SANDBOX):
         problems.append("Outbound-only operation is restricted to carrier testing")
     if APPLINK_TESTING:

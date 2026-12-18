@@ -121,6 +121,11 @@ class LiveApplink:
 
     def _post(self, path: str, body: dict, ok: str = SUCCESS) -> dict:
         if config.APPLINK_TESTING:
+            if not config.APPLINK_FREE_REGISTRATION_CONFIRMED and (
+                path in {"/otp/request", "/otp/verify"} or
+                (path == "/subscription/send" and str(body.get("action")) != "0")
+            ):
+                return {"statusCode": "REGISTRATION_PAUSED"}
             # Testing approval covers whitelisted numbers. CaaS and USSD need a separate live test.
             if path not in {"/sms/send", "/otp/request", "/otp/verify", "/subscription/send",
                             "/subscription/getSubscriberChargingInfo"}:
@@ -182,7 +187,9 @@ class LiveApplink:
 
     def request_otp(self, to):
         data = self._post("/otp/request", {"subscriberId": to_tel(to)})
-        return str(data.get("referenceNo", "")) if data.get("statusCode") == SUCCESS else ""
+        code = str(data.get("statusCode", ""))
+        self.otp_error = code if re.fullmatch(r"E[0-9]{4}", code) else ""
+        return str(data.get("referenceNo") or "").strip() if code == SUCCESS else ""
 
     def verify_otp(self, ref, code):
         return bool(ref) and self._post("/otp/verify", {"referenceNo": ref, "otp": code.strip()}).get("statusCode") == SUCCESS

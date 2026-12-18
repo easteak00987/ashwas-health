@@ -61,7 +61,7 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
   const [upazila, setUpazila] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const { status } = useStatus();
+  const { status, demoEnabled } = useStatus();
   const [sandboxCode, setSandboxCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,12 +72,14 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
 
   const message = (e: unknown) => String(e).replace(/^Error: \d+: /, "");
 
-  async function requestCode(e: React.FormEvent) {
+  async function requestCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const extra = TURNSTILE_KEY ? { turnstile: turnstileToken } : {};
+      if (!status) return;
+      const extra = { turnstile: TURNSTILE_KEY ? turnstileToken : undefined,
+        daily_fee_ack: new FormData(e.currentTarget).get("daily_fee_ack") === "on" };
       const [path, body] = mode === "signin" ? ["/auth/code", { phone }] : village ? ["/auth/village-signup", { phone, name, union, upazila }] : ["/auth/signup", { phone, name, bmdc }];
       const r = await post<{ sent: boolean; sandbox_code?: string }>(path, { ...body, ...extra });
       setSent(true);
@@ -112,7 +114,7 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
     <main id="main" className="mx-auto w-full max-w-md flex-1 px-5 py-16">
       <h1 className="font-display text-[32px] font-bold tracking-tight">{mode === "signup" ? (village ? t.joinCheck : t.askAccount) : title}</h1>
       <p className="mt-2 text-muted">{mode === "signup" ? (village ? t.joinCheckIntro : t.askAccountIntro) : intro}</p>
-      {demo && mode === "signin" && status?.env === "sandbox" && status.applink === "mock" && (
+      {demo && mode === "signin" && demoEnabled && (
         <p className="mt-4 rounded-[10px] bg-primary-soft px-3 py-2 text-sm">{t.demo}: {demo}</p>
       )}
       {status?.applink === "live" && !(mode === "signup" && village) && (
@@ -141,7 +143,11 @@ export function SignIn({ title, intro, allowSignup = false, village = false, dem
             <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(asciiDigits(e.target.value))} placeholder="01XXXXXXXXX" className={`${field} code`} />
           </label>
           {TURNSTILE_KEY && <div ref={turnstileBox} />}
-          <button disabled={busy || (!!TURNSTILE_KEY && !turnstileToken)} className={button}>{busy ? sending : t.sendCode}</button>
+          {status?.restricted_testing && <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="daily_fee_ack" required className="mt-1" />
+            {document.documentElement.lang === "bn" ? "নতুন সাবস্ক্রিপশন নিশ্চিত করলে প্রতিদিন ১ টাকা ও প্রযোজ্য কর লাগবে, বুঝেছি।" : "I understand that confirming a new subscription costs Tk 1 per day plus applicable taxes."}
+          </label>}
+          <button disabled={!status || busy || (!!TURNSTILE_KEY && !turnstileToken)} className={button}>{busy ? sending : t.sendCode}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-6 grid gap-4">

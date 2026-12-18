@@ -8,7 +8,8 @@ export function useStatus() {
   useEffect(() => {
     api<Status>("/status").then(setStatus, () => setDown(true));
   }, []);
-  return { status, down };
+  const demoEnabled = status?.env === "sandbox" && status.applink === "mock" && status.restricted_testing === false;
+  return { status, down, demoEnabled };
 }
 
 // The USSD code comes from Applink; the sandbox uses a stand-in.

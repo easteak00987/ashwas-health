@@ -17,7 +17,7 @@ launch. Supply these variables in the Render service environment.
 | APPLINK_ALLOWED_IPS | Applink's confirmed inbound callback source IPs |
 | DEMO_TIME_ACCELERATION | false |
 | SITE_URL | Public HTTPS frontend origin if using referral links |
-| APPLINK_OUTBOUND_ONLY | true until Applink confirms its callback IPs, then remove it |
+| APPLINK_OUTBOUND_ONLY | Optional manual pause. Carrier testing pauses callbacks automatically when APPLINK_ALLOWED_IPS is empty. |
 | DATABASE_URL | The carrier login from .env.carrier, with sslrootcert=/app/supabase-ca.crt |
 | ASHWAS_FIELD_KEY | The key from .env.carrier (never the backup key) |
 | SKIP_MIGRATIONS | true, because the carrier login cannot change tables |
@@ -46,11 +46,11 @@ UNREGISTERED. How it registers depends on the app's portal settings:
 
 | App | OTP based subscription | Subscription charging | How a number registers |
 | --- | --- | --- | --- |
-| AshwasSMS (APP_019327, keyword ashwassms) | Yes | No | Free. Sign up or sign in on the website and enter the OTP Applink texts |
+| AshwasSMS (APP_019327, keyword ashwassms) | Yes | BDT 1/day plus applicable taxes | Show the fee before OTP. Verify activation and STOP with consenting testers |
 | AshwasBD (APP_019322, keyword ashwashealth) | No (E1825) | Tk 50 a month plus VAT | Sign up as a village doctor, then reply A to the SMS from 21213 |
 
-Only AshwasBD is proven on a real phone (14 December 2026). AshwasSMS was
-submitted on 17 December 2026 and still needs approval and a real test.
+AshwasBD was tested on a real phone on 14 December 2026. AshwasSMS was
+approved for restricted testing. Status lookup and one carrier OTP delivery succeeded. Activation, billing and handset delivery of reminders still require separate checks.
 
 Check that the status lookup says REGISTERED, then send one SMS. Texting STOP
 ends the registration. With APPLINK_SMS_KEYWORD set, every SMS that wants an
@@ -58,6 +58,16 @@ answer tells the user to send the keyword and the answer to 21213, because our
 messages arrive from a sender name and cannot be replied to.
 
 ## Callbacks
+
+For local hybrid testing set CARRIER_WEB_URL=http://127.0.0.1:8361 in web/.env.local
+and run `npm run dev:hybrid` from the repository root. The website defaults to
+the demo API on 8360. Switching to Live testing reloads the page and uses the
+restricted carrier API on 8361 with a separate session. Keep credentials in
+.env.carrier only. A green readiness probe checks routing and database access.
+It cannot verify a carrier debit, callback delivery or handset receipt.
+The legacy APPLINK_FREE_REGISTRATION_CONFIRMED flag enables paid registration.
+Each new subscriber needs their own informed consent. Do not use the public
+demo to enroll real people.
 
 AshwasSMS sends its callbacks to https://ashwas.vercel.app/live-api/applink/...
 Set LIVE_BACKEND_URL in the Vercel project to the live test server and
