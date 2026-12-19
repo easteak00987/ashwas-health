@@ -1,5 +1,16 @@
 # Progress
 
+## Servers kept awake (2026-12-19)
+
+- Render free web services sleep after 15 idle minutes and take 30 to 60 seconds to wake. A `pg_cron` job in Supabase (`ashwas-keep-awake`, every 10 minutes) calls `/status` on both servers through `pg_net`, which also keeps the database active. Nothing new to sign up for.
+- The temporary GitHub Actions health check was removed: GitHub ran it 4 times in 16 hours instead of every 5 minutes, so it could not keep anything awake.
+
+### Decisions
+- Render gives 750 free instance hours a month per workspace; two always-awake servers need about 1,490. Both stay awake until 31 December (about 610 hours left to use). From 1 January the job keeps only the demo server (`ashwas-api`) awake, because the public site uses it by default; the live server then wakes on the first request (about 30 seconds), and its reminder worker runs only while awake.
+
+### Needs the team
+- Before January, decide which server matters more after the hackathon, or move one to a paid instance. To change the job: `select cron.unschedule('ashwas-keep-awake');` in the Supabase SQL editor, then schedule a new one.
+
 ## Full flow on the real network, and live mode on the public site (2026-12-18, night)
 
 Done
